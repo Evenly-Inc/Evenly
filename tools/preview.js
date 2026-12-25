@@ -2,15 +2,15 @@
 //   node tools/preview.js        ->  http://localhost:4100, 4101, ...
 // Uses a private local network, never the public one.
 const http = require('http'); const fs = require('fs'); const path = require('path'); const os = require('os')
-const start = require('../core/api'); const createTestnet = require('hyperdht/testnet')
+const start = require('../core/api'); const DHT = require('hyperdht'); const createTestnet = require('hyperdht/testnet')
 const N = +(process.argv[2] || 3); const root = process.argv[3] || fs.mkdtempSync(path.join(os.tmpdir(), 'evenly-preview-'))
 module.exports = (async () => {
   const net = await createTestnet(10); const apis = []
   for (let i = 0; i < N; i++) {
     const subs = new Set(); const out = (m) => { for (const s of subs) s.write('data: ' + JSON.stringify(m) + '\n\n') }
-    // Hyperswarm does not forward a host option to its default DHT. Give each
-    // room a fresh loopback DHT when it opens, including after moving or erasing.
-    const swarm = { get dht () { return net.createNode() } }
+    // Hyperswarm owns this DHT and destroys it when the room closes. Keep
+    // only bootstrap nodes in the testnet so it cannot retain closed rooms.
+    const swarm = { get dht () { return new DHT({ bootstrap: net.bootstrap, host: '127.0.0.1', ephemeral: true }) } }
     const api = start({ dir: path.join(root, 'p' + i), swarm }, out); apis.push(api)
     http.createServer((q, s) => {
       if (q.url === '/events') { s.writeHead(200, { 'content-type': 'text/event-stream' }); subs.add(s); q.on('close', () => subs.delete(s)); s.write(': hi\n\n'); return }

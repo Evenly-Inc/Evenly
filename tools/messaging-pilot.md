@@ -33,3 +33,10 @@ The invitation is the only information the operators need to exchange before
 using chat. Keep it out of issue and pull request comments. This exercise
 covers the browser UI and Evenly peers on one computer. Public internet and
 native Android and iPhone behavior need separate tests.
+
+## Check that the preview releases replaced peers
+
+Stop any running preview, then run `node test/preview.test.js`. The test joins
+two synthetic profiles, moves one twice, erases it and rejoins with a fresh
+invitation. It checks that the old DHTs close, the bootstrap network keeps only
+its original nodes, the new peers bind to loopback and chats still arrive.
