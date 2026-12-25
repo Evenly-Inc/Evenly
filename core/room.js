@@ -45,6 +45,7 @@ class Room {
     this.orphans = new Map() // person -> records that arrived before their profile
     this.letters = new Map() // sealed records for me whose sender is not known yet
     this.asked = new Map() // photo hash -> waiting requests
+    this.writing = new WeakSet() // friends whose letter is being made now, never saved: after a restart it has to be made again
     this.dirty = false
     this.closed = false
     this.timers = new Set()
@@ -150,6 +151,7 @@ class Room {
       this.publishCard(); await this.publishProfile()
       this.newDay(); this.publishSheet(); this._doors(); await this._ask()
       this._readInbox()
+      this._friendLetters()
       this._resend(true)
     }
     if (this.asleep) this._power(true)
@@ -524,10 +526,10 @@ class Room {
   // Two friends exchange a signed letter with a fresh key, so nobody who saw the code can read along.
   _friendLetters () {
     for (const id in this.S.friends) {
-      const f = this.S.friends[id]; const keys = this.keysFor(id); if (!keys || f.busy || (f.g && f.g.t > this.now() - 7 * DAY)) continue
-      f.busy = 1; const pre = c.hex(c.random(32)); const letter = c.sign({ k: 'friend', pk: this.me.id, to: id, ck: f.ck, nk: this.S.nk, pre, t: this.now() }, this.me)
+      const f = this.S.friends[id]; const keys = this.keysFor(id); if (!keys || this.writing.has(f) || (f.g && f.g.t > this.now() - 7 * DAY)) continue
+      this.writing.add(f); const pre = c.hex(c.random(32)); const letter = c.sign({ k: 'friend', pk: this.me.id, to: id, ck: f.ck, nk: this.S.nk, pre, t: this.now() }, this.me)
       c.work({ k: 'g', rm: '*', t: this.now(), tag: R.tagOf(pre), hint: c.hint(id, nightOf(this.now())), box: c.seal(letter, keys) }, R.BITS.g).then(g => {
-        delete f.busy; if (this.closed || !this.S) return
+        this.writing.delete(f); if (this.closed || !this.S) return
         f.g = g; f.pre = pre; this.save(); this.put(g); for (const con of this.conns) this._send(con, { a: 'r', r: [g] })
       })
     }
