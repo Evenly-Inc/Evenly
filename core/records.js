@@ -73,7 +73,8 @@ function keyOf (r, id) {
     case 'v': return 'v:' + r.pk + ':' + r.n
     // The tag is there for everyone to see, so someone else can use it too. Under the tag alone, rubbish could take the
     // place of the real one and keep it from arriving. With the content in the key both are kept, and only the real one opens.
-    case 'q': case 'm': case 'g': case 'l': return r.k + ':' + r.tag + ':' + c.hex(c.hash('content', r.box || r.kh + r.by + r.to)).slice(0, 32)
+    // The date counts as well: a copy of the real one with an old date would expire early and leave nothing behind.
+    case 'q': case 'm': case 'g': case 'l': return r.k + ':' + r.tag + ':' + c.hex(c.hash('content', String(r.t), r.box || r.kh + r.by + r.to)).slice(0, 32)
     case 'd': return 'd:' + tagOf(r.pre)
     default: return r.k + ':' + id
   }

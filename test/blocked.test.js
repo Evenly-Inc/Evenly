@@ -24,6 +24,10 @@ async function main () {
   const Anna2 = make('Anna'); await Anna2.open(); await until('message', () => Anna2.S.chats[Max.me.id].m.some(x => x.m === 'Are you there?')); ok('a message to someone who is away cannot be blocked')
   await until('gone', () => ![...Ben.store.values()].some(e => e.r.k === 'm')); ok('and once it has arrived, every phone deletes both')
 
+  // The real letter, passed on with an old date, so that it expires soon after it took the place.
+  const say = c.sign({ k: 'like', pk: B, to: A, ck: c.hex(c.random()), pre: c.hex(c.random()), t: Ben.now() }, Ben.me); const like = await c.work(Ben.rec({ k: 'g', tag: R.tagOf(say.pre), hint: '00', box: c.seal(say, Mal.me.keys) }), R.BITS.g)
+  const { w: _, ...old } = like; assert.strictEqual(Ben.put(await c.work({ ...old, t: like.t - R.TTL.g + 3000 }, R.BITS.g)), 'new'); assert.strictEqual(Ben.put(like), 'new'); await new Promise(resolve => setTimeout(resolve, 3200)); Ben._tick(); assert.strictEqual([...Ben.tagged.get(like.tag)].length, 1); assert(Ben.ids.has(c.idOf(like))); ok('a copy with an old date does not take the real one along when it expires')
+
   const Max2 = make('Max'); await Max2.open(); await until('back', () => Max2.store.has('p:' + B)); const Dan = make('Dan'); const code = Max2.invite(); let real; const put = Dan.put; Dan.put = function (r, ...x) { if (r.k === 'q' && !real && !x.length) { real = r; return 'new' } return put.call(this, r, ...x) }
   const signup = Dan.signup(prof('Dan', 'm', 'w'), 'x1', code); await until('asked', () => real); Dan.put = put; const { w, ...rest } = real; Mal.put(await c.work({ ...rest, kh: Mal.me.kh }, R.BITS.q)); await until('spread', () => [...Max2.of('q')].some(k => k.includes(real.tag))); Dan.put(real); await signup
   await until('let in', () => Dan.inside()); ok('someone with an invitation cannot be kept out')
