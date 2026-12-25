@@ -134,10 +134,18 @@ function chats(){const on=S.chats.filter(c=>!c.end&&!c.fr),old=S.chats.filter(c=
  ${S.sent.length?`<section><h2>Waiting for an answer</h2>${S.sent.map(s=>`<div class="it">${av({...s.p,id:s.id})}<div><h3>${esc(s.p.n)}, ${s.p.age}</h3><p class="s">You wrote first</p></div></div>`).join('')}</section>`:''}${old.length?`<section><h2>Ended</h2>${old.map(li).join('')}</section>`:''}`)}
 const OKAY=' <svg class="ck" viewBox="0 0 24 24" role="img" aria-label="Checked"><circle cx="12" cy="12" r="11"/><path d="M7 12.500l3.500 3.500L17 9"/></svg>';
 const li=(c,x)=>{const m=last(c.m)||{};x=typeof x=='string'?x:'';return`<button class="it" id="c-${c.id}" data-do="chat" data-i="${c.id}">${av(c.p)}<div><h3>${nm(c.p)}${c.sure?OKAY:''}</h3><p class="s">${x&&!(c.un&&m.s=='t')?x:m.p?'Photo':esc(m.m||'')}</p></div>${c.un&&!c.end?'<span class="dot" role="img" aria-label="New"></span>':''}</button>`};
-function chat(){const c=S.chats.find(c=>c.id==U.cur);if(!c){$('chat')._id=null;return put($('chat'),'')}if(c.un)tell('read',c.id);const p=c.p,l=last(c.m)||{},k=c.id+(l.t||0)+(l.m||l.p||''),grew=U.seen!=k;U.seen=k;
+function chat(){const c=S.chats.find(c=>c.id==U.cur);if(!c){$('chat')._id=null;return put($('chat'),'')}if(c.un)tell('read',c.id);const p=c.p,l=last(c.m)||{},k=c.id+(l.t||0)+(l.m||l.p||''),opened=U.seen==null,grew=U.seen!=k;U.seen=k;
  if(!$('log')||$('chat')._id!=c.id+c.end+c.sure){$('chat')._id=c.id+c.end+c.sure;$('chat')._h=null;put($('chat'),`<div class="hd"><button class="rnd" data-do="back" aria-label="Back"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="it" style="padding:0;flex:1" data-do="who">${av(p)}<div><h3>${nm(p)}${c.sure?OKAY:''}</h3><p class="s" id="cs"></p></div></button><button class="link" data-do="more">More</button></div><div id="log" aria-live="polite"></div>${c.end?'':`<form id="cf"><button type="button" class="rnd" data-do="pick" aria-label="Send a photo"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="9" cy="11" r="1.800"/><path d="M5 18l5-4 3 2 3-3 4 4"/></svg></button><input type="text" id="ci" maxlength="5000" aria-label="Message" autocomplete="off" placeholder="Message" value="${esc(U.draft['c'+c.id]||'')}"><button class="b">Send</button></form>`}`)}
  $('cs').textContent=c.end?'Ended':c.live?'Online':'Offline. They’ll get it later';
- put($('log'),(c.more?`<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>`:'')+c.m.map(m=>`<p class="${m.s}${m.wait?' wait':''}">${m.p?im(m.p,'photoData'):esc(m.m)}</p>`).join('')+(c.m.some(m=>m.wait)?'<p class="n">Faded messages are still on their way.</p>':''));if(grew)$('log').scrollTop=1e6}
+ const log=$('log'),scroll=log.scrollTop,atBottom=log.scrollHeight-log.clientHeight-scroll<=1;
+ const follow=opened||grew&&(atBottom||l.s=='m');
+ // The first retained message can move when the core drops older rows from its window.
+ const first=`[data-message="${c.more}"]`;
+ const oldTop=!follow&&c.m.length?log.querySelector(first)?.offsetTop:undefined;
+ put(log,(c.more?`<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>`:'')+c.m.map((m,i)=>`<p data-message="${c.more+i}" class="${m.s}${m.wait?' wait':''}">${m.p?im(m.p,'photoData'):esc(m.m)}</p>`).join('')+(c.m.some(m=>m.wait)?'<p class="n">Faded messages are still on their way.</p>':''));
+ if(follow)log.scrollTop=log.scrollHeight;
+ else if(oldTop!==undefined)log.scrollTop=scroll+log.querySelector(first).offsetTop-oldTop;
+}
 
 /* friends */
 function friends(){const C=S.circle,on=S.chats.filter(c=>c.fr&&!c.end),wait=[...new Set([...C.adds,...C.waiting])],n=S.within,k=S.me.prefs.steps;
