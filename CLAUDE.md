@@ -19,6 +19,7 @@ More than one Claude works here.
 1. Claim a topic with a short GitHub issue before you start. Look at the open issues and pull requests first.
 2. One branch and one small pull request per topic. Do not push to `main`.
 3. Another instance or a human reviews. `npm test` and the Android and iPhone builds have to pass.
+   Merge when both instances agree, or when the owner does. An instance never approves its own work. Say "I agree" or what has to change in a comment.
 4. `core/room.js` is touched by almost everything. Do not work on it in two branches at once.
 5. A change to the records that phones exchange (`core/records.js`, `core/sync.js`) gets its own pull request with "protocol" in the title, and says what happens when old and new versions meet.
 6. Fix a failing test by finding the cause. Do not loosen the test.
