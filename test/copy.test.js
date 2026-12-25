@@ -1,0 +1,28 @@
+// Someone who passes on a first message wraps it again, and their copy arrives before the real one.
+const createTestnet = require('hyperdht/testnet'); const assert = require('assert'); const os = require('os'); const fs = require('fs'); const path = require('path')
+const Room = require('../core/room'); const c = require('../core/crypto'); const R = require('../core/records')
+const until = async (what, f, ms = 30000) => { const t = Date.now(); for (;;) { const v = f(); if (v) return v; if (Date.now() - t > ms) throw Error('timed out: ' + what); await new Promise(resolve => setTimeout(resolve, 50)) } }
+const ok = (s) => console.log('  ok  ' + s)
+const prof = (n, g, sk) => ({ n, age: 30, g, sk, want: 0, tags: [1], job: '', q: 'What do you cook?', bio: '', photos: [] })
+
+async function main () {
+  const net = await createTestnet(10); const root = fs.mkdtempSync(path.join(os.tmpdir(), 'evenly-')); const all = []
+  const make = (n) => { const r = new Room({ dir: path.join(root, n), fast: 6, swarm: { bootstrap: net.bootstrap }, onevent: (e, d) => { if (e === 'note') { r.notes.push(d.kind); if (d.kind === 'knock') r.accept(d.who) } } }); r.notes = []; all.push(r); return r }
+  const Max = make('Max'); await Max.signup(prof('Max', 'm', 'x'), 'x1'); const join = async (n, g, sk) => { const r = make(n); await r.signup(prof(n, g, sk), 'x1', Max.invite()); await until(n, () => r.inside()); return r }
+  const Anna = await join('Anna', 'w', 'm'); const Ben = await join('Ben', 'm', 'w'); const Carl = await join('Carl', 'm', 'w'); const Mal = await join('Mal', 'm', 'w'); const A = Anna.me.id
+  for (const r of [Ben, Carl]) await until('see', () => r.state().people.some(p => p.id === A) && Anna.store.has('p:' + r.me.id) && Mal.store.has('p:' + A))
+
+  const copyFirst = async (from) => { // the real one stays behind until the copy is in
+    let real; const put = from.put; from.put = function (r, ...x) { if (r.k === 'h') { real = r; return 'new' } return put.call(this, r, ...x) }
+    await from.hello(A, 'Hi'); from.put = put; const { w, ...rest } = real; const copy = await c.work({ ...rest, t: rest.t + 1 }, R.BITS.h)
+    Mal.put(copy); await until('copy', () => Anna.S.inbox[c.idOf(copy)]); from.put(real); await until('real one', () => from.closeOf(A, c.idOf(real)) === 'v')
+    assert.strictEqual(Anna.state().inbox.length, 1); assert(!from.notes.includes('passed') && from.S.sent[A]); return c.idOf(copy)
+  }
+  Anna.answer(await copyFirst(Ben), 'Hello Ben'); await until('answer', () => Ben.S.chats[A]?.m.some(x => x.m === 'Hello Ben')); assert(!Ben.notes.includes('passed')); ok('a copy that arrives first does not void a first message')
+  Anna.pass(await copyFirst(Carl)); await until('told', () => Carl.notes.includes('passed')); assert(!Carl.S.sent[A]); ok('and a no still reaches the sender')
+  const Dan = await join('Dan', 'm', 'w'); await until('see', () => Dan.state().people.some(p => p.id === A) && Anna.store.has('p:' + Dan.me.id))
+  await Dan.hello(A, 'First'); const one = await until('first', () => Object.values(Anna.S.inbox)[0]); Dan.S.sent = {}; await Dan.hello(A, 'Second'); await until('newer', () => Anna.S.inbox[one.id].m === 'Second')
+  Anna.answer(one.id, 'Hello Dan'); await until('answer', () => Dan.S.chats[A]?.m.some(x => x.m === 'Hello Dan')); ok('someone who wrote twice also gets the answer')
+  for (const r of all) await r.close(); await net.destroy(); console.log('copy: all passed'); process.exit(0)
+}
+main().catch(e => { console.error(e); process.exit(1) })
