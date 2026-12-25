@@ -8,8 +8,8 @@ assert.deepStrictEqual(C.chain('a11', 'a1'), ['a11', 'a1', 'a', 'root']); ok('a 
 assert.strictEqual(C.chain('z', 'a'), null); ok('someone without an invitation has no chain')
 const r = C.reach(new Map([['a', 1]])); assert.deepStrictEqual([r.get('a'), r.get('a1'), r.get('a11'), r.get('root'), r.get('b')], [1, 0.5, 0.25, 0.25, undefined]); ok('one bad experience: gone, 1/2 for people they invited, 1/4 one step on and for their inviter, others untouched')
 const r2 = C.reach(new Map([['a', 1], ['a2', 1]])); assert(r2.get('a1') < T.GONE && r2.get('root') < T.GONE); ok('two bad experiences do not take out the rest of the chain')
-const E = new T.Circle([v('root', 'a', '', 0, 1), v('a', 'early', 'root', 0, 2), v('a', 'fourth', 'root', 3, 6), v('a', 'later', 'root', 3, 40)])
-assert(!E.up.has('early') && !E.up.has('fourth') && E.up.has('later')); ok('newcomers must wait 3 days, have 3 invitations, and get one more a month')
+const E = new T.Circle([v('root', 'a', '', 0, 1), v('a', 'early', 'root', 0, 1.5), v('a', 'eleventh', 'root', 10, 6), v('a', 'later', 'root', 10, 40)])
+assert(!E.up.has('early') && !E.up.has('eleventh') && E.up.has('later')); ok('newcomers wait a day, can let in 10 new people, and 10 more every month')
 const heard = { x: { it: [['bad', 't1', 1]] }, y: { it: [['bad', 't1', 1]] } }
 assert.strictEqual(T.combine({}, heard).get('bad'), 0.5); ok('hearing the same warning twice counts once')
 assert.strictEqual(T.combine({}, { x: { it: Array.from({ length: 16 }, (_, i) => ['bad', 't' + i, 1]) } }).get('bad'), 0.5); ok('one neighbour alone can never make someone disappear')

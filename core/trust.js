@@ -5,9 +5,8 @@
 // Unlike TrustNet, warnings are not public. They travel inside the encrypted chats between friends.
 const { DAY } = require('./records')
 
-const INVITES = 3          // to begin with, plus one for every month
-const MOST = 12
-const WAIT = 3 * DAY       // a newcomer can invite others after this long, which slows down fake accounts
+// How many new people someone can let in. Together with the distance this keeps fake accounts few and far away.
+const RULE = { first: 10, monthly: 10, wait: DAY } // a newcomer can let others in after this wait
 const DOWN = 0.5           // a bad experience with someone reaches the people they invited
 const UP = 0.25            // and, more weakly, the person who invited them
 const HEARD = 0.5          // how much a warning counts when it comes from a friend
@@ -36,7 +35,7 @@ class Circle {
   allowed (v, depth) {
     if (v.by === '') return v.n < slots(v.t - this.first.get(v.pk)) // the one who started the circle
     const own = this.cert(v.pk, depth + 1)
-    return !!own && v.t >= own.t + WAIT && v.n < slots(v.t - own.t)
+    return !!own && v.t >= own.t + RULE.wait && v.n < slots(v.t - own.t)
   }
 
   // From someone up to the start of the circle. Null while a link is missing.
@@ -72,7 +71,7 @@ class Circle {
   }
 }
 
-const slots = (age) => Math.min(MOST, INVITES + Math.floor(Math.max(0, age) / (30 * DAY)))
+const slots = (age) => RULE.first + RULE.monthly * Math.floor(Math.max(0, age) / (30 * DAY))
 
 // Combine my own bad experiences with what the people next to me passed on.
 // Each warning keeps a random tag, so hearing it twice does not count twice, and no single
@@ -96,4 +95,4 @@ function pass (mine, heard, to) {
   return [...out.values()].sort((a, b) => b[2] - a[2])
 }
 
-module.exports = { Circle, combine, pass, slots, WAIT, GONE, INVITES, HEARD }
+module.exports = { Circle, combine, pass, slots, RULE, GONE, HEARD }

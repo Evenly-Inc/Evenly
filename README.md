@@ -11,7 +11,7 @@ An app for Android and iPhone to meet people through people you know, for dating
 - Photo profiles you swipe through. Likes stay secret until they are returned, and then it is a match.
 - On every profile: how many people are waiting for an answer, open chats, chats started this week, and how often the person answers.
 - On your own page, privately: who looked, who wrote, and where you rank for popularity, starting chats and answering.
-- Limits that spread attention: 3 first messages a day, 5 people waiting per person, 4 open chats, and up to 20 new people a day in an order that does not favour popular profiles.
+- No limits on writing, chatting or liking. Attention is spread by showing how busy someone is and how likely an answer is, and by putting people who are already busy later in the order.
 
 ## How it works without a server
 
@@ -22,8 +22,8 @@ An app for Android and iPhone to meet people through people you know, for dating
 | How does news from my neighbourhood reach me? | Phones look for their friends and for the friends of their friends. If the friend in between is offline, news still passes. They first tell each other in short what they hold, then ask only for what they lack. |
 | Where are photos kept? | On the phones of people who see them that day. A photo is named by its hash, so nobody can swap it. |
 | How is popularity worked out? | Each phone counts the same public, anonymous "someone wrote to this person" records. Chats started and open chats are reported by the person's own phone. |
-| Who can read messages? | Only the two people. With both online they travel phone to phone. Otherwise other phones carry them encrypted for up to 7 days and delete them on delivery. |
-| What stops cheating? | First messages use tickets issued once a day. Spending one twice cancels both. Issuing extra tickets produces a proof, and every phone then drops that person. |
+| Who can read messages? | Only the two people. With both online they travel phone to phone. Otherwise other phones carry them encrypted for up to 14 days and delete them on delivery. The sender's phone keeps trying until they arrive. |
+| What stops cheating? | Every record is signed. The receiver's phone voids first messages that are forged or repeated, so a flood cannot make someone look busy for longer than until their phone is next online. Using one invitation for two people is proof of cheating, and every phone then drops that person. |
 
 `core/` is all of this in JavaScript, shared by both apps. `ui-src/` is the interface. `android/` and `ios/` are thin native shells.
 
@@ -31,7 +31,7 @@ An app for Android and iPhone to meet people through people you know, for dating
 
 The model follows the ideas of [TrustNet](https://github.com/cblgh/trustnet): no global score, trust passes along and fades, and each phone has its own view. Its library is not used, because TrustNet publishes who trusts whom, and warnings here are private.
 
-- **Invitations.** Someone's identity contains the identity of whoever invited them, so nobody can hide or change that. Everyone has 3 invitations plus one a month (12 at most), and newcomers wait 3 days before inviting. People only see each other when their chains lead to the same start.
+- **Invitations.** Someone's identity contains the identity of whoever invited them, so nobody can hide or change that. Someone can let in 10 new people, and 10 more every month. Newcomers wait one day before inviting. People only see each other when their chains lead to the same start.
 - **A code only asks.** The one who made it sees who used it and says yes or no. If two people use the same code, both are shown.
 - **Numbers.** Two friends see the same 24 digits, 12 for each identity, slowed down with Argon2id. Reading them to each other in person or on a call shows that nobody sits in between.
 - **Introductions.** You can bring two friends together through your encrypted chats. They get each other's identity from you, and both have to agree. A card shows how many of your friends know someone.

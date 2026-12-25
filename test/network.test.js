@@ -2,6 +2,7 @@
 const createTestnet = require('hyperdht/testnet')
 const assert = require('assert'); const os = require('os'); const fs = require('fs'); const path = require('path')
 const Room = require('../core/room'); const c = require('../core/crypto'); const R = require('../core/records'); const start = require('../core/api')
+Object.assign(require('../core/trust').RULE, { first: 3, monthly: 1, wait: 3 * R.DAY }) // tighter than in the app, so the test meets the edges quickly
 const rest = (ms) => new Promise(resolve => setTimeout(resolve, ms))
 const until = async (what, f, ms = 30000) => { const t = Date.now(); for (;;) { const v = f(); if (v) return v; if (Date.now() - t > ms) throw Error('timed out: ' + what); await rest(50) } }
 const ok = (s) => console.log('  ok  ' + s)
@@ -31,7 +32,7 @@ async function main () {
   const Eli = await join('Eli', 'm', 'w', Ben); const Finn = await join('Finn', 'm', 'w', Ben); const Gus = await join('Gus', 'm', 'w', Carl); const Dov = await join('Dov', 'm', 'w', Carl)
   const group = [Max, Anna, Ben, Carl, Dov, Eli, Finn, Gus]
   for (const r of group) await until('all linked', () => group.every(q => q === r || (r.linked(q.me.id) && r.store.has('s:' + q.me.id) && r.store.has('f:' + q.me.id))))
-  assert.strictEqual(Ben.state().people.length, 1); assert.strictEqual(Max.state().people.length, 0); ok('people see those they could meet, and someone here only for friends is not shown')
+  assert.strictEqual(Ben.state().people.length, 1); assert.strictEqual(Max.state().people.length, 0); ok('people see those they could meet, and someone who is not dating is not shown')
 
   /* handshakes */
   const B0 = Ben.me.id
@@ -76,9 +77,13 @@ async function main () {
   assert(!JSON.stringify([...Carl.store.values()]).includes('Still on')); await Ben.close(); ok('for someone offline, others carry the message encrypted')
   const Hal = make('Hal'); await Hal.signup(prof('Hal', 'm', 'w'), 'test-city', Carl.invite()); await rest(1500); assert(!Hal.inside()); await Hal.close() // Carl has used his three
   await until('Soon sees', () => see(Soon, A)); fs.rmSync(path.join(Soon.dir, 'pics', A0.S.profile.ph[0]), { force: true }); assert.strictEqual(await Soon.img(see(Soon, A).ph[0]), pic('Anna')); ok('her profile and photo stay visible while she is offline')
-  Soon.S.met = { n: R.nightOf(Soon.now()), ids: Array.from({ length: 20 }, (_, i) => 'x' + i) }; assert.strictEqual(Soon.state().people.length, 0); ok('twenty new people a day, then no more')
   const Anna2 = make('Anna'); assert.strictEqual(Anna2.dir, dir); await Anna2.open(); await until('late mail', () => last(Anna2, B) === 'Still on?'); ok('it arrives later, even though the sender is now offline')
   await until('deleted', () => ![...Carl.store.keys()].some(k => k[0] === 'm')); ok('and then every phone deletes it')
+
+  /* long conversations */
+  const Kim = await join('Kim', 'w', 'x', Anna2); await until('kim', () => chatOf(Anna2, Kim.me.id)?.fr); const kd = Kim.dir; await Kim.close(); await until('away', () => !Anna2.direct(Kim.me.id)); for (let i = 0; i < 90; i++) await Anna2.say(Kim.me.id, 'number ' + i)
+  const Kim2 = make('Kim'); assert.strictEqual(Kim2.dir, kd); await Kim2.open(); await until('ninety messages', () => last(Kim2, A) === 'number 89', 60000); assert.deepStrictEqual(Kim2.S.chats[A].m.slice(-90).map(x => x.m), Array.from({ length: 90 }, (_, i) => 'number ' + i)); ok('ninety messages to a friend who was away all arrive, in order')
+  for (let i = 0; i < 1300; i++) Kim2.S.chats[A].m.push({ s: 'm', m: 'old ' + i, t: 1 }); Kim2.save(true); await Kim2.close(); const Kim3 = make('Kim'); assert(Kim3.S.chats[A].m.length > 1390 && Kim3.state().chats[0].m.length === 200 && Kim3.state().chats[0].more > 1190); await Kim3.open(); Kim3.more(A); assert.strictEqual(Kim3.state().chats[0].m.length, 400); await Kim3.close(); ok('nothing is dropped from a long chat, older messages load when you ask')
 
   /* likes */
   await Carl.glance(A); await until('delivered', () => Anna2.S.liked[Carl.me.id]); assert(!JSON.stringify(Anna2.state()).includes('"liked":true')); assert(!Anna2.notes.includes('glance')); ok('a one-sided like is never shown')
@@ -86,13 +91,11 @@ async function main () {
   const letter = async (k, by, as, to) => { const m = c.sign({ k, pk: as, to: to.id, ck: c.hex(c.random()), pre: c.hex(c.random()), t: by.now() }, by.me); by.put(await c.work(by.rec({ k: 'g', tag: R.tagOf(m.pre), hint: c.hint(to.id, R.nightOf(by.now())), box: c.seal(m, to.keys) }), R.BITS.g)) }
   await letter('like', Gus, D, Anna2.me); await letter('friend', Gus, Max.me.id, Anna2.me); await letter('friend', Gus, Gus.me.id, Anna2.me); await rest(1200); assert(!Anna2.S.liked[D] && !Anna2.S.friends[Gus.me.id]); ok('likes in someone else’s name and uninvited friends are thrown out')
 
-  /* limits and cheats */
-  for (let i = 0; i < 2; i++) { Dov.S.sent = {}; await Dov.hello(A, 'try ' + i) } Dov.S.sent = {}; await assert.rejects(Dov.hello(A, 'four'), /No first messages left/); ok('three first messages a day')
-  await until('two waiting', () => see(Finn, A).w === 2); await Eli.hello(A, 'hi'); Eli.S.sent = {}; await Eli.hello(A, 'hi'); await Finn.hello(A, 'hi'); await until('five', () => see(Gus, A).w === 5); await assert.rejects(Gus.hello(A, 'hi'), /full/); ok('an inbox holds five')
-  const Tk = Object.values(Gus.S.tickets).at(-1); const night = R.nightOf(Gus.now()); const cd = Eli.me
-  const spend = async (s) => c.work(Gus.rec({ k: 'h', to: cd.id, nul: c.hex(c.hash('spent', c.unhex(s))), box: c.seal({ a: Gus.me.id, s, n: night, m: Math.random() + '', ck: c.hex(c.random()) }, cd.keys) }), R.BITS.h)
-  Gus.put(await spend(Tk.secrets[0])); await until('one', () => Finn.hellosTo(cd.id).length === 1); Gus.put(await spend(Tk.secrets[0])); await until('double', () => Finn.hellosTo(cd.id).length === 0); ok('spending one first message twice voids both')
-  const fake = await c.work(Gus.rec({ k: 'h', to: A, nul: c.hex(c.random()), box: c.seal({ a: Eli.me.id, s: c.hex(c.random()), n: night, m: 'I am Eli', ck: c.hex(c.random()) }, Anna2.me.keys) }), R.BITS.h); const fid = c.idOf(fake); Gus.put(fake)
+  /* writing as much as you like, and cheats */
+  const crowd = [Dov, Finn, Gus, Eli, Soon]; for (const r of crowd) await r.hello(A, 'Hi from ' + r.S.profile.n); await until('all arrive', () => Anna2.state().inbox.length === 5 && see(Carl, Ivy.me.id) === undefined); ok('everyone who wants to can write to the same person')
+  for (let i = 0; i < 6; i++) { Dov.S.sent = {}; await Dov.hello(A, 'again ' + i) } await until('extra ones refused', () => Finn.hellosTo(A).filter(id => !Finn.closeOf(A, id)).length === 5); assert.strictEqual(Anna2.state().inbox.filter(h => h.a === D).length, 1); ok('writing again and again does not make someone look busier, and shows up once')
+  const no = Anna2.state().inbox.find(h => h.a === D); Anna2.pass(no.id); await until('told', () => Dov.notes.includes('passed')); Dov.S.sent = {}; await Dov.hello(A, 'But why?'); await rest(1200); assert(!Anna2.state().inbox.some(h => h.a === D)); ok('after a no, new first messages from the same person stay away')
+  const lm = { k: 'hello', pk: Eli.me.id, to: A, m: 'I am Eli', ck: c.hex(c.random()), t: Gus.now() }; const fake = await c.work(Gus.rec({ k: 'h', to: A, box: c.seal(c.sign(lm, Gus.me), Anna2.me.keys) }), R.BITS.h); const fid = c.idOf(fake); Gus.put(fake)
   await until('voided', () => Finn.closeOf(A, fid) === 'v'); ok('a first message in someone else’s name is thrown out')
   assert.strictEqual(Finn.put({ ...Gus.get('p:' + Gus.me.id), n: 'Forged', t: Gus.now() }), 'bad'); assert.strictEqual(Finn.put(c.sign({ ...Gus.get('f:' + Gus.me.id), by: A, t: Gus.now() }, Gus.me)), 'bad'); ok('an altered profile, or one that hides its inviter, is refused')
 
@@ -133,8 +136,8 @@ async function main () {
   const Yan = make('yan'); await Yan.signup(prof('Yan', 'w', 'm'), 'sleepy'); const Una = await join('una', 'w', 'x', Yan, 'sleepy'); const Zed = await join('zed', 'm', 'w', Yan, 'sleepy'); clock += 4 * R.DAY; for (const r of all) if (!r.closed) r._tick(); const Pat = await join('pat', 'w', 'm', Una, 'sleepy')
   Zed.suspend(); await Zed.resume(); Zed.suspend(); Zed.resume(); Zed.suspend(); await Zed.resume(); await until('awake again', () => see(Pat, Zed.me.id) && see(Zed, Pat.me.id) && Zed.state().net.peers); ok('switching apps quickly does not cut a phone off')
   const far = make('far'); await far.signup(prof('Far', 'm', 'w'), 'third-city', Yan.invite()); await until('far in', () => far.inside() && far.S.chain.length === 1); await until('far friend', () => far.S.friends[Yan.me.id]?.ok && Yan.S.friends[far.me.id]?.ok); await far.say(Yan.me.id, 'Hi from afar'); await until('far chat', () => last(Yan, far.me.id) === 'Hi from afar'); ok('inviting and chatting with a friend also works between areas')
-  await Carl.close(); const api = start({ dir: Carl.dir, ...opts }, () => {}); await until('back', () => api.room.get('p:' + A)); const left = api.room.hellosLeft()
-  await api.handle({ id: 1, cmd: 'move', args: ['other-city'] }); const M = api.room; all.push(M); assert.strictEqual(M.rm, 'other-city'); assert(!M.store.has('p:' + A)); assert.strictEqual(M.hellosLeft(), left); assert(M.inside())
+  await Carl.close(); const api = start({ dir: Carl.dir, ...opts }, () => {}); await until('back', () => api.room.get('p:' + A)); 
+  await api.handle({ id: 1, cmd: 'move', args: ['other-city'] }); const M = api.room; all.push(M); assert.strictEqual(M.rm, 'other-city'); assert(!M.store.has('p:' + A)); assert(M.inside())
   await until('old friend', () => M.direct(A) && Anna2.direct(M.me.id)); await M.say(A, 'I moved!'); await until('across', () => last(Anna2, M.me.id) === 'I moved!'); await Anna2.say(M.me.id, 'Good for you'); await until('back again', () => last(M, A) === 'Good for you'); ok('after moving to another area, chats, friends and the chain come along')
   const Solo = start({ dir: path.join(root, 'solo'), ...opts }, () => {}); await Solo.handle({ id: 1, cmd: 'signup', args: [prof('Solo', 'm', 'w'), 'sleepy'] }); const oldId = Solo.room.me.id
   await Solo.handle({ id: 2, cmd: 'rejoin', args: [Una.invite()] }); all.push(Solo.room); assert(Solo.room.me.id !== oldId); await until('rejoined', () => Solo.room.inside() && Solo.room.S.profile.n === 'Solo' && Solo.room.linked(Yan.me.id)); assert(Solo.room._pic(Solo.room.S.profile.ph[0])); ok('someone who started alone can still join a circle and keeps their profile')

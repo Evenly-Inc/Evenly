@@ -3,14 +3,12 @@
 const c = require('./crypto')
 
 const DAY = 864e5
-const HELLOS = 3      // first messages per person per day
-const TABLE = 5       // people waiting for one person
-const CHATS = 4       // open chats per person
-const DAILY = 20      // new people per person per day
-const FRIENDS = 40    // that count for distance
-const PHOTOS = 4      // per profile, fetched separately and addressed by their hash
+// Sizes, not rules: these keep records small enough to pass around. Nobody should notice them in normal use.
+// People may write, chat and like as much as they want. See CLAUDE.md before adding anything here.
+const FRIENDS = 150   // that count for distance, any number may be added
+const PHOTOS = 9      // per profile, fetched separately and addressed by their hash
 const BITS = { p: 18, h: 14, g: 12, l: 12, m: 12, q: 16 }
-const TTL = { p: 14 * DAY, s: 14 * DAY, v: 3650 * DAY, q: 14 * DAY, h: 7 * DAY, g: 14 * DAY, l: 2 * DAY, f: 365 * DAY, m: 7 * DAY, d: 14 * DAY, x: 60 * DAY }
+const TTL = { p: 14 * DAY, s: 14 * DAY, v: 3650 * DAY, q: 14 * DAY, h: 14 * DAY, g: 14 * DAY, l: 2 * DAY, f: 365 * DAY, m: 14 * DAY, d: 14 * DAY, x: 60 * DAY }
 // A card outlives a profile by far: someone who is away for months is not shown any more, but still connects their friends.
 const SKEW = 10 * 60e3
 
@@ -24,39 +22,33 @@ const FULL = 0; const QUICK = 1; const TRUST = 2 // how thoroughly to check: bot
 const signed = (r, keys, how) => how === TRUST || c.verify(r, keys, how === QUICK)
 const sealed = (r, max) => c.isHex(r.hint, 1) && str(r.box, max, 1500)
 
-const tickets = (r) => new Map(r.tk.map(([n, l]) => [n, l.join()]))
 const RULES = {
   // profile, checked against the keys on this person's card
   p: (r, keys, how) => str(r.n, 24, 1) && int(r.age, 18, 120) && GENDER.includes(r.g) && SEEK.includes(r.sk) && int(r.want, 0, 2) &&
-    Array.isArray(r.tags) && r.tags.length <= 5 && r.tags.every(t => int(t, 0, 63)) && str(r.job, 40) && str(r.q, 120, 3) && str(r.bio, 300) && int(r.rd, 1, 7) &&
+    Array.isArray(r.tags) && r.tags.length <= 64 && new Set(r.tags).size === r.tags.length && r.tags.every(t => int(t, 0, 63)) && str(r.job, 40) && str(r.q, 120, 3) && str(r.bio, 1000) && int(r.rd, 1, 7) &&
     Array.isArray(r.ph) && r.ph.length <= PHOTOS && new Set(r.ph).size === r.ph.length && r.ph.every(x => c.isHex(x, 32)) && (how === TRUST || c.checkWork(r, BITS.p)) && (keys ? signed(r, keys, how) : 'wait'),
-  // sheet: open chats, chats started, sealed tickets for first messages, and what happened to messages received
-  s: (r, keys, how) => int(r.o, 0, CHATS) && int(r.st, 0, HELLOS * 8) &&
-    Array.isArray(r.tk) && r.tk.length <= 4 && r.tk.every(x => Array.isArray(x) && x.length === 2 && int(x[0], 0, 1e6) && Array.isArray(x[1]) && x[1].length === HELLOS && x[1].every(h => c.isHex(h, 16))) &&
-    Array.isArray(r.cl) && r.cl.length <= 80 && r.cl.every(x => Array.isArray(x) && x.length === 2 && c.isHex(x[0], 16) && ['a', 'n', 'f', 'v'].includes(x[1])) &&
+  // sheet: open chats, chats started, and what happened to first messages received
+  s: (r, keys, how) => int(r.o, 0, 1e4) && int(r.st, 0, 1e4) &&
+    Array.isArray(r.cl) && r.cl.length <= 500 && r.cl.every(x => Array.isArray(x) && x.length === 2 && c.isHex(x[0], 16) && ['a', 'n', 'f', 'v'].includes(x[1])) &&
     (keys ? signed(r, keys, how) : 'wait'),
   // invitation: "pk let who in". It carries the inviter's keys, so a chain can be checked without meeting everyone in it
-  v: (r, _, how) => c.isHex(r.kh, 32) && c.idFrom(r.kh, r.pk) === r.who && int(r.n, 0, 11) && self(r) && signed(r, r.keys, how),
+  v: (r, _, how) => c.isHex(r.kh, 32) && c.idFrom(r.kh, r.pk) === r.who && int(r.n, 0, 9999) && self(r) && signed(r, r.keys, how),
   // card: keys, name and friends. A friendship counts when both cards name the other
   f: (r, _, how) => str(r.n, 24, 1) && Array.isArray(r.fr) && r.fr.length <= FRIENDS && new Set(r.fr).size === r.fr.length && r.fr.every(x => c.isHex(x, 32)) && self(r) && signed(r, r.keys, how),
   // someone uses a code: to be let in, or to become friends
   q: r => c.isHex(r.to, 32) && c.isHex(r.kh, 32) && by(r.by) && c.isHex(r.tag, 32) && c.checkWork(r, BITS.q),
   // first message: everyone sees whom it is for (that is the crowd), nobody else sees whom it is from
-  h: r => c.isHex(r.to, 32) && c.isHex(r.nul, 32) && str(r.box, 4500, 1500) && c.checkWork(r, BITS.h),
+  h: r => c.isHex(r.to, 32) && str(r.box, 14000, 1500) && c.checkWork(r, BITS.h),
   g: r => c.isHex(r.tag, 32) && sealed(r, 8000) && c.checkWork(r, BITS.g), // like, or a friend's first letter
   l: r => c.isHex(r.tag, 32) && sealed(r, 2200) && c.checkWork(r, BITS.l), // look
-  m: r => c.isHex(r.tag, 32) && str(r.box, 4000, 40) && c.checkWork(r, BITS.m), // chat message
+  m: r => c.isHex(r.tag, 32) && str(r.box, 30000, 40) && c.checkWork(r, BITS.m), // chat message
   d: r => c.isHex(r.pre, 32), // delivered: every phone may delete it
-  // proof of cheating: two different sheets of tickets for one day, or one invitation used twice
-  x: r => r.a && r.b && r.a.pk === r.b.pk && self(r) && r.pk === r.a.pk && r.a.k === r.b.k && (r.a.k === 'v'
-    ? r.a.n === r.b.n && r.a.who !== r.b.who && RULES.v(r.a) && RULES.v(r.b)
-    : r.a.k === 's' && r.a.rm === r.b.rm && conflict(r.a, r.b) && RULES.s(r.a, r.keys) === true && RULES.s(r.b, r.keys) === true)
+  // proof of cheating: one invitation used for two people
+  x: r => r.a && r.b && r.a.pk === r.b.pk && self(r) && r.pk === r.a.pk && r.a.k === 'v' && r.b.k === 'v' && r.a.n === r.b.n && r.a.who !== r.b.who && RULES.v(r.a) && RULES.v(r.b)
 }
 
-function conflict (a, b) { const B = tickets(b); for (const [n, l] of tickets(a)) if (B.has(n) && B.get(n) !== l) return true; return false }
-
 const FIELDS = {
-  p: 'n age g sk want tags job q bio ph rd w pk sig', s: 'o st tk cl pk sig', v: 'pk keys by who kh n sig', f: 'pk keys by n fr sig', q: 'to kh by tag w', h: 'to nul box w', g: 'tag hint box w', l: 'tag hint box w', m: 'tag box w', d: 'pre', x: 'a b pk keys by'
+  p: 'n age g sk want tags job q bio ph rd w pk sig', s: 'o st cl pk sig', v: 'pk keys by who kh n sig', f: 'pk keys by n fr sig', q: 'to kh by tag w', h: 'to box w', g: 'tag hint box w', l: 'tag hint box w', m: 'tag box w', d: 'pre', x: 'a b pk keys by'
 }
 for (const k in FIELDS) FIELDS[k] = new Set(['k', 'rm', 't', ...FIELDS[k].split(' ')])
 const ANYWHERE = new Set(['v', 'q', 'x', 'f', 'g']) // not tied to one area
@@ -86,4 +78,4 @@ function keyOf (r, id) {
   }
 }
 
-module.exports = { DAY, HELLOS, TABLE, CHATS, PHOTOS, FRIENDS, DAILY, BITS, TTL, FULL, QUICK, TRUST, nightOf, valid, keyOf, tagOf, conflict }
+module.exports = { DAY, PHOTOS, FRIENDS, BITS, TTL, FULL, QUICK, TRUST, nightOf, valid, keyOf, tagOf }
