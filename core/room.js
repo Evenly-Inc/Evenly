@@ -34,6 +34,7 @@ class Room {
     this.who = new Map() // person -> keys of their invitations
     this.keyring = new Map() // the same keys occur in many records and are kept once
     this.tagShort = new Set()
+    this.tagged = new Map() // tag -> keys of the letters that carry it
     this.sync = new Sync(this, opts.people || (opts.keeper ? 20000 : 0))
     this.fresh = new Set() // not written to disk yet
     this.ids = new Set()
@@ -306,10 +307,11 @@ class Room {
     if (r.k === 'f') { this.sync.pk.set(r.pk.slice(0, 12), r.pk); this.sync.count++ }
     if (r.k === 'v') { const w = this.who.get(r.who); if (w) w.add(key); else { this.who.set(r.who, new Set([key])); this.sync.pk.set(r.who.slice(0, 12), r.who) } }
     if (r.k === 'v' || r.k === 'f') { this.sync.grew(r, from); if (!quiet && this.sync.count > this.sync.top) this.sync.scope() }
+    if (r.k === 'm' || r.k === 'g' || r.k === 'l') push(this.tagged, r.tag, key)
     if (r.k === 'h') push(this.byTo, r.to, id)
     if (r.k === 's') this.cl.set(r.pk, new Map(r.cl))
     if (r.k === 'v' || r.k === 'f') this._circle = null
-    if (r.k === 'd') { const tag = R.tagOf(r.pre); for (const k of ['m:', 'g:', 'l:']) this._drop(k + tag); if (this.me) this._acked(r.pre) }
+    if (r.k === 'd') { const tag = R.tagOf(r.pre); for (const k of [...(this.tagged.get(tag) || [])]) this._drop(k); if (this.me) this._acked(r.pre) }
     if (r.k === 'x') for (const k of ['p:', 's:']) this._drop(k + r.pk)
     if (!quiet) this.sync.announce(key, e, from)
     if (this.me) this._react(r, id, quiet)
@@ -323,6 +325,7 @@ class Room {
     this.store.delete(key); this.ids.delete(e.id); this.of(e.r.k).delete(key); this.sync.id.delete(e.id.slice(0, 12)); this.dirty = true
     if (e.r.k === 'v') { const w = this.who.get(e.r.who); w.delete(key); if (!w.size) this.who.delete(e.r.who) }
     if (e.r.k === 'f') { this.sync.count--; this.keyring.delete(e.r.keys.slice(0, 40)) }
+    if (e.r.k === 'm' || e.r.k === 'g' || e.r.k === 'l') pull(this.tagged, e.r.tag, key)
     if (e.r.k === 'h') pull(this.byTo, e.r.to, e.id)
     if (e.r.k === 's') this.cl.delete(e.r.pk)
     if (e.r.k === 'v' || e.r.k === 'f') this._circle = null
@@ -778,7 +781,7 @@ class Room {
   _resend (first, only) {
     for (const who in this.S.chats) {
       if (only && who !== only) continue
-      for (const i in this.S.chats[who].box) { const o = this.S.chats[who].box[i]; if (first || only || !o.r || !this.store.has('m:' + o.r.tag)) this._deliver(who, i) }
+      for (const i in this.S.chats[who].box) { const o = this.S.chats[who].box[i]; if (first || only || !o.r || !this.ids.has(c.idOf(o.r))) this._deliver(who, i) }
     }
   }
 

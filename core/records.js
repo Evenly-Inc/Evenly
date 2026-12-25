@@ -71,8 +71,9 @@ function keyOf (r, id) {
   switch (r.k) {
     case 'p': case 's': case 'x': case 'f': return r.k + ':' + r.pk
     case 'v': return 'v:' + r.pk + ':' + r.n
-    case 'q': return 'q:' + r.tag
-    case 'm': case 'g': case 'l': return r.k + ':' + r.tag
+    // The tag is there for everyone to see, so someone else can use it too. Under the tag alone, rubbish could take the
+    // place of the real one and keep it from arriving. With the content in the key both are kept, and only the real one opens.
+    case 'q': case 'm': case 'g': case 'l': return r.k + ':' + r.tag + ':' + c.hex(c.hash('content', r.box || r.kh + r.by + r.to)).slice(0, 32)
     case 'd': return 'd:' + tagOf(r.pre)
     default: return r.k + ':' + id
   }
