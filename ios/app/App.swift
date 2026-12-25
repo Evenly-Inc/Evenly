@@ -45,6 +45,10 @@ final class Screen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
       let core = try Core()
       core.onLine = { [weak self] line in self?.toPage("fromCore", line) }
       self.core = core
+      #if DEBUG
+        // Only in test builds: lets test/ios.sh use the app without tapping.
+        if let line = ProcessInfo.processInfo.environment["EVENLY_TEST"] { core.send(line) }
+      #endif
     } catch {
       NSLog("Evenly core failed to start: \(error)")
     }

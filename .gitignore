@@ -1,4 +1,4 @@
-node_modules/
+node_modules
 android/.gradle/
 android/build/
 android/app/build/
@@ -14,3 +14,7 @@ ios/app/app.bundle
 ios/app/addons/
 ios/app/Info.plist
 *.jks
+shots/
+again
+mia.log
+ios/build-sim/
