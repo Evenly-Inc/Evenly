@@ -18,3 +18,5 @@ shots/
 again
 mia.log
 ios/build-sim/
+ios.out
+ios.err

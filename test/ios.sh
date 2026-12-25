@@ -7,10 +7,23 @@ W=$1; P=app.evenly; mkdir -p shots; rm -f mia.log
 ID=$(xcrun simctl list devices available | grep -m1 -E '^ +iPhone' | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null
 xcrun simctl install "$ID" ios/build-sim/Build/Products/Debug-iphonesimulator/Evenly.app
 shot() { xcrun simctl io "$ID" screenshot "shots/ios-$1.png" > /dev/null 2>&1 || true; }
-run() { SIMCTL_CHILD_EVENLY_TEST="$1" xcrun simctl launch --terminate-running-process "$ID" $P; }
-mia() { for _ in $(seq 1 "$2"); do grep -q "$1" mia.log && { echo "ok  $1"; return; }; grep -q FAILED mia.log && break; sleep 1; done; echo "MISSING  $1"; cat mia.log; shot failed; xcrun simctl spawn "$ID" log show --last 5m --predicate 'process == "Evenly"' 2>/dev/null | tail -60; exit 1; }
+run() {
+  SIMCTL_CHILD_EVENLY_TEST="$1" xcrun simctl launch --terminate-running-process --stdout="$PWD/ios.out" --stderr="$PWD/ios.err" "$ID" $P; sleep 8
+  xcrun simctl spawn "$ID" launchctl list | grep -q "$P" || { echo "FAILED  the app closed by itself"; crash; exit 1; }
+}
+crash() {
+  shot failed; cat ios.out ios.err 2>/dev/null | tail -30; sleep 5
+  F=$(ls -t ~/Library/Logs/DiagnosticReports/Evenly*.ips 2>/dev/null | head -1); [ -n "$F" ] && python3 - "$F" <<'PY'
+import json,sys
+t=open(sys.argv[1]).read().split('\n',1);d=json.loads(t[1]);print(json.dumps(d.get('exception')),json.dumps(d.get('termination')),json.dumps(d.get('asi')));im=d['usedImages']
+th=d['threads'][d.get('faultingThread',0)];print('thread',th.get('name'),th.get('queue'))
+for f in th['frames'][:28]:print('  ',im[f['imageIndex']].get('name'),f.get('symbol'),f.get('symbolLocation'),f.get('sourceFile'),f.get('sourceLine'))
+print(json.dumps(d.get('lastExceptionBacktrace'))[:1500])
+PY
+}
+mia() { for _ in $(seq 1 "$2"); do grep -q "$1" mia.log && { echo "ok  $1"; return; }; grep -q FAILED mia.log && break; sleep 1; done; echo "MISSING  $1"; cat mia.log; crash; exit 1; }
 
 node test/apps.js mia "$W" > mia.log 2>&1 &
-run '{"id":0,"cmd":"state"}'; sleep 12; shot 1-welcome
+run '{"id":0,"cmd":"state"}'; sleep 6; shot 1-welcome
 run "$(node test/apps.js signup "$W")"; mia "the app received the welcome" 240; sleep 3; shot 2-friends
 run "$(node test/apps.js say "$W")"; mia "the app wrote back" 90; sleep 3; shot 3-opened-again; mia "ALL OK" 60
