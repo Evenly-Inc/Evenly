@@ -667,7 +667,7 @@ class Room {
     else if (r.k === 's') {
       if (this.waiting) this._later()
       const cl = this.cl.get(r.pk); const s = this.S.sent[r.pk]; const how = s?.id && cl.get(s.id)
-      if (how) {
+      if (how && how !== 'v') { // void is no answer: a copy of my letter may have arrived first
         delete this.S.sent[r.pk]
         if (how === 'a') { this._startChat(r.pk, [{ s: 'n', m: s.p.q }, { s: 'm', m: s.text, t: s.t }], [s.ck]); this.note('answered', r.pk) } else { this.S.passed[r.pk] = this.now(); this.note('passed', r.pk) }
         this.save()
@@ -688,13 +688,17 @@ class Room {
       if (!keys || !this.linked(a) || !this.get('p:' + a)) { if (r.t < this.now() - 3 * DAY) bad(); else this.waiting++; continue } // their profile or their chain has not reached us yet
       if (!c.verify(m, keys) || !this.sure(a)) { bad(); continue }
       if (this.S.chats[a] && !this.S.chats[a].end) { this._addKey(a, m.ck); this._closeHello(id, 'a'); continue }
-      if (Object.values(this.S.inbox).some(h => h.a === a)) { bad(); continue } // one person waits once
+      const had = Object.values(this.S.inbox).find(h => h.a === a)
+      if (had) { // one person waits once. The same letter again may be a copy by someone else, or the real one. A newer letter replaces the older
+        if (had.ck === m.ck) (had.same = had.same || []).push(id); else if (m.t > (had.s || 0)) Object.assign(had, { m: m.m.slice(0, 1000), ck: m.ck, s: m.t, same: [id] })
+        bad(); continue
+      }
       if (!this.shown(a) || this.S.chats[a] || this.S.no[a]) { this._closeHello(id, 'n'); continue }
       if (this.S.sent[a]) { // you both said hello
         const mine = this.S.sent[a]; delete this.S.sent[a]
         this._closeHello(id, 'a'); this._startChat(a, [{ s: 'n', m: 'You both wrote first.' }, { s: 't', m: m.m.slice(0, 1000), t: r.t }, { s: 'm', m: mine.text, t: mine.t }], [m.ck, mine.ck]); this.note('answered', a); continue
       }
-      this.S.inbox[id] = { id, a: a, m: m.m.slice(0, 1000), t: r.t, ck: m.ck }
+      this.S.inbox[id] = { id, a: a, m: m.m.slice(0, 1000), t: r.t, ck: m.ck, s: m.t }
       this.save(); this.note('hello', a)
     }
     for (const id in this.S.inbox) if (this.S.inbox[id].t < this.now() - 14 * DAY) delete this.S.inbox[id]
@@ -703,14 +707,18 @@ class Room {
 
   _closeHello (id, how) { if (this.S.closes.some(x => x[0] === id)) return; this.S.closes.push([id, how, this.now()]); this.save(); if (!this._sheeting) this._sheeting = this.later(100, () => { this._sheeting = null; this.publishSheet() }) }
 
+  // Anyone can wrap a sealed letter again and send it on. Whichever wrapping came first, they all get the same answer,
+  // so the sender always finds it under the one they sent.
+  _closeInbox (h, how) { delete this.S.inbox[h.id]; if (h.same) this.S.closes = this.S.closes.filter(x => !h.same.includes(x[0])); for (const id of [h.id, ...(h.same || [])]) this._closeHello(id, how) }
+
   answer (id, text) {
     const h = this.S.inbox[id]; if (!h) return
-    delete this.S.inbox[id]; this._closeHello(id, 'a')
+    this._closeInbox(h, 'a')
     this._startChat(h.a, [{ s: 'n', m: this.S.profile.q }, { s: 't', m: h.m, t: h.t }], [h.ck])
     if (text) this.say(h.a, text)
   }
 
-  pass (id) { if (!this.S.inbox[id]) return; const a = this.S.inbox[id].a; delete this.S.inbox[id]; this.S.passed[a] = this.S.no[a] = this.now(); this._closeHello(id, 'n'); this.save(); this.changed() }
+  pass (id) { if (!this.S.inbox[id]) return; const h = this.S.inbox[id]; this.S.passed[h.a] = this.S.no[h.a] = this.now(); this._closeInbox(h, 'n'); this.save(); this.changed() }
   _expireSent () { for (const w in this.S.glances) if (this.S.glances[w].t < this.now() - 60 * DAY) delete this.S.glances[w]
     for (const w in this.S.liked) if (this.S.liked[w].t < this.now() - 60 * DAY) delete this.S.liked[w]
     for (const to in this.S.sent) if (this.S.sent[to].t < this.now() - 14 * DAY) { delete this.S.sent[to]; this.S.passed[to] = this.now(); this.note('expired', to); this.save() } }
@@ -719,7 +727,7 @@ class Room {
   _startChat (who, m, ks, fr) {
     this.S.chats[who] = { fr: fr ? 1 : 0, ks: [...ks].sort(), m, out: 0, in: 0, un: 1, t: this.now(), end: 0, box: {}, p: slim(this.get('p:' + who) || this.S.sent[who]?.p || this.get('f:' + who)) }
     delete this.S.sent[who]; delete this.S.glances[who]; delete this.S.liked[who]
-    for (const id in this.S.inbox) if (this.S.inbox[id].a === who) { delete this.S.inbox[id]; this._closeHello(id, 'a') }
+    for (const id in this.S.inbox) if (this.S.inbox[id].a === who) this._closeInbox(this.S.inbox[id], 'a')
     this.save(); this._expect(who); this._meet(who); this.publishSheet(); this.changed()
     this._mails()
   }
