@@ -198,12 +198,13 @@ class Room {
   }
 
   _connection (stream) {
+    if (this.closed) { stream.on('error', () => {}); return stream.destroy() } // someone found us while we were leaving
     const con = { stream, buf: [], len: 0, bad: 0, budget: 12000, pics: 0, chats: new Set(), pk: c.hex(stream.remotePublicKey), known: new Set() }
     this.conns.add(con)
     stream.setKeepAlive?.(15000)
     stream.on('error', () => {})
-    stream.on('close', () => { this.conns.delete(con); this.changed() })
-    stream.on('data', (d) => this._data(con, d))
+    stream.on('close', () => { this.conns.delete(con); if (!this.closed) this.changed() })
+    stream.on('data', (d) => { if (!this.closed) this._data(con, d) })
     this._send(con, { a: 'hi', rm: this.rm })
     this._announceChats(con)
     if (this.me) { const g = this._hand(); if (g.length) this._send(con, { a: 'r', r: g }) }
