@@ -4,7 +4,9 @@ An app for Android and iPhone to meet people through people you know, for dating
 
 ## What people get
 
-- You join through a friend's invitation, and you can chat with your friends.
+- You join through a friend's invitation. Your friend sees who used the code and decides.
+- Friends can chat, compare numbers to be sure nobody sits in between, and introduce friends to each other.
+- Dating is a separate option. Only people who turned it on see each other on the cards.
 - You choose how far to look, counted in handshakes from you: friends of friends, up to 3, 4, 5 or 6 away, or your whole circle. Every new friendship changes the distances by itself.
 - Photo profiles you swipe through. Likes stay secret until they are returned, and then it is a match.
 - On every profile: how many people are waiting for an answer, open chats, chats started this week, and how often the person answers.
@@ -30,6 +32,9 @@ An app for Android and iPhone to meet people through people you know, for dating
 The model follows the ideas of [TrustNet](https://github.com/cblgh/trustnet): no global score, trust passes along and fades, and each phone has its own view. Its library is not used, because TrustNet publishes who trusts whom, and warnings here are private.
 
 - **Invitations.** Someone's identity contains the identity of whoever invited them, so nobody can hide or change that. Everyone has 3 invitations plus one a month (12 at most), and newcomers wait 3 days before inviting. People only see each other when their chains lead to the same start.
+- **A code only asks.** The one who made it sees who used it and says yes or no. If two people use the same code, both are shown.
+- **Numbers.** Two friends see the same 24 digits, 12 for each identity, slowed down with Argon2id. Reading them to each other in person or on a call shows that nobody sits in between.
+- **Introductions.** You can bring two friends together through your encrypted chats. They get each other's identity from you, and both have to agree. A card shows how many of your friends know someone.
 - **Friends** shorten distances but let nobody in. A friendship counts when both sides signed it.
 - **Blocking** affects one person. **Warning** also tells your friends, inside the encrypted chats. A bad experience counts half for people that person invited, a quarter for whoever invited them, and less with every step. One friend's warning alone cannot make somebody disappear.
 - No branch of the invitation tree gets more than a third of your day while others are waiting.
@@ -49,10 +54,10 @@ Measured with `sim/`, on a server processor. Phones are slower.
 | One phone, real app code | 3,000 people offered | 40,000 people offered |
 | --- | --- | --- |
 | People kept | 1,500 | 1,500 |
-| Possible matches found | 720 | 747 |
-| First download, without photos | 43 MB | 53 MB |
+| Possible matches found | 723 | 747 |
+| First download, without photos | 34 MB | 53 MB |
 | Storage | 32 MB | 51 MB |
-| Working out all distances | 5 ms | 8 ms |
+| Working out all distances | 5 ms | 9 ms |
 
 `sim/scale.c` models the whole network: a million people, 8 friends each, a quarter of the phones on at any time, and each keeping only 500 people. After 36 rounds, starting from nothing, phones held 97.7% of everyone closer than their outer ring. With only random connections inside an area this hardly works, which is why phones look for friends of friends.
 
@@ -64,6 +69,7 @@ This is a model, not a test with real phones, bad reception and battery saving.
     npm test                      # real peers on a local network, including cheats and offline delivery
     npm run ui && node tools/preview.js 3    # three people at localhost:4100, 4101 and 4102
     gcc -O3 -march=native -fopenmp sim/scale.c -o scale -lm && ./scale gossip 30000 1000 8 36
+    node test/engine.test.js      # short; also runs in Bare, the engine on the phones
     node sim/phone.js 3000 && node --expose-gc sim/phone.js 3000    # the first run makes the people
 
 ## Build for Android
@@ -101,7 +107,7 @@ Records only exist while some phone holds them. Anyone can leave a spare compute
 - **Two phones on mobile data** often cannot connect to each other directly. One on Wi-Fi, a third phone or a keeper solves it.
 - **First contact.** A new phone reaches the network through well-known public addresses, by default those of Hyperswarm. They do not store or see profiles. To use your own, put a list in `bootstrap.json` in the app's data folder.
 - **iPhone pauses apps in the background.** Waking one needs Apple's push servers, so messages arrive when the app is opened. Android has an optional "Stay connected" switch.
-- **Nobody is verified.** Everyone came in through someone, but age and identity are what people say they are. There is no moderator to appeal to.
+- **Trust starts with you.** A friend who lets in anyone, or acts in bad faith, cannot be prevented, only blocked and warned about. Age and identity are what people say they are. There is no moderator to appeal to.
 - **Phones hold other people's photos.** There is no screening. Get legal advice before a public launch: hosting, child-safety and data-protection duties may apply to whoever publishes the app and possibly to users.
 - **App stores** ask for a named publisher, moderation and a contact for dating apps.
 - **Internet addresses are visible** to the phones you connect to.
