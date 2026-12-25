@@ -569,14 +569,13 @@ class Room {
       this.S.looks.push([r.t, id]); this.S.looks = this.S.looks.filter(x => x[0] > this.now() - 7 * DAY); this.save(); this._delivered(m.pre); return
     }
     if (m.to !== this.me.id || !c.isHex(m.pk, 32) || !['like', 'friend'].includes(m.k)) return
+    // A friend letter only counts after I said yes. Until then it waits: my chain, or the introduction, may still be on its
+    // way. This comes before the slow check, so letters nobody asked for cost next to nothing.
+    if (m.k === 'friend' && !this.S.friends[m.pk] && (this.S.intros?.[m.pk] || !this.S.adds.some(a => a.to === m.pk))) { this._aside(id, r); return }
     const keys = this.keysFor(m.pk)
-    if (!keys) { if (this.letters.size < 500) this.letters.set(id, r); return }
+    if (!keys) { this._aside(id, r); return }
     if (!c.verify(m, keys) || !c.isHex(m.ck, 32) || R.tagOf(m.pre || '') !== r.tag || this.S.blocked.includes(m.pk)) return
     if (m.k === 'like') { this.S.liked[m.pk] = { t: r.t, ck: m.ck }; this.save(); this._delivered(m.pre); this._checkGlance(m.pk); return }
-    const add = this.S.adds.some(a => a.to === m.pk)
-    if (!this.S.friends[m.pk] && m.pk === this.S.by && !this.S.chain.length) { this.letters.set(id, r); return } // my own chain is still arriving
-    if (this.S.intros?.[m.pk]) { this.letters.set(id, r); return } // I still have to say yes
-    if (!this.S.friends[m.pk] && !add) return // I did not ask for this
     this.S.adds = this.S.adds.filter(a => a.to !== m.pk); this._befriend(m.pk); const f = this.S.friends[m.pk]; this._delivered(m.pre)
     f.n = this.name(m.pk); if (c.isHex(m.nk, 16)) f.nk = m.nk; this._deep('f:' + m.pk); const first = !f.ok; f.ok = 1; const ch = this.S.chats[m.pk]
     if (ch && !ch.end) { ch.fr = 1; this._addKey(m.pk, m.ck); this._addKey(m.pk, f.ck); this.publishSheet() } else if (first || !ch) { this._startChat(m.pk, [{ s: 'n', m: 'You’re friends now.' }], [f.ck, m.ck], 1) }
@@ -584,6 +583,8 @@ class Room {
     this._doors(); this.save(); this.changed()
   }
 
+  // Looked at again when I make a friend. The oldest ones give way, so a pile of unasked letters cannot keep others out.
+  _aside (id, r) { this.letters.delete(id); this.letters.set(id, r); while (this.letters.size > 500) this.letters.delete(this.letters.keys().next().value) }
   _letters () { const l = [...this.letters]; this.letters.clear(); for (const [id, r] of l) if (this.ids.has(id)) this._letter(r, id) }
   _delivered (pre) { const d = { k: 'd', rm: this.rm, t: this.now(), pre }; this.later(0, () => { if (!this.store.has('d:' + R.tagOf(pre))) this.put(d) }) }
 
