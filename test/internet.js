@@ -29,7 +29,7 @@ async function main () {
   if (who === 'mia') {
     const [a, b] = await until('Anna and Ben are friends', () => chat('Anna') && chat('Ben') && [chat('Anna'), chat('Ben')], 240)
     for (const x of [a, b]) await room.say(x, 'Welcome!'); await until('both answered', () => has(a, 'Thank you, Anna here') && has(b, 'Thank you, Ben here'))
-    room.introduce(a, b); await until('Anna and Ben know each other', () => room.linkedFriends(a, b)); for (const x of [a, b]) await room.say(x, 'That was all')
+    room.introduce(a, b); await until('Anna and Ben know each other', () => room.linkedFriends(a, b)); await until('Ben came back and wrote again', () => has(b, 'Back again')); for (const x of [a, b]) await room.say(x, 'That was all')
     await until('everything arrived', () => ![a, b].some(x => Object.keys(room.S.chats[x].box).length))
   } else {
     const other = who === 'anna' ? 'Ben' : 'Anna'
@@ -37,7 +37,7 @@ async function main () {
     const p = await until('sees ' + other + ', a friend of a friend', () => room.state().people.find(p => p.n === other && p.steps === 2)); const d = await room.img(p.ph[0]); if (d !== pic(other)) throw Error('the photo is wrong or did not arrive'); say('the photo arrived and is genuine')
     await room.glance(p.id); await until('a match', () => room.S.chats[p.id]); await room.say(p.id, 'Hi from ' + prof[0]); await until('a message from the match', () => has(p.id, 'Hi from ' + other))
     await until('Mia brings us together', () => room.S.intros?.[p.id]); room.meet(p.id); await until('friends', () => room.S.friends[p.id]?.ok && room.linkedFriends(room.me.id, p.id))
-    if (who === 'ben') { await room.close(); say('switched off'); await new Promise(resolve => setTimeout(resolve, 5000)); open(); await room.open(); say('switched on again') }
+    if (who === 'ben') { await room.close(); say('switched off'); await new Promise(resolve => setTimeout(resolve, 5000)); open(); await room.open(); await room.say(mia.id, 'Back again'); say('switched on again') } // Mia waits for this, so it has to reconnect
     await until('Mia is done', () => has(mia.id, 'That was all')); await until('everything arrived', () => ![p.id, mia.id].some(x => Object.keys(room.S.chats[x].box).length))
   }
   clearInterval(watch); say('done, staying a moment for the others'); await new Promise(resolve => setTimeout(resolve, 25000)); await room.close(); say('ALL OK'); process.exit(0)
