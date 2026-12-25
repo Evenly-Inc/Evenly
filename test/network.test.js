@@ -34,6 +34,7 @@ async function main () {
   assert.strictEqual(Ben.state().people.length, 1); assert.strictEqual(Max.state().people.length, 0); ok('people see those they could meet, and someone here only for friends is not shown')
 
   /* handshakes */
+  const B0 = Ben.me.id
   assert.strictEqual(Gus.steps(A), 3); assert.strictEqual(Eli.steps(Gus.me.id), 4); assert.deepStrictEqual(Gus.state().within, [0, 0, 1, 1, 1, 1, 1])
   await Gus.setPrefs({ min: 18, max: 120, steps: 2 }); assert(!see(Gus, A)); await until('both ways', () => !see(Anna, Gus.me.id)); ok('looking within two handshakes hides someone three away, for both of them')
   await Gus.addFriend(Max.invite()); await until('new friends', () => Gus.S.friends[Max.me.id]?.ok && Max.S.friends[Gus.me.id]?.ok); await until('closer', () => Gus.steps(A) === 2 && see(Gus, A) && see(Anna, Gus.me.id)); await until('told', () => Gus.notes.includes('reach')); assert.strictEqual(Max.state().circle.left, 0); ok('adding a friend with a code brings their world closer, and costs no invitation')
@@ -46,6 +47,11 @@ async function main () {
   Gus.refuse(Finn.me.id); Gus.accept(Dov.me.id); await until('only Dov', () => Dov.S.friends[Gus.me.id]?.ok && Gus.S.friends[Dov.me.id]?.ok); await rest(500); assert(!Finn.S.friends[Gus.me.id]); Gus.strict = 0; Gus.S.blocked = []; Gus.save(); ok('you choose who it was, and the other one stays out')
   assert.strictEqual(Dov.digits(Gus.me.id), Gus.digits(Dov.me.id)); assert(/^\d{24}$/.test(Gus.digits(Dov.me.id))); assert.notStrictEqual(Gus.digits(Dov.me.id), Gus.digits(Max.me.id)); Dov.checked(Gus.me.id, true); assert.strictEqual(chatOf(Dov, Gus.me.id).sure, 1); ok('two friends see the same digits to compare, and can mark each other as checked')
   Gus.unfriend(Dov.me.id); await until('ended', () => !Dov.S.friends[Gus.me.id])
+
+  /* friends who get to know each other */
+  assert.strictEqual(chatOf(Max, B0).mut, 0); assert.strictEqual(Eli.steps(A), 3); Max.introduce(A, B0); const it = await until('introduced', () => Anna.state().circle.intros[0] && Ben.state().circle.intros[0]); assert.strictEqual(it.n + it.by, 'AnnaMax'); assert(!Anna.S.friends[B0])
+  Ben.meet(A); await rest(1500); assert(!Anna.S.friends[B0] && !Ben.S.friends[A].ok); Anna.meet(B0); await until('they know each other', () => Ben.S.friends[A]?.ok && Anna.S.friends[B0]?.ok); await until('closer together', () => chatOf(Max, B0).mut === 1 && chatOf(Max, A).mut === 1 && Eli.steps(A) === 2); assert.throws(() => Max.introduce(A, B0), /already/); ok('you can introduce two friends: both have to agree, and the group grows closer')
+  Ben.unfriend(A); await until('apart', () => !Anna.S.friends[B0] && Eli.steps(A) === 3); delete Ben.S.chats[A]; delete Anna.S.chats[B0]; Ben.changed(); Anna.changed()
 
   /* photos, looks, first messages */
   const B = Ben.me.id

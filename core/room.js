@@ -459,6 +459,26 @@ class Room {
     this._befriend(who)
   }
 
+  // I bring two of my friends together. Each hears it from me in our own encrypted chat, with the identity I know the
+  // other by, so they reach the right person without a code. They are friends once both agree.
+  introduce (a, b) {
+    if (a === b || !this.S.friends[a]?.ok || !this.S.friends[b]?.ok || !this.S.chats[a] || !this.S.chats[b]) throw Error('Choose two of your friends.')
+    if (this.linkedFriends(a, b)) throw Error('They already know each other.')
+    for (const [to, who] of [[a, b], [b, a]]) { this.S.chats[to].m.push({ s: 'n', m: 'You introduced ' + this.name(who) + '.', t: this.now() }); this._mailOut(to, { k: 'intro', id: who, n: this.name(who), ok: this.S.friends[who].sure ? 1 : 0 }) }
+    this.save(); this.changed()
+  }
+
+  _intro (from, b) {
+    if (!this.S.friends[from] || !c.isHex(b.id, 32) || typeof b.n !== 'string' || b.id === this.me.id || this.S.friends[b.id] || this.S.blocked.includes(b.id)) return
+    this.S.intros = this.S.intros || {}; if (Object.keys(this.S.intros).length >= 20) return
+    this.S.intros[b.id] = { n: b.n.slice(0, 24), by: from, ok: b.ok ? 1 : 0, t: this.now() }; this.sync._names = null; this.sync.scan(); this.save(); this.note('intro', from, { other: b.n.slice(0, 24) }); this.changed()
+  }
+
+  meet (id) { const i = this.S.intros?.[id]; if (!i) return; delete this.S.intros[id]; this.S.adds = this.S.adds.filter(a => a.to !== id); this._befriend(id); Object.assign(this.S.friends[id], { n: i.n, via: i.by }); this.save(); this._letters(); this.changed() }
+  nomeet (id) { delete this.S.intros?.[id]; this.save(); this.changed() }
+  linkedFriends (a, b) { return !!(this.get('f:' + a)?.fr.includes(b) && this.get('f:' + b)?.fr.includes(a)) }
+  knownBy (id) { return this.neighbours().filter(f => f !== id && this.linkedFriends(f, id)).length }
+
   // Both phones show the same digits: twelve for each person. Read aloud, they prove that nobody sits in between.
   digits (who) { if (!this.S.friends[who]) throw Error('You’re not friends yet.'); return [this.me.id, who].sort().map(c.digits).join('') }
   checked (who, same) { const f = this.S.friends[who]; if (!f) return; if (same) f.sure = this.now(); else return this.block(who); this.save(); this.changed() }
@@ -547,6 +567,7 @@ class Room {
     if (m.k === 'like') { this.S.liked[m.pk] = { t: r.t, ck: m.ck }; this.save(); this._delivered(m.pre); this._checkGlance(m.pk); return }
     const add = this.S.adds.some(a => a.to === m.pk)
     if (!this.S.friends[m.pk] && m.pk === this.S.by) { this.letters.set(id, r); return } // my own chain is still arriving
+    if (this.S.intros?.[m.pk]) { this.letters.set(id, r); return } // I still have to say yes
     if (!this.S.friends[m.pk] && !add) return // I did not ask for this
     this.S.adds = this.S.adds.filter(a => a.to !== m.pk); this._befriend(m.pk); const f = this.S.friends[m.pk]; this._delivered(m.pre)
     f.n = this.name(m.pk); if (c.isHex(m.nk, 16)) f.nk = m.nk; this._deep('f:' + m.pk); const first = !f.ok; f.ok = 1; const ch = this.S.chats[m.pk]
@@ -781,6 +802,7 @@ class Room {
   _incoming (who, b, t) {
     const ch = this.S.chats[who]
     if (b.k === 'warn') return this._heard(who, b)
+    if (b.k === 'intro') return this._intro(who, b)
     if (b.k === 'end') { if (!ch.end) { ch.end = 1; if (this.S.friends[who]) { delete this.S.friends[who]; this._shade = null; this.publishCard() } ch.m.push({ s: 'n', m: this.name(who) + ' ended this chat.' }); this.publishSheet(); this.note('ended', who) } } else if (typeof b.m === 'string') { if (ch.end) return; ch.m.push({ s: 't', m: b.m.slice(0, 1000), t }); ch.un = (ch.un || 0) + 1; this.note('message', who) }
     if (ch.m.length > 1000) ch.m.splice(0, ch.m.length - 1000)
     this.changed()
@@ -926,13 +948,14 @@ class Room {
       if (ok === null) { if (!this._proving) this._proving = this.later(20, () => { this._proving = null; this.changed() }); break }
     }
     this._today = new Set(tonight.map(p => p.id))
-    return { eligible, within, tonight: tonight.map(p => ({ ...p, branch: undefined, odds: Math.max(0.03, Math.min(0.92, p.yes * (0.7 + 0.9 * p.fit) * (1 - 0.08 * p.w))), sent: !!this.S.sent[p.id], liked: !!this.S.glances[p.id], chat: !!this.S.chats[p.id] })) }
+    return { eligible, within, tonight: tonight.map(p => ({ ...p, branch: undefined, kb: this.knownBy(p.id), odds: Math.max(0.03, Math.min(0.92, p.yes * (0.7 + 0.9 * p.fit) * (1 - 0.08 * p.w))), sent: !!this.S.sent[p.id], liked: !!this.S.glances[p.id], chat: !!this.S.chats[p.id] })) }
   }
 
   circleState () {
     const a = this.allowance(); const now = this.now()
     return { inside: this.inside(), by: this.S.by ? (this.get('p:' + this.S.by)?.n || this.S.byName || this.S.claim?.name || 'Someone') : null, alone: this.alone(),
       left: this.inside() ? Math.max(0, a.total - this.S.invites.filter(i => i.v).length) : 0, wait: Math.max(0, Math.ceil((a.from - now) / DAY)),
+      intros: Object.entries(this.S.intros || {}).map(([id, i]) => { const p = this.get('p:' + id); return { id, n: i.n, age: p?.age || 0, ph: p?.ph || [], by: this.name(i.by), ok: i.ok } }),
       knocks: this.S.invites.filter(i => !i.who && i.asks).flatMap(i => i.asks.map(a => { const p = this.get('p:' + a.who); return { id: a.who, n: this.name(a.who), age: p?.age || 0, job: p?.job || '', ph: p?.ph || [], nw: a.nw, yes: a.yes || 0, more: i.asks.length > 1 } })),
       codes: this.S.invites.filter(i => !i.who && !i.asks?.length).map(i => ({ k: i.s.slice(0, 8), t: i.t })), adds: this.S.adds.map(a => a.name), waiting: Object.entries(this.S.friends).filter(([, f]) => !f.ok).map(([id]) => this.name(id)) }
   }
@@ -956,7 +979,7 @@ class Room {
       hel: this.hellosLeft(), night: nightOf(this.now()), people: P.tonight, eligible: P.eligible, within: P.within, others: [...this.of('p')].filter(k => k.slice(2) !== this.me.id && this.linked(k.slice(2))).length, circle: this.circleState(), met: this.S.met?.n === nightOf(this.now()) ? this.S.met.ids.length : 0,
       inbox: Object.values(this.S.inbox).map(h => ({ ...h, p: card(h.a) })),
       sent: Object.keys(this.S.sent).map(id => ({ id, p: this.S.sent[id].p })),
-      chats: Object.entries(this.S.chats).map(([id, x]) => ({ id, p: card(id), m: x.m.slice(-200).map(m => m.i !== undefined && x.box[m.i] ? { ...m, wait: 1 } : m), un: x.un, end: x.end, fr: x.fr, sure: this.S.friends[id]?.sure ? 1 : 0, live: !!this.direct(id), t: x.m.at(-1)?.t || x.t })).sort((a, b) => b.t - a.t),
+      chats: Object.entries(this.S.chats).map(([id, x]) => ({ id, p: card(id), m: x.m.slice(-200).map(m => m.i !== undefined && x.box[m.i] ? { ...m, wait: 1 } : m), un: x.un, end: x.end, fr: x.fr, sure: this.S.friends[id]?.sure ? 1 : 0, via: this.S.friends[id]?.via && this.name(this.S.friends[id].via), mut: x.fr && !x.end ? this.knownBy(id) : 0, live: !!this.direct(id), t: x.m.at(-1)?.t || x.t })).sort((a, b) => b.t - a.t),
       facts: { ...f, w: Object.keys(this.S.inbox).length, o: this.openChats(), st: this.startedWeek() }, looks: this.S.looks.length, ranks: this.ranks()
     }
   }

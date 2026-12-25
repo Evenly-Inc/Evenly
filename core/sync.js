@@ -20,7 +20,7 @@ class Sync {
   }
 
   /* ---------- what to keep ---------- */
-  special (id) { const r = this.room; const S = r.S; return !!S && (id === r.me.id || id === S.by || id in S.friends || id in S.chats || id in S.sent || id in S.glances || id in S.liked || S.adds.some(a => a.to === id) || S.invites.some(i => i.asks?.some(a => a.who === id))) }
+  special (id) { const r = this.room; const S = r.S; return !!S && (id === r.me.id || (S.intros && id in S.intros) || id === S.by || id in S.friends || id in S.chats || id in S.sent || id in S.glances || id in S.liked || S.adds.some(a => a.to === id) || S.invites.some(i => i.asks?.some(a => a.who === id))) }
   held () { const s = new Set(); for (const k of this.room.of('f')) s.add(k.slice(2)); for (const id of this.room.who.keys()) s.add(id); return s }
 
   // Sort everyone by distance, keep the nearest, and note who is still missing nearby.
@@ -62,7 +62,7 @@ class Sync {
   }
   spare (id) { return this.count < this.max && !(id && this.far.has(id)) ? 1 : 0 }
 
-  names () { const S = this.room.S; if (!S) return new Set(); const asks = S.invites.flatMap(i => i.asks || []).map(a => a.who); const n = Object.keys(S.friends).length + Object.keys(S.chats).length + S.adds.length + asks.length; if (this._n !== n || !this._names) { this._n = n; this._names = new Set([S.by, ...Object.keys(S.friends), ...Object.keys(S.chats), ...S.adds.map(a => a.to), ...asks].filter(Boolean).map(short)) } return this._names }
+  names () { const S = this.room.S; if (!S) return new Set(); const asks = S.invites.flatMap(i => i.asks || []).map(a => a.who); const int = Object.keys(S.intros || {}); const n = int.length + Object.keys(S.friends).length + Object.keys(S.chats).length + S.adds.length + asks.length; if (this._n !== n || !this._names) { this._n = n; this._names = new Set([S.by, ...Object.keys(S.friends), ...Object.keys(S.chats), ...S.adds.map(a => a.to), ...asks, ...int].filter(Boolean).map(short)) } return this._names }
 
   tidy () {
     const R = this.room
