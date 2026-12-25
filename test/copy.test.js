@@ -7,7 +7,7 @@ const prof = (n, g, sk) => ({ n, age: 30, g, sk, want: 0, tags: [1], job: '', q:
 
 async function main () {
   const net = await createTestnet(10); const root = fs.mkdtempSync(path.join(os.tmpdir(), 'evenly-')); const all = []
-  const make = (n) => { const r = new Room({ dir: path.join(root, n), fast: 6, swarm: { bootstrap: net.bootstrap }, onevent: (e, d) => { if (e === 'note') { r.notes.push(d.kind); if (d.kind === 'knock') r.accept(d.who) } } }); r.notes = []; all.push(r); return r }
+  const make = (n) => { const r = new Room({ dir: path.join(root, n), fast: 6, swarm: { bootstrap: net.bootstrap }, onevent: (e, d) => { if (e === 'note') { r.notes.push(d.kind); if (d.kind === 'knock' && !r.strict) r.accept(d.who) } } }); r.notes = []; all.push(r); return r }
   const Max = make('Max'); await Max.signup(prof('Max', 'm', 'x'), 'x1'); const join = async (n, g, sk) => { const r = make(n); await r.signup(prof(n, g, sk), 'x1', Max.invite()); await until(n, () => r.inside()); return r }
   const Anna = await join('Anna', 'w', 'm'); const Ben = await join('Ben', 'm', 'w'); const Carl = await join('Carl', 'm', 'w'); const Mal = await join('Mal', 'm', 'w'); const A = Anna.me.id
   for (const r of [Ben, Carl]) await until('see', () => r.state().people.some(p => p.id === A) && Anna.store.has('p:' + r.me.id) && Mal.store.has('p:' + A))
@@ -23,6 +23,14 @@ async function main () {
   const Dan = await join('Dan', 'm', 'w'); await until('see', () => Dan.state().people.some(p => p.id === A) && Anna.store.has('p:' + Dan.me.id))
   await Dan.hello(A, 'First'); const one = await until('first', () => Object.values(Anna.S.inbox)[0]); Dan.S.sent = {}; await Dan.hello(A, 'Second'); await until('newer', () => Anna.S.inbox[one.id].m === 'Second')
   Anna.answer(one.id, 'Hello Dan'); await until('answer', () => Dan.S.chats[A]?.m.some(x => x.m === 'Hello Dan')); ok('someone who wrote twice also gets the answer')
+
+  /* blocking can be undone */
+  const Fay = make('Fay'); Max.strict = 1; await Fay.signup(prof('Fay', 'w', 'm'), 'x1', Max.invite()); const F = Fay.me.id; const asks = () => Max.state().circle.knocks.some(k => k.id === F)
+  await until('Fay asks', asks); Max.refuse(F); assert(!asks()); assert.strictEqual(Max.state().blocked[0].id, F); Max._knocks(); assert(!asks())
+  Max.unblock(F); await until('asks again', asks); assert.strictEqual(Max.state().blocked.length, 0); Max.accept(F); await until('Fay in', () => Fay.inside()); ok('a no to someone who used your code can be undone')
+  const C = Carl.me.id; Max.warn(C); await until('Dan hears', () => Dan.S.heard[Max.me.id]?.it.some(x => x[0] === C)); assert(!Max.shown(C) && !Max.S.friends[C])
+  Max.unblock(C); assert(Max.shown(C)); await until('taken back', () => !Dan.S.heard[Max.me.id].it.some(x => x[0] === C)); ok('unblocking takes a warning back, also at your friends')
+  await Carl.addFriend(Max.invite()); await until('asks to be friends', () => Max.state().circle.knocks.some(k => k.id === C)); const left = Max.state().circle.left; assert.strictEqual(Max.state().circle.knocks.find(k => k.id === C).nw, 0); Max.accept(C); assert.strictEqual(Max.state().circle.left, left); await until('friends again', () => Max.S.friends[C]?.ok && Carl.S.friends[Max.me.id]?.ok); await Carl.say(Max.me.id, 'Hi again'); await until('chat again', () => Max.S.chats[C].m.at(-1).m === 'Hi again'); ok('and you can become friends again with a code')
   for (const r of all) await r.close(); await net.destroy(); console.log('copy: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })
