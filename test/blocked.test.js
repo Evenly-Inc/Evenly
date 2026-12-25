@@ -11,9 +11,9 @@ async function main () {
   const Anna = await join('Anna', 'w', 'm'); const Ben = await join('Ben', 'm', 'w'); const Mal = await join('Mal', 'm', 'w'); const A = Anna.me.id; const B = Ben.me.id
   await until('see', () => Ben.state().people.some(p => p.id === A) && Anna.store.has('p:' + B) && Max.S.friends[A]?.ok && Anna.S.friends[Max.me.id]?.ok)
 
-  // Hold back the first record of a kind, let Mal spread his version under the same tag, then release the real one.
+  // Hold back the first record of a kind that this phone makes itself (what others send comes with its line), let Mal spread his version under the same tag, then release the real one.
   const race = async (from, kind, change, go, at) => {
-    let real; const put = from.put; from.put = function (r, ...x) { if (r.k === kind && !real) { real = r; return 'new' } return put.call(this, r, ...x) }
+    let real; const put = from.put; from.put = function (r, ...x) { if (r.k === kind && !real && !x.length) { real = r; return 'new' } return put.call(this, r, ...x) }
     const going = go(); await until('made', () => real); from.put = put; const { w, ...rest } = real; const junk = await c.work({ ...rest, ...change(rest) }, R.BITS[kind]); assert.strictEqual(Mal.put(junk), 'new')
     await until('spread', () => at.every(r => [...r.store.values()].some(e => e.r.tag === real.tag))); assert.strictEqual(from.put(real), 'new'); await going
   }
@@ -24,7 +24,7 @@ async function main () {
   const Anna2 = make('Anna'); await Anna2.open(); await until('message', () => Anna2.S.chats[Max.me.id].m.some(x => x.m === 'Are you there?')); ok('a message to someone who is away cannot be blocked')
   await until('gone', () => ![...Ben.store.values()].some(e => e.r.k === 'm')); ok('and once it has arrived, every phone deletes both')
 
-  const Max2 = make('Max'); await Max2.open(); await until('back', () => Max2.store.has('p:' + B)); const Dan = make('Dan'); const code = Max2.invite(); let real; const put = Dan.put; Dan.put = function (r, ...x) { if (r.k === 'q' && !real) { real = r; return 'new' } return put.call(this, r, ...x) }
+  const Max2 = make('Max'); await Max2.open(); await until('back', () => Max2.store.has('p:' + B)); const Dan = make('Dan'); const code = Max2.invite(); let real; const put = Dan.put; Dan.put = function (r, ...x) { if (r.k === 'q' && !real && !x.length) { real = r; return 'new' } return put.call(this, r, ...x) }
   const signup = Dan.signup(prof('Dan', 'm', 'w'), 'x1', code); await until('asked', () => real); Dan.put = put; const { w, ...rest } = real; Mal.put(await c.work({ ...rest, kh: Mal.me.kh }, R.BITS.q)); await until('spread', () => [...Max2.of('q')].some(k => k.includes(real.tag))); Dan.put(real); await signup
   await until('let in', () => Dan.inside()); ok('someone with an invitation cannot be kept out')
   for (const r of all) await r.close(); await net.destroy(); console.log('blocked: all passed'); process.exit(0)
