@@ -27,7 +27,7 @@ final class Screen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
 
   override func viewDidLoad() {
     super.viewDidLoad()
-    view.backgroundColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.082, green: 0.063, blue: 0.122, alpha: 1) : .white }
+    view.backgroundColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.110, green: 0.039, blue: 0.082, alpha: 1) : .white }
 
     let config = WKWebViewConfiguration()
     config.userContentController.add(self, name: "core")
