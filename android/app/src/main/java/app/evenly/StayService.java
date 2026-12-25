@@ -7,9 +7,22 @@ import android.os.IBinder;
 
 /** Optional: keeps this phone connected while the app is in the background. */
 public class StayService extends Service {
+  private static SharedPreferences choice(Context c) { return c.getSharedPreferences("stay", Context.MODE_PRIVATE); }
+
+  // The choice is remembered, so it also holds after the phone restarts.
   static void set(Context c, boolean on) {
+    choice(c).edit().putBoolean("on", on).apply();
     Intent i = new Intent(c, StayService.class);
     if (on) c.startForegroundService(i); else c.stopService(i);
+  }
+
+  static void again(Context c) { if (choice(c).getBoolean("on", false)) c.startForegroundService(new Intent(c, StayService.class)); }
+
+  /** The phone restarted or the app was updated: connect again if that was switched on. */
+  public static class Restart extends BroadcastReceiver {
+    @Override public void onReceive(Context c, Intent i) {
+      if (Intent.ACTION_BOOT_COMPLETED.equals(i.getAction()) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction())) again(c);
+    }
   }
 
   private static NotificationManager channels(Context c) {

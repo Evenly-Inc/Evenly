@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
   @Override public void onBackPressed() { back(); }
 
   @Override protected void onActivityResult(int q, int r, Intent d) { if (picking != null) { picking.onReceiveValue(r == RESULT_OK && d != null && d.getData() != null ? new Uri[] { d.getData() } : null); picking = null; } }
-  @Override protected void onStart() { super.onStart(); core.visible(true); }
+  @Override protected void onStart() { super.onStart(); core.visible(true); StayService.again(this); }
   @Override protected void onStop() { super.onStop(); core.visible(false); }
   @Override protected void onDestroy() { core.screen(null); web.destroy(); super.onDestroy(); }
 
