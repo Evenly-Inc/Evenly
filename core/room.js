@@ -446,11 +446,11 @@ class Room {
     const who = c.idFrom(q.kh, q.by); if (who === this.me.id || this.S.blocked.includes(who) || i.who === who || this.S.friends[who]?.ok) return
     if (i.who) return
     i.asks = i.asks || []; if (i.asks.some(a => a.who === who) || i.asks.length >= 5) return
-    i.asks.push({ who, kh: q.kh, nw: q.by === this.me.id ? 1 : 0, t: this.now() }); this.sync._names = null; this.save(); this.changed()
+    i.asks.push({ who, kh: q.kh, nw: q.by === this.me.id && !this.S.invites.some(x => x.v?.who === who) ? 1 : 0, t: this.now() }); this.sync._names = null; this.save(); this.changed()
     this.later(1500, () => { if (i.asks?.some(a => a.who === who)) this.note('knock', who) }) // their name is still on its way
   }
 
-  refuse (who) { for (const i of this.S.invites) if (i.asks && !i.who) i.asks = i.asks.filter(a => a.who !== who); if (!this.S.blocked.includes(who)) this.S.blocked.push(who); this.save(); this.changed() }
+  refuse (who) { for (const i of this.S.invites) if (i.asks && !i.who) i.asks = i.asks.filter(a => a.who !== who); this._shut(who); this.save(); this.changed() }
   accept (who) {
     const i = this.S.invites.find(x => !x.who && x.asks?.some(a => a.who === who)); if (!i) return
     const q = i.asks.find(a => a.who === who)
@@ -571,7 +571,7 @@ class Room {
     if (!c.verify(m, keys) || !c.isHex(m.ck, 32) || R.tagOf(m.pre || '') !== r.tag || this.S.blocked.includes(m.pk)) return
     if (m.k === 'like') { this.S.liked[m.pk] = { t: r.t, ck: m.ck }; this.save(); this._delivered(m.pre); this._checkGlance(m.pk); return }
     const add = this.S.adds.some(a => a.to === m.pk)
-    if (!this.S.friends[m.pk] && m.pk === this.S.by) { this.letters.set(id, r); return } // my own chain is still arriving
+    if (!this.S.friends[m.pk] && m.pk === this.S.by && !this.S.chain.length) { this.letters.set(id, r); return } // my own chain is still arriving
     if (this.S.intros?.[m.pk]) { this.letters.set(id, r); return } // I still have to say yes
     if (!this.S.friends[m.pk] && !add) return // I did not ask for this
     this.S.adds = this.S.adds.filter(a => a.to !== m.pk); this._befriend(m.pk); const f = this.S.friends[m.pk]; this._delivered(m.pre)
@@ -837,8 +837,17 @@ class Room {
   more (who) { this._pages = this._pages || {}; this._pages[who] = (this._pages[who] || PAGE) + PAGE; this.changed() } // older messages
   hide (who) { this.S.hidden[who] = 1; this.save(); this.changed() }
   unhide (who) { delete this.S.hidden[who]; this.save(); this.changed() }
+  // Their name is kept with it, because their profile disappears from this phone after a while.
+  _shut (who) { if (!this.S.blocked.includes(who)) this.S.blocked.push(who); this.S.names = this.S.names || {}; this.S.names[who] = this.name(who) }
+
+  // Takes back a block, and the warning if there was one: friends get a new list without it. A chat that ended stays ended.
+  unblock (who) {
+    this.S.blocked = this.S.blocked.filter(x => x !== who); for (const x of [this.S.names, this.S.warn, this.S.no, this.S.passed]) if (x) delete x[who]
+    this._shade = null; this.save(); this._knocks(); this.publishWarnings(); this.changed()
+  }
+
   block (who) {
-    if (!this.S.blocked.includes(who)) this.S.blocked.push(who)
+    this._shut(who)
     if (this.S.friends[who]) this.unfriend(who)
     for (const id in this.S.inbox) if (this.S.inbox[id].a === who) this.pass(id)
     if (this.S.chats[who] && !this.S.chats[who].end) this.wrap(who)
@@ -974,7 +983,7 @@ class Room {
     return {
       net,
       me: { id: this.me.id, ...this.S.profile, prefs: this.S.prefs },
-      night: nightOf(this.now()), people: P.tonight, eligible: P.eligible, within: P.within, others: [...this.of('p')].filter(k => k.slice(2) !== this.me.id && this.linked(k.slice(2))).length, circle: this.circleState(),
+      night: nightOf(this.now()), blocked: this.S.blocked.map(id => ({ id, n: this.S.names?.[id] || this.name(id), warned: this.S.warn[id] ? 1 : 0 })), people: P.tonight, eligible: P.eligible, within: P.within, others: [...this.of('p')].filter(k => k.slice(2) !== this.me.id && this.linked(k.slice(2))).length, circle: this.circleState(),
       inbox: Object.values(this.S.inbox).map(h => ({ ...h, p: card(h.a) })),
       sent: Object.keys(this.S.sent).map(id => ({ id, p: this.S.sent[id].p })),
       chats: Object.entries(this.S.chats).map(([id, x]) => ({ id, p: card(id), more: Math.max(0, x.m.length - (this._pages?.[id] || PAGE)), m: x.m.slice(-(this._pages?.[id] || PAGE)).map(m => m.i !== undefined && x.box[m.i] ? { ...m, wait: 1 } : m), un: x.un, end: x.end, fr: x.fr, sure: this.S.friends[id]?.sure ? 1 : 0, via: this.S.friends[id]?.via && this.name(this.S.friends[id].via), mut: x.fr && !x.end ? this.knownBy(id) : 0, live: !!this.direct(id), t: x.m.at(-1)?.t || x.t })).sort((a, b) => b.t - a.t),
