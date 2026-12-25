@@ -113,6 +113,15 @@ function unlock (key, box) {
   } catch { return null }
 }
 
+// Twelve digits that stand for one person. Made slow on purpose (Argon2id, 64 MB): 40 bits are short enough to read
+// aloud, and trying out keys until the digits match someone else's would take thousands of years of computing.
+const DIGITS = new Map()
+function digits (id) {
+  if (DIGITS.has(id)) return DIGITS.get(id)
+  const out = b4a.alloc(16); sodium.crypto_pwhash(out, b4a.from('evenly digits ' + id), hash('digits').subarray(0, sodium.crypto_pwhash_SALTBYTES), 3, 64 * 1024 * 1024, sodium.crypto_pwhash_ALG_ARGON2ID13)
+  const n = String(parseInt(hex(out.subarray(0, 6)), 16) % 1e12).padStart(12, '0'); DIGITS.set(id, n); return n
+}
+
 // Proof of work: a moment of effort per record makes flooding the room expensive.
 function zeros (h) { let n = 0; for (const b of h) { if (b === 0) { n += 8; continue } return n + Math.clz32(b) - 24 } return n }
 const workBase = (rec) => { const { w, sig, ...rest } = rec; return hash('work', canon(rest)) }
@@ -125,4 +134,4 @@ async function work (rec, bits) {
   }
 }
 
-module.exports = { hex, unhex, isHex, isB64, KEYLEN, hash, random, identity, idFrom, keyHash, canon, sign, verify, idOf, seal, unseal, hint, lock, unlock, work, checkWork }
+module.exports = { hex, unhex, isHex, isB64, KEYLEN, hash, random, identity, idFrom, keyHash, canon, sign, verify, idOf, seal, unseal, hint, lock, unlock, work, checkWork, digits }

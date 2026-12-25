@@ -400,7 +400,7 @@ class Room {
   // One kind of code for both: someone new is let in with it, someone who is already here becomes a friend.
   invite () {
     if (!this.inside()) throw Error('You can invite people once you’re in.')
-    if (this.S.invites.filter(i => !i.who).length >= 10) throw Error('You have ten open codes. Share one of those first.')
+    if (this.S.invites.filter(i => !i.who).length >= 20) throw Error('You have twenty open codes. Share one of those first.')
     const i = { s: c.hex(c.random(16)), t: this.now() }; this.S.invites.push(i); this.save(); this._doors(); this.changed()
     return this.code(i)
   }
@@ -433,20 +433,35 @@ class Room {
     } finally { this._asking = false }
   }
 
-  _knocks () { for (const k of [...this.of('q')]) { const r = this.get(k); if (r?.to === this.me.id) this._knock(r) } }
-  _knock (q) { // someone uses one of my codes
+  _knocks () { for (const k of [...this.of('q')]) { const r = this.get(k); if (r?.to === this.me.id) this._knock(r) }
+    for (const i of this.S.invites) if (!i.who) for (const a of i.asks || []) if (a.yes) this.accept(a.who) } // agreed earlier, but there was no room then
+  // Someone uses one of my codes. That only asks. I decide, because a code can be forwarded or stolen.
+  _knock (q) {
     const i = this.S.invites.find(x => c.hex(c.hash('claim', x.s, q.kh)) === q.tag); if (!i) return
-    const who = c.idFrom(q.kh, q.by); if (who === this.me.id || this.S.blocked.includes(who) || (i.who && i.who !== who)) return
-    if (q.by === this.me.id && !i.v) { // new here: costs an invitation
+    const who = c.idFrom(q.kh, q.by); if (who === this.me.id || this.S.blocked.includes(who) || i.who === who || this.S.friends[who]?.ok) return
+    if (i.who) return
+    i.asks = i.asks || []; if (i.asks.some(a => a.who === who) || i.asks.length >= 5) return
+    i.asks.push({ who, kh: q.kh, nw: q.by === this.me.id ? 1 : 0, t: this.now() }); this.sync._names = null; this.save(); this.changed()
+    this.later(1500, () => { if (i.asks?.some(a => a.who === who)) this.note('knock', who) }) // their name is still on its way
+  }
+
+  refuse (who) { for (const i of this.S.invites) if (i.asks && !i.who) i.asks = i.asks.filter(a => a.who !== who); if (!this.S.blocked.includes(who)) this.S.blocked.push(who); this.save(); this.changed() }
+  accept (who) {
+    const i = this.S.invites.find(x => !x.who && x.asks?.some(a => a.who === who)); if (!i) return
+    const q = i.asks.find(a => a.who === who)
+    if (q.nw && !i.v) { // new here: costs an invitation
       const a = this.allowance(); const used = new Set(this.S.invites.filter(x => x.v).map(x => x.v.n)); let n = 0; while (used.has(n)) n++
-      if (this.now() < a.from || n >= a.total) { if (!i.told) { i.told = 1; this.note('noroom', who, { days: Math.ceil((a.from - this.now()) / DAY) }) } return }
+      if (this.now() < a.from || n >= a.total) { q.yes = 1; if (!q.told) { q.told = 1; this.note('noroom', who, { days: Math.ceil((a.from - this.now()) / DAY) }) } this.save(); this.changed(); return }
       i.v = c.sign({ k: 'v', rm: '*', t: this.now(), pk: this.me.id, keys: this.me.keys, by: this.me.by, who, kh: q.kh, n }, this.me)
     }
-    const fresh = !i.who; i.who = who; if (fresh) i.at = this.now(); this.save()
-    if (this.S.friends[who]?.ok && !fresh) return
+    i.who = who; i.at = this.now(); delete i.asks; this.save()
     if (i.v) this.put(i.v)
     this._befriend(who)
   }
+
+  // Both phones show the same digits: twelve for each person. Read aloud, they prove that nobody sits in between.
+  digits (who) { if (!this.S.friends[who]) throw Error('You’re not friends yet.'); return [this.me.id, who].sort().map(c.digits).join('') }
+  checked (who, same) { const f = this.S.friends[who]; if (!f) return; if (same) f.sure = this.now(); else return this.block(who); this.save(); this.changed() }
 
   // Keep my own chain, so I can show it anywhere, also when the people above me are offline.
   _keepChain () {
@@ -918,7 +933,8 @@ class Room {
     const a = this.allowance(); const now = this.now()
     return { inside: this.inside(), by: this.S.by ? (this.get('p:' + this.S.by)?.n || this.S.byName || this.S.claim?.name || 'Someone') : null, alone: this.alone(),
       left: this.inside() ? Math.max(0, a.total - this.S.invites.filter(i => i.v).length) : 0, wait: Math.max(0, Math.ceil((a.from - now) / DAY)),
-      codes: this.S.invites.filter(i => !i.who).map(i => ({ k: i.s.slice(0, 8), t: i.t })), adds: this.S.adds.map(a => a.name), waiting: Object.entries(this.S.friends).filter(([, f]) => !f.ok).map(([id]) => this.name(id)) }
+      knocks: this.S.invites.filter(i => !i.who && i.asks).flatMap(i => i.asks.map(a => { const p = this.get('p:' + a.who); return { id: a.who, n: this.name(a.who), age: p?.age || 0, job: p?.job || '', ph: p?.ph || [], nw: a.nw, yes: a.yes || 0, more: i.asks.length > 1 } })),
+      codes: this.S.invites.filter(i => !i.who && !i.asks?.length).map(i => ({ k: i.s.slice(0, 8), t: i.t })), adds: this.S.adds.map(a => a.name), waiting: Object.entries(this.S.friends).filter(([, f]) => !f.ok).map(([id]) => this.name(id)) }
   }
 
   ranks () {
@@ -940,7 +956,7 @@ class Room {
       hel: this.hellosLeft(), night: nightOf(this.now()), people: P.tonight, eligible: P.eligible, within: P.within, others: [...this.of('p')].filter(k => k.slice(2) !== this.me.id && this.linked(k.slice(2))).length, circle: this.circleState(), met: this.S.met?.n === nightOf(this.now()) ? this.S.met.ids.length : 0,
       inbox: Object.values(this.S.inbox).map(h => ({ ...h, p: card(h.a) })),
       sent: Object.keys(this.S.sent).map(id => ({ id, p: this.S.sent[id].p })),
-      chats: Object.entries(this.S.chats).map(([id, x]) => ({ id, p: card(id), m: x.m.slice(-200).map(m => m.i !== undefined && x.box[m.i] ? { ...m, wait: 1 } : m), un: x.un, end: x.end, fr: x.fr, live: !!this.direct(id), t: x.m.at(-1)?.t || x.t })).sort((a, b) => b.t - a.t),
+      chats: Object.entries(this.S.chats).map(([id, x]) => ({ id, p: card(id), m: x.m.slice(-200).map(m => m.i !== undefined && x.box[m.i] ? { ...m, wait: 1 } : m), un: x.un, end: x.end, fr: x.fr, sure: this.S.friends[id]?.sure ? 1 : 0, live: !!this.direct(id), t: x.m.at(-1)?.t || x.t })).sort((a, b) => b.t - a.t),
       facts: { ...f, w: Object.keys(this.S.inbox).length, o: this.openChats(), st: this.startedWeek() }, looks: this.S.looks.length, ranks: this.ranks()
     }
   }

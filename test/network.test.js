@@ -11,7 +11,7 @@ const prof = (n, g, sk, tags = [1, 2, 3]) => ({ n, age: 30, g, sk, want: 0, tags
 async function main () {
   const net = await createTestnet(10); const root = fs.mkdtempSync(path.join(os.tmpdir(), 'evenly-')); const all = []; let clock = 0
   const opts = { swarm: { bootstrap: net.bootstrap }, fast: 6, now: () => Date.now() + clock }
-  const make = (name, extra) => { const r = new Room({ dir: path.join(root, name), ...opts, onevent: (e, d) => { if (e === 'note') r.notes.push(d.kind) }, ...extra }); r.notes = []; all.push(r); return r }
+  const make = (name, extra) => { const r = new Room({ dir: path.join(root, name), ...opts, onevent: (e, d) => { if (e === 'note') { r.notes.push(d.kind); if (d.kind === 'knock' && !r.strict) r.accept(d.who) } }, ...extra }); r.notes = []; all.push(r); return r }
   const see = (r, id) => r.state().people.find(p => p.id === id)
   const join = async (name, g, sk, by, city = 'test-city') => { const r = make(name); await r.signup(prof(name, g, sk), city, by && by.invite()); if (by) await until(name + ' let in', () => r.inside() && by.linked(r.me.id)); return r }
 
@@ -39,6 +39,13 @@ async function main () {
   await Gus.addFriend(Max.invite()); await until('new friends', () => Gus.S.friends[Max.me.id]?.ok && Max.S.friends[Gus.me.id]?.ok); await until('closer', () => Gus.steps(A) === 2 && see(Gus, A) && see(Anna, Gus.me.id)); await until('told', () => Gus.notes.includes('reach')); assert.strictEqual(Max.state().circle.left, 0); ok('adding a friend with a code brings their world closer, and costs no invitation')
   await Gus.setPrefs({ min: 18, max: 120, steps: 6 }); await until('wide again', () => see(Dov, A) && Anna.get('p:' + Gus.me.id).rd === 6)
   const lie = c.sign({ k: 'f', rm: '*', t: Dov.now() + 5, pk: Dov.me.id, keys: Dov.me.keys, by: Dov.me.by, n: 'Dov', fr: [A, Carl.me.id].sort() }, Dov.me); Dov.put(lie); await rest(800); assert.strictEqual(Finn.steps(Dov.me.id), 4); assert.strictEqual(Dov.steps(A), 3); ok('claiming a friendship alone does not count')
+
+  /* who is it really */
+  Gus.strict = 1; const gc = Gus.invite();
+  await Dov.addFriend(gc); await Finn.addFriend(gc); const two = await until('both ask', () => { const k = Gus.state().circle.knocks; return k.length === 2 && k }); assert.deepStrictEqual(two.map(x => x.n + x.more + x.nw).sort(), ['Dovtrue0', 'Finntrue0']); assert(!Gus.S.friends[Dov.me.id]); ok('a code only asks: if two people use the same one, you see both and nobody is in')
+  Gus.refuse(Finn.me.id); Gus.accept(Dov.me.id); await until('only Dov', () => Dov.S.friends[Gus.me.id]?.ok && Gus.S.friends[Dov.me.id]?.ok); await rest(500); assert(!Finn.S.friends[Gus.me.id]); Gus.strict = 0; Gus.S.blocked = []; Gus.save(); ok('you choose who it was, and the other one stays out')
+  assert.strictEqual(Dov.digits(Gus.me.id), Gus.digits(Dov.me.id)); assert(/^\d{24}$/.test(Gus.digits(Dov.me.id))); assert.notStrictEqual(Gus.digits(Dov.me.id), Gus.digits(Max.me.id)); Dov.checked(Gus.me.id, true); assert.strictEqual(chatOf(Dov, Gus.me.id).sure, 1); ok('two friends see the same digits to compare, and can mark each other as checked')
+  Gus.unfriend(Dov.me.id); await until('ended', () => !Dov.S.friends[Gus.me.id])
 
   /* photos, looks, first messages */
   const B = Ben.me.id

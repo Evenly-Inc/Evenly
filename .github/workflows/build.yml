@@ -28,7 +28,8 @@ jobs:
           KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           EVENLY_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       - uses: actions/upload-artifact@v4
-        with: { name: evenly-android, path: android/app/build/outputs/apk/release/*.apk }
+        with: { name: evenly-android, path: android/app/build/outputs/apk/release/*.apk, retention-days: 3 }
+        continue-on-error: true
   ios:
     needs: test
     runs-on: macos-15
@@ -44,4 +45,5 @@ jobs:
           xcodebuild -project Evenly.xcodeproj -scheme Evenly -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
           mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Evenly.app Payload/ && zip -qry Evenly-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
-        with: { name: evenly-ios-unsigned, path: ios/Evenly-unsigned.ipa }
+        with: { name: evenly-ios-unsigned, path: ios/Evenly-unsigned.ipa, retention-days: 3 }
+        continue-on-error: true
