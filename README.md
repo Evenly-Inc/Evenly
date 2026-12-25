@@ -1,11 +1,11 @@
 # Evenly
 
-> **Work in progress: version 0.2.** The network core and its tests are done: invitations, friends, distance in handshakes, fading blocks, hybrid post-quantum encryption, and storage that stays small in a large network. The screens in `ui-src` are still those of 0.1 and do not know these features yet, so **do not install a build of this commit**. The rest of this README also still describes 0.1.
-
-A dating app for Android and iPhone with no company and no server. Every phone that installs it stores, checks and passes on a share of the network. There are no accounts, ads or fees.
+An app for Android and iPhone to meet people through people you know, for dating or as friends. There is no company and no server: every phone that installs it stores, checks and passes on a share of the network. No accounts, ads or fees.
 
 ## What people get
 
+- You join through a friend's invitation, and you can chat with your friends.
+- You choose how far to look, counted in handshakes from you: friends of friends, up to 3, 4, 5 or 6 away, or your whole circle. Every new friendship changes the distances by itself.
 - Photo profiles you swipe through. Likes stay secret until they are returned, and then it is a match.
 - On every profile: how many people are waiting for an answer, open chats, chats started this week, and how often the person answers.
 - On your own page, privately: who looked, who wrote, and where you rank for popularity, starting chats and answering.
@@ -16,19 +16,55 @@ A dating app for Android and iPhone with no company and no server. Every phone t
 | Question | Answer |
 | --- | --- |
 | How do phones find each other? | Through the public Hyperswarm phone book (a distributed hash table). Everyone in one area, about 40 km around a town, shares a topic. |
-| Where are profiles kept? | On every phone in the area, as small signed records. Each phone refuses records that break the rules. |
+| Who keeps what? | Each phone keeps the 1,500 people nearest to it in handshakes, as signed records, however large the network gets. Each phone refuses records that break the rules. |
+| How does news from my neighbourhood reach me? | Phones look for their friends and for the friends of their friends. If the friend in between is offline, news still passes. They first tell each other in short what they hold, then ask only for what they lack. |
 | Where are photos kept? | On the phones of people who see them that day. A photo is named by its hash, so nobody can swap it. |
 | How is popularity worked out? | Each phone counts the same public, anonymous "someone wrote to this person" records. Chats started and open chats are reported by the person's own phone. |
 | Who can read messages? | Only the two people. With both online they travel phone to phone. Otherwise other phones carry them encrypted for up to 7 days and delete them on delivery. |
 | What stops cheating? | First messages use tickets issued once a day. Spending one twice cancels both. Issuing extra tickets produces a proof, and every phone then drops that person. |
 
-`core/` is all of this in about 800 lines of JavaScript, shared by both apps. `ui-src/` is the interface. `android/` and `ios/` are thin native shells.
+`core/` is all of this in JavaScript, shared by both apps. `ui-src/` is the interface. `android/` and `ios/` are thin native shells.
+
+## Trust
+
+The model follows the ideas of [TrustNet](https://github.com/cblgh/trustnet): no global score, trust passes along and fades, and each phone has its own view. Its library is not used, because TrustNet publishes who trusts whom, and warnings here are private.
+
+- **Invitations.** Someone's identity contains the identity of whoever invited them, so nobody can hide or change that. Everyone has 3 invitations plus one a month (12 at most), and newcomers wait 3 days before inviting. People only see each other when their chains lead to the same start.
+- **Friends** shorten distances but let nobody in. A friendship counts when both sides signed it.
+- **Blocking** affects one person. **Warning** also tells your friends, inside the encrypted chats. A bad experience counts half for people that person invited, a quarter for whoever invited them, and less with every step. One friend's warning alone cannot make somebody disappear.
+- No branch of the invitation tree gets more than a third of your day while others are waiting.
+- An invitation used for two people is proof of cheating, and every phone then drops the cheater.
+
+## Encryption
+
+Every signature is both Ed25519 and ML-DSA-44, and both must be valid. Every sealed message uses X-Wing (X25519 and ML-KEM-768). An attacker has to break both of each pair. Two limits:
+
+- The connections between phones (Hyperswarm) only use the older kind. If that is broken, someone could see who connects to whom, not what they write.
+- To save battery, a phone checks the older signature when it stores a record and the newer one just before it shows that person.
+
+## Large networks
+
+Measured with `sim/`, on a server processor. Phones are slower.
+
+| One phone, real app code | 3,000 people offered | 40,000 people offered |
+| --- | --- | --- |
+| People kept | 1,500 | 1,500 |
+| Possible matches found | 720 | 747 |
+| First download, without photos | 43 MB | 53 MB |
+| Storage | 32 MB | 51 MB |
+| Working out all distances | 5 ms | 8 ms |
+
+`sim/scale.c` models the whole network: a million people, 8 friends each, a quarter of the phones on at any time, and each keeping only 500 people. After 36 rounds, starting from nothing, phones held 97.7% of everyone closer than their outer ring. With only random connections inside an area this hardly works, which is why phones look for friends of friends.
+
+This is a model, not a test with real phones, bad reception and battery saving.
 
 ## Try it on a computer
 
     npm install
     npm test                      # real peers on a local network, including cheats and offline delivery
     npm run ui && node tools/preview.js 3    # three people at localhost:4100, 4101 and 4102
+    gcc -O3 -march=native -fopenmp sim/scale.c -o scale -lm && ./scale gossip 30000 1000 8 36
+    node sim/phone.js 3000 && node --expose-gc sim/phone.js 3000    # the first run makes the people
 
 ## Build for Android
 
@@ -60,16 +96,20 @@ Records only exist while some phone holds them. Anyone can leave a spare compute
 
 ## Known limits
 
+- **Not tested in the wild.** Tests cover a few dozen real nodes on a local network, simulations, and an Android emulator.
 - **It needs people.** With few phones online at the same moment, records and photos arrive late or not at all.
 - **Two phones on mobile data** often cannot connect to each other directly. One on Wi-Fi, a third phone or a keeper solves it.
 - **First contact.** A new phone reaches the network through well-known public addresses, by default those of Hyperswarm. They do not store or see profiles. To use your own, put a list in `bootstrap.json` in the app's data folder.
 - **iPhone pauses apps in the background.** Waking one needs Apple's push servers, so messages arrive when the app is opened. Android has an optional "Stay connected" switch.
-- **Nobody is verified.** Age and identity are what people say they are. Reports warn others after three and hide a profile after five, which a determined group could abuse. There is no moderator to appeal to.
-- **Phones hold other people's photos.** There is no screening beyond reports. Get legal advice before a public launch: hosting, child-safety and data-protection duties may apply to whoever publishes the app and possibly to users.
+- **Nobody is verified.** Everyone came in through someone, but age and identity are what people say they are. There is no moderator to appeal to.
+- **Phones hold other people's photos.** There is no screening. Get legal advice before a public launch: hosting, child-safety and data-protection duties may apply to whoever publishes the app and possibly to users.
 - **App stores** ask for a named publisher, moderation and a contact for dating apps.
 - **Internet addresses are visible** to the phones you connect to.
 - **Chats have no forward secrecy.** Someone who copies the identity off a phone could read old captured messages.
-- **Many fake identities.** Creating one costs a little computing time, and nothing more.
+- **Fake identities** need a real person who invites them. Someone can also start a separate circle full of fakes, but it stays invisible to yours.
+- **Friendships can be looked up.** The app shows only the number of handshakes, but phones near someone store the links, so a modified app could list them.
+- **Circles cannot merge.** Someone who started alone can join another circle, two grown circles cannot become one.
+- **Messages to someone offline** are carried by other phones. In a very busy area the space for that can run out, and then both phones have to be online at the same moment.
 - Self-reported numbers (chats started, open chats) can be falsified by a modified app, within fixed limits.
 - The cryptography uses libsodium but the protocol has not been independently reviewed.
 
