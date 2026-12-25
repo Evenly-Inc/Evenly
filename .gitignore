@@ -1,0 +1,16 @@
+node_modules/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/libs/bare-kit/
+android/app/src/main/addons/
+android/app/src/main/assets/
+ios/*.xcodeproj
+ios/build/
+ios/Payload/
+ios/*.ipa
+ios/app/app.bundle
+ios/app/addons/
+ios/app/Info.plist
+*.jks

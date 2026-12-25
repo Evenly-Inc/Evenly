@@ -1,0 +1,35 @@
+plugins { id "com.android.application" }
+
+android {
+  namespace = "app.evenly"
+  compileSdk = 35
+  defaultConfig {
+    applicationId = "app.evenly"
+    minSdk = 29
+    targetSdk = 35
+    versionCode = 2
+    versionName = "0.1.1"
+    // Phones only by default. For an emulator: -Pabi=x86_64
+    ndk { abiFilters(*(project.findProperty("abi") ?: "arm64-v8a").toString().split(",")) }
+  }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+  sourceSets { main { jniLibs.srcDirs "src/main/addons", "libs/bare-kit/jni"; assets.srcDirs "src/main/assets" } }
+  signingConfigs {
+    release {
+      def f = System.getenv("EVENLY_KEYSTORE")
+      if (f) { storeFile file(f); storePassword System.getenv("EVENLY_KEYSTORE_PASSWORD"); keyAlias "evenly"; keyPassword System.getenv("EVENLY_KEYSTORE_PASSWORD") }
+    }
+  }
+  buildTypes { release { minifyEnabled false; signingConfig = System.getenv("EVENLY_KEYSTORE") ? signingConfigs.release : signingConfigs.debug } }
+  packagingOptions { jniLibs { useLegacyPackaging = true } } // compressed, so the download is smaller
+  lint { abortOnError = false }
+}
+
+def npm(name, script) {
+  tasks.register(name, Exec) { workingDir "../.."; commandLine "npm", "run", script }
+}
+npm("linkAddons", "link:android"); npm("packCore", "pack:android"); npm("buildUi", "ui")
+tasks.register("copyUi", Copy) { dependsOn "buildUi"; from("../../ui") { include "index.html", "cities.js" }; into "src/main/assets/ui" }
+preBuild.dependsOn "linkAddons", "packCore", "copyUi"
+
+dependencies { implementation files("libs/bare-kit/classes.jar") }

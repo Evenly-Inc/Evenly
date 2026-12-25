@@ -1,0 +1,99 @@
+// Who came in through whom, and how far a bad experience reaches.
+//
+// The model follows TrustNet (Alexander Cobleigh, 2020): there is no global score. Every phone works
+// out its own view, trust passes along the chain and fades, and blocks by people you trust count.
+// Unlike TrustNet, warnings are not public. They travel inside the encrypted chats between friends.
+const { DAY } = require('./records')
+
+const INVITES = 3          // to begin with, plus one for every month
+const MOST = 12
+const WAIT = 3 * DAY       // a newcomer can invite others after this long, which slows down fake accounts
+const DOWN = 0.5           // a bad experience with someone reaches the people they invited
+const UP = 0.25            // and, more weakly, the person who invited them
+const HEARD = 0.5          // how much a warning counts when it comes from a friend
+const GONE = 0.999         // at this point a person disappears
+
+class Circle {
+  constructor (certs) { // certs: valid 'v' records
+    this.up = new Map(); this.down = new Map(); this.all = new Map(); this.memo = new Map(); this.first = new Map()
+    for (const v of certs) {
+      const l = this.all.get(v.who); if (l) l.push(v); else this.all.set(v.who, [v])
+      if (v.by === '' && !(this.first.get(v.pk) < v.t)) this.first.set(v.pk, v.t)
+    }
+    for (const who of this.all.keys()) { const v = this.cert(who); if (v) { this.up.set(who, v.pk); const d = this.down.get(v.pk); if (d) d.push(who); else this.down.set(v.pk, [who]) } }
+  }
+
+  // The invitation that counts for someone: the oldest one that its giver was allowed to give.
+  cert (who, depth = 0) {
+    if (this.memo.has(who)) return this.memo.get(who)
+    if (depth > 500) return null
+    this.memo.set(who, null)
+    let best = null
+    for (const v of this.all.get(who) || []) if ((!best || v.t < best.t) && this.allowed(v, depth)) best = v
+    this.memo.set(who, best); return best
+  }
+
+  allowed (v, depth) {
+    if (v.by === '') return v.n < slots(v.t - this.first.get(v.pk)) // the one who started the circle
+    const own = this.cert(v.pk, depth + 1)
+    return !!own && v.t >= own.t + WAIT && v.n < slots(v.t - own.t)
+  }
+
+  // From someone up to the start of the circle. Null while a link is missing.
+  chain (id, by) {
+    const out = [id]; let next = by
+    while (next !== '') {
+      const v = this.cert(out[out.length - 1]); if (!v || v.pk !== next || out.length > 500) return null
+      out.push(next); next = v.by
+    }
+    return out
+  }
+
+  // Handshakes from one person to everyone else, over invitations and friendships.
+  // Friendships only shorten the way between people who were let in; they let nobody in.
+  distances (from, cards) {
+    const near = (id) => { const f = cards.get(id); const l = [...(this.down.get(id) || [])]; if (this.up.has(id)) l.push(this.up.get(id)); if (f) for (const x of f) if (cards.get(x)?.has(id)) l.push(x); return l }
+    const d = new Map([[from, 0]]); let layer = [from]
+    while (layer.length) { const next = []; for (const id of layer) for (const x of near(id)) if (!d.has(x)) { d.set(x, d.get(id) + 1); next.push(x) } layer = next }
+    return d
+  }
+
+  // How far a set of bad experiences reaches. base: person -> 0..1
+  reach (base) {
+    const sum = new Map(); const add = (id, w) => sum.set(id, (sum.get(id) || 0) + w)
+    for (const [bad, w] of base) {
+      add(bad, w)
+      let layer = this.down.get(bad) || []
+      for (let f = w * DOWN; f >= 0.05 && layer.length; f *= DOWN) { const next = []; for (const id of layer) { add(id, f); next.push(...(this.down.get(id) || [])) } layer = next }
+      let up = this.up.get(bad)
+      for (let f = w * UP; f >= 0.05 && up; f *= UP) { add(up, f); up = this.up.get(up) }
+    }
+    return sum
+  }
+}
+
+const slots = (age) => Math.min(MOST, INVITES + Math.floor(Math.max(0, age) / (30 * DAY)))
+
+// Combine my own bad experiences with what the people next to me passed on.
+// Each warning keeps a random tag, so hearing it twice does not count twice, and no single
+// neighbour can make somebody disappear alone.
+function combine (mine, heard) {
+  const best = new Map()
+  for (const from in heard) for (const [who, tag, w] of heard[from].it) { const k = who + tag; const b = best.get(k); const f = w * HEARD; if (!b || b.f < f) best.set(k, { who, from, f }) }
+  const per = new Map()
+  for (const { who, from, f } of best.values()) { let m = per.get(who); if (!m) per.set(who, m = new Map()); m.set(from, Math.min(HEARD, (m.get(from) || 0) + f)) }
+  const base = new Map()
+  for (const [who, m] of per) base.set(who, Math.min(1, [...m.values()].reduce((a, b) => a + b, 0)))
+  for (const who in mine) base.set(who, 1)
+  return base
+}
+
+// What I tell one friend: my own experiences, and fading echoes of what others told me.
+function pass (mine, heard, to) {
+  const out = new Map()
+  for (const who in mine) if (who !== to) out.set(who + mine[who].tag, [who, mine[who].tag, 1])
+  for (const from in heard) if (from !== to) for (const [who, tag, w] of heard[from].it) { const f = w * HEARD; const k = who + tag; if (f >= 0.25 && who !== to && !(out.get(k)?.[2] >= f)) out.set(k, [who, tag, f]) }
+  return [...out.values()].sort((a, b) => b[2] - a[2])
+}
+
+module.exports = { Circle, combine, pass, slots, WAIT, GONE, INVITES, HEARD }

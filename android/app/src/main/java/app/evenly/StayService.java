@@ -1,0 +1,38 @@
+package app.evenly;
+
+import android.app.*;
+import android.content.*;
+import android.content.pm.ServiceInfo;
+import android.os.IBinder;
+
+/** Optional: keeps this phone connected while the app is in the background. */
+public class StayService extends Service {
+  static void set(Context c, boolean on) {
+    Intent i = new Intent(c, StayService.class);
+    if (on) c.startForegroundService(i); else c.stopService(i);
+  }
+
+  private static NotificationManager channels(Context c) {
+    NotificationManager m = c.getSystemService(NotificationManager.class);
+    m.createNotificationChannel(new NotificationChannel("stay", "Staying connected", NotificationManager.IMPORTANCE_LOW));
+    m.createNotificationChannel(new NotificationChannel("people", "Matches and messages", NotificationManager.IMPORTANCE_DEFAULT));
+    return m;
+  }
+
+  private static PendingIntent open(Context c) { return PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE); }
+
+  static void notice(Context c, String text) {
+    channels(c).notify(text.hashCode(), new Notification.Builder(c, "people").setSmallIcon(R.drawable.ic_note).setContentTitle("Evenly").setContentText(text).setContentIntent(open(c)).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).build());
+  }
+
+  @Override public int onStartCommand(Intent i, int flags, int id) {
+    channels(this);
+    Notification n = new Notification.Builder(this, "stay").setSmallIcon(R.drawable.ic_note).setContentTitle("Connected to people nearby").setContentText("You’ll hear about matches and messages.").setContentIntent(open(this)).setOngoing(true).build();
+    if (android.os.Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); else startForeground(1, n);
+    Core.get(this).staying(true);
+    return START_STICKY;
+  }
+
+  @Override public void onDestroy() { Core.get(this).staying(false); super.onDestroy(); }
+  @Override public IBinder onBind(Intent i) { return null; }
+}

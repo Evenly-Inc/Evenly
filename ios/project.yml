@@ -1,0 +1,35 @@
+name: Evenly
+include: [app/addons/addons.yml]
+options: { deploymentTarget: { iOS: "16.0" } }
+packages:
+  EvenlyCore: { path: EvenlyCore }
+targets:
+  Evenly:
+    type: application
+    platform: iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.evenly # change this to something of your own before signing
+        MARKETING_VERSION: 0.1.1
+        CURRENT_PROJECT_VERSION: 2
+        SWIFT_VERSION: 5.0
+        TARGETED_DEVICE_FAMILY: 1
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: app/Info.plist
+      properties:
+        CFBundleDisplayName: Evenly
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSLocalNetworkUsageDescription: Connects directly to other phones in your area that are on the same network.
+        NSCameraUsageDescription: Lets you take a photo to send in a chat.
+    dependencies:
+      - package: EvenlyCore
+    sources:
+      - app/App.swift
+      - app/Assets.xcassets
+      - { path: app/app.bundle, buildPhase: resources, type: file }
+      - { path: ../ui/index.html, buildPhase: resources }
+      - { path: ../ui/cities.js, buildPhase: resources }

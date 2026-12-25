@@ -1,0 +1,26 @@
+// The one door between a screen and the core. Used by Android, iOS and the desktop preview.
+const Room = require('./room')
+const CMDS = ['signup', 'edit', 'hello', 'look', 'glance', 'answer', 'pass', 'say', 'read', 'wrap', 'photo', 'photoData', 'img', 'skip', 'unskip', 'hide', 'unhide', 'block', 'warn', 'setPrefs', 'invite', 'inviteCode', 'uninvite', 'addFriend', 'unfriend']
+
+module.exports = function start (opts, out) {
+  let room = null
+  const make = () => { room = new Room({ ...opts, onevent: (ev, data) => out({ ev, data }) }); return room }
+  make()
+  const ready = room.S ? room.open() : Promise.resolve()
+  ready.catch(e => out({ ev: 'error', data: e.message }))
+  return {
+    get room () { return room },
+    async handle (m) {
+      const reply = (x) => out({ re: m.id, ...x })
+      try {
+        if (m.cmd === 'state') { await ready; out({ ev: 'state', data: room.state() }); return reply({ ok: null }) }
+        if (m.cmd === 'erase') { await room.erase(); make(); out({ ev: 'state', data: room.state() }); return reply({ ok: null }) }
+        if (m.cmd === 'rejoin') { const { profile, city } = room.S; await room.rejoin(m.args[0]); await room.erase(true); make(); await room.signup(profile, m.args[1] || city, m.args[0]); return reply({ ok: null }) }
+        if (m.cmd === 'move') { if (await room.prepareMove(m.args[0])) { await room.close(); make(); await room.open() } return reply({ ok: null }) }
+        if (!CMDS.includes(m.cmd)) throw Error('Unknown command')
+        const v = await room[m.cmd](...(m.args || []))
+        reply({ ok: typeof v === 'string' ? v : null })
+      } catch (e) { reply({ err: e.message }) }
+    }
+  }
+}
