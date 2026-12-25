@@ -98,6 +98,10 @@ final class Core {
         case "glance": t = "You and " + n + " like each other"; break;
         case "message": t = n + " wrote to you"; break;
         case "photo": t = n + " sent you a photo"; break;
+        case "knock": t = n + " used your code. Is it who you think?"; break;
+        case "intro": t = n + " wants you to meet " + d.optString("other"); break;
+        case "friend": t = "You and " + n + " are friends now"; break;
+        case "in": t = "You’re in"; break;
       }
       if (t != null) StayService.notice(app, t);
     } catch (Exception ignored) {}
