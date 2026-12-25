@@ -146,7 +146,7 @@ async function main () {
   clock += 15 * R.DAY; Finn._tick(); assert(!Finn.store.has('p:' + A)); ok('profiles that are not refreshed vanish after 14 days')
   clock += 50 * R.DAY; for (const r of all) if (!r.closed) r._tick(); await until('still', () => Lea.steps(Tom.me.id) === 2 && see(Lea, Tom.me.id)); assert(!Lea.store.has('p:' + Mid.me.id)); assert(Lea.store.has('f:' + Mid.me.id)); ok('also after fifty days, when their own profile has long disappeared')
   // also: a phone that finds us while we leave is let go
-  await Anna2.erase(); assert(!fs.existsSync(path.join(Anna2.dir, 'me.json'))); let shut = 0; Anna2._connection({ on () {}, destroy () { shut++ } }); assert.strictEqual(shut, 1) ok('erasing removes the identity from the phone')
+  await Anna2.erase(); assert(!fs.existsSync(path.join(Anna2.dir, 'me.json'))); let shut = 0; Anna2._connection({ on () {}, destroy () { shut++ } }); assert.strictEqual(shut, 1); ok('erasing removes the identity from the phone')
   for (const r of all) await r.close(); await net.destroy(); console.log('network: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })
