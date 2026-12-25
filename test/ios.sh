@@ -12,8 +12,10 @@ run() {
   xcrun simctl spawn "$ID" launchctl list | grep -q "$P" || { echo "FAILED  the app closed by itself"; crash; exit 1; }
 }
 crash() {
-  shot failed; cat ios.out ios.err 2>/dev/null | tail -30; sleep 5
-  F=$(ls -t ~/Library/Logs/DiagnosticReports/Evenly*.ips 2>/dev/null | head -1); [ -n "$F" ] && python3 - "$F" <<'PY'
+  shot failed; echo "--- what the app printed"; cat ios.out ios.err 2>/dev/null | tail -30
+  echo "--- system log"; xcrun simctl spawn "$ID" log show --last 1m --style compact --predicate 'process == "Evenly" OR (eventMessage CONTAINS "app.evenly" AND eventMessage CONTAINS[c] "exit")' 2>/dev/null | cut -c1-330 | tail -45
+  F=; for _ in $(seq 1 45); do F=$(find ~/Library/Logs/DiagnosticReports "$HOME/Library/Developer/CoreSimulator/Devices/$ID/data/Library/Logs" -name 'Evenly*.ips' 2>/dev/null | head -1); [ -n "$F" ] && break; sleep 1; done
+  echo "--- crash report: ${F:-none}"; [ -z "$F" ] || python3 - "$F" <<'PY'
 import json,sys
 t=open(sys.argv[1]).read().split('\n',1);d=json.loads(t[1]);print(json.dumps(d.get('exception')),json.dumps(d.get('termination')),json.dumps(d.get('asi')));im=d['usedImages']
 th=d['threads'][d.get('faultingThread',0)];print('thread',th.get('name'),th.get('queue'))
