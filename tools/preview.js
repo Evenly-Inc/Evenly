@@ -8,7 +8,10 @@ module.exports = (async () => {
   const net = await createTestnet(10); const apis = []
   for (let i = 0; i < N; i++) {
     const subs = new Set(); const out = (m) => { for (const s of subs) s.write('data: ' + JSON.stringify(m) + '\n\n') }
-    const api = start({ dir: path.join(root, 'p' + i), swarm: { bootstrap: net.bootstrap } }, out); apis.push(api)
+    // Hyperswarm does not forward a host option to its default DHT. Give each
+    // room a fresh loopback DHT when it opens, including after moving or erasing.
+    const swarm = { get dht () { return net.createNode() } }
+    const api = start({ dir: path.join(root, 'p' + i), swarm }, out); apis.push(api)
     http.createServer((q, s) => {
       if (q.url === '/events') { s.writeHead(200, { 'content-type': 'text/event-stream' }); subs.add(s); q.on('close', () => subs.delete(s)); s.write(': hi\n\n'); return }
       if (q.url === '/cmd' && q.method === 'POST') { let b = ''; q.on('data', d => { b += d }); q.on('end', () => { api.handle(JSON.parse(b)); s.end() }); return }
