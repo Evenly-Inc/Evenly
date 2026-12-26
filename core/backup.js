@@ -47,6 +47,8 @@ function restore (dir, text, password, now = Date.now()) {
   // A code that was still open may have been used since. Drop them all, so that nobody can come in on one twice.
   S.invites = (S.invites || []).filter(i => i.who)
   S.restored = now
+  // Friends find my phone with this key. Someone who was a friend when the backup was made may not be one any more.
+  S.nk = c.hex(c.random(16)); for (const f of Object.values(S.friends || {})) { delete f.g; delete f.pre; delete f.done }
   delete S.since // this phone starts collecting people again, a part each day
   // Every chat goes on with a fresh key and counts from the start. The numbers in the backup are from an earlier moment,
   // so with the old key messages would get lost, or a number would be used twice. The other side hears it in a letter.

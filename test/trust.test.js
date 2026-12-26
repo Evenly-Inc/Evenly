@@ -14,6 +14,15 @@ const heard = { x: { it: [['bad', 't1', 1]] }, y: { it: [['bad', 't1', 1]] } }
 assert.strictEqual(T.combine({}, heard).get('bad'), 0.5); ok('hearing the same warning twice counts once')
 assert.strictEqual(T.combine({}, { x: { it: Array.from({ length: 16 }, (_, i) => ['bad', 't' + i, 1]) } }).get('bad'), 0.5); ok('one neighbour alone can never make someone disappear')
 assert.strictEqual(T.combine({}, { x: { it: [['bad', 't1', 1]] }, y: { it: [['bad', 't2', 1]] } }).get('bad'), 1); ok('two separate warnings can')
+{
+  // x let in x1 to x5, and y let in x. One friend warns about all of them. Someone I know nothing else about stays.
+  const l = [['y', 'x'], ['x', 'x1'], ['x', 'x2'], ['x', 'x3'], ['x', 'x4'], ['x', 'x5']]; const D = new T.Circle([])
+  D.up = new Map(l.map(([a, b]) => [b, a])); D.down = new Map(); for (const [a, b] of l) D.down.set(a, [...(D.down.get(a) || []), b])
+  const say = (from, ...who) => ({ [from]: { it: who.map(w => [w, from + w, 1]) } }); const all = ['y', 'x', 'x1', 'x2', 'x3', 'x4', 'x5']
+  const one = D.reachAll(T.parts({}, say('n', ...all))); for (const w of all) assert(one.get(w) <= 0.5, w + ' ' + one.get(w)); ok('one friend alone can not make someone disappear, also not by warning about the people around them')
+  const two = D.reachAll(T.parts({}, { ...say('n', 'x'), ...say('m', 'x') })); assert.strictEqual(two.get('x'), 1); assert.strictEqual(two.get('x1'), 0.5)
+  const four = D.reachAll(T.parts({}, { ...say('n', 'x'), ...say('m', 'x'), ...say('o', 'x'), ...say('p', 'x') })); assert.strictEqual(four.get('x1'), 0.5); assert.strictEqual(D.reachAll(T.parts({ x: { tag: 't' } }, say('n', 'x'))).get('x1'), 0.5); ok('two friends can, and the people someone let in still count for half, however many friends say it')
+}
 let h = { it: T.pass({ bad: { tag: 't' } }, {}, 'n') }; const w = [h.it[0][2]]; for (let i = 0; i < 4; i++) { h = { it: T.pass({}, { p: h }, 'n') }; w.push(h.it[0]?.[2] || 0) } assert.deepStrictEqual(w, [1, 0.5, 0.25, 0, 0]); ok('a warning fades and stops after a few people')
 assert.strictEqual(T.pass({ me: { tag: 't' } }, {}, 'me').length, 0); ok('nobody is told that a warning is about them')
 const D = C.distances('a11', new Map([['a11', new Set(['c'])], ['c', new Set(['a11'])], ['b', new Set(['a11'])]]))
