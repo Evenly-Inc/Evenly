@@ -16,7 +16,7 @@
     "ui": "node tools/build-ui.js",
     "ios:prepare": "npm run ui && npm run pack:ios && npm run link:ios && node tools/ios-addons.js && cd ios && xcodegen generate",
     "vendor": "node tools/vendor.js",
-    "test:ui": "node --test test/chat-scroll.test.js test/notification-icon.test.js test/near.test.js test/profile-save.test.js test/backup-screens.test.js test/crop.test.js test/photo-once.test.js",
+    "test:ui": "node --test test/chat-scroll.test.js test/notification-icon.test.js test/near.test.js test/profile-save.test.js test/backup-screens.test.js test/crop.test.js test/photo-once.test.js && node test/peer-journey.test.js",
     "test:screens": "npm run ui && node test/preview.test.js && npm run test:ui",
     "check:local": "npm test && npm run test:screens"
   },
