@@ -1,6 +1,6 @@
 name: Apps
 # The Android app, and the real app on a test phone, when someone wants them:
-#   after a change landed on main: the signed Android app, kept three days.
+#   after a change landed on main: the signed Android app, kept three days. The merge queue tested that commit already.
 #   label "apk" on a pull request: an Android app you can install, kept one day.
 #   label "full" on a pull request: the real app on the newest Android, before the merge queue does it.
 #   by hand: both.
@@ -11,29 +11,10 @@ on:
   workflow_dispatch: {}
 permissions: { contents: read }
 jobs:
-  tested:
-    # For now: until main only takes changes through the merge queue (#176), the signed app waits for the tests on main itself.
-    # Take this job away when the queue is on, because the queue tests that same commit.
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - id: browser
-        run: echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with: { path: ~/.cache/ms-playwright, key: "chromium-${{ runner.os }}-${{ runner.arch }}-${{ steps.browser.outputs.version }}" }
-      - run: ./node_modules/.bin/playwright-core install --only-shell chromium
-      - run: npm run check:local
   apk:
-    needs: tested
-    # "tested" is skipped for a label or by hand. If it ran, it has to pass.
     if: >-
-      !failure() && !cancelled() && (github.event_name != 'pull_request' ||
-      (contains(github.event.pull_request.labels.*.name, 'apk') && (github.event.action != 'labeled' || github.event.label.name == 'apk')))
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'apk') && (github.event.action != 'labeled' || github.event.label.name == 'apk'))
     concurrency: { group: "apk-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
     runs-on: ubuntu-latest
     timeout-minutes: 30
