@@ -6,7 +6,8 @@ An app for friends, and for dating if you want it, without a company or a server
 
 - **No limits on what people do, unless they protect someone.** The owner had the limits on first messages, open chats, inbox size, people per day, interests, friends and codes removed. Never add one or bring one back unless a human asks for it. If popularity is the worry, inform people and change the order of the cards.
   What is there on purpose: 18 and over; how many *new* people someone lets in (10, plus 10 a month) and one day of waiting for newcomers, against fake accounts; 1,500 people kept on a phone; and technical maximum sizes, which nobody should notice in normal use.
-- **No central server, and nobody makes money.**
+- **No central server, and nobody makes a profit.** One exception to money, allowed by the owner on 26 December 2026: a small supporter sticker that people can buy once. The money supports development. It gives nothing else: no extra features and no better place in the cards. See #5 for what has to be solved first.
+- **A backup may have a password that nobody can recover** (owner, 26 December 2026). Say so plainly on the screen.
 - **Dating is a separate option** with swipe cards. Only people who turned it on see each other.
 - **Distance follows the current friendships** and is worked out again when they change. Offline people keep their place.
 - **It has to stay light on a phone.** Measure with `sim/phone.js` before and after changes to `core/`.
