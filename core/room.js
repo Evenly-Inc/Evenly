@@ -146,7 +146,8 @@ class Room {
 
   // Someone who started alone and then gets an invitation starts again with the same profile.
   async rejoin (code) {
-    if (!Code.read(code)) throw Error(Code.why(code, 'That invitation is not complete. Copy the whole message.'))
+    const i = Code.read(code); if (!i) throw Error(Code.why(code, 'That invitation is not complete. Copy the whole message.'))
+    if (i.id === this.me?.id) throw Error('That is your own code.') // this account is erased next, so nobody would ever answer
     if (!this.alone()) throw Error('You already belong to a circle.')
   }
 
@@ -289,7 +290,7 @@ class Room {
     this.sync.tidy()
     if (this.me && this.sync.edge < Infinity && this.sync.ring.size && now - (this._more || 0) > 18e4 / this.fast) { this._more = now; this.sync.again() }
     if (this.me && !this.closed) {
-      const p = this.get('p:' + this.me.id)
+      const p = this._last('p:')
       if (!p || p.t < now - 3 * DAY) this.publishProfile()
       this.newDay(); this.publishSheet(); this.publishCard(); this._ask(); this._knocks(); this._doors(); this._letters(); this._friendLetters(); this._unsent(); this._meets(); this._grown(); this.publishWarnings(); this._readInbox(); this._resend(false); this._expireSent()
     }
@@ -401,8 +402,10 @@ class Room {
   neighbours () { return Object.keys(this.S.friends).filter(x => !this.S.blocked.includes(x)) }
 
   // How much bad experience reaches someone, seen from this phone: 0 is none, 1 makes them disappear.
+  // What my friends warned about. Not what someone said who is no longer a friend, or whom I blocked.
+  _heardNow () { const near = {}; for (const n of this.neighbours()) if (this.S.heard[n]) near[n] = this.S.heard[n]; return near }
   shade () {
-    if (!this._shade || this._shade.g !== this.circle().g) { const near = {}; for (const n of this.neighbours()) if (this.S.heard[n]) near[n] = this.S.heard[n]; const base = T.combine(this.S.warn, near); this._shade = { g: this.circle().g, base, reach: this.circle().g.reach(base) } }
+    if (!this._shade || this._shade.g !== this.circle().g) { const base = T.combine(this.S.warn, this._heardNow()); this._shade = { g: this.circle().g, base, reach: this.circle().g.reach(base) } }
     return this._shade
   }
 
@@ -539,7 +542,7 @@ class Room {
 
   // My name and friends, signed. Friendships shorten the distance between people.
   publishCard () {
-    const fr = Object.keys(this.S.friends).filter(f => !this.S.blocked.includes(f)).slice(0, FRIENDS).sort(); const cur = this.get('f:' + this.me.id)
+    const fr = Object.keys(this.S.friends).filter(f => !this.S.blocked.includes(f)).slice(0, FRIENDS).sort(); const cur = this._last('f:')
     if (cur && cur.t > this.now() - 7 * DAY && cur.n === this.S.profile.n && cur.fr.join() === fr.join()) return
     const f = c.sign({ k: 'f', rm: '*', t: Math.max(this.now(), (cur?.t || 0) + 1), pk: this.me.id, keys: this.me.keys, by: this.me.by, n: this.S.profile.n, fr }, this.me); this.put(f)
   }
@@ -577,6 +580,7 @@ class Room {
     const wait = Object.keys(ch.box).map(Number).sort((a, b) => a - b).map(i => [i, ch.box[i].body])
     ch.old = [...(ch.old || []), ...ch.ks]; ch.ks = [m.ck]; ch.in = 0; ch.out = 0; ch.box = {}; ch.re = m.t; delete ch.got; delete ch.again
     for (const [t, w] of this.tagWanted) if (w.who === who) this.tagWanted.delete(t)
+    this._upto = null // make them again, see _expect
     const f = this.S.friends[who]; const sure = f?.sure; if (f) delete f.sure
     ch.m.push({ s: 'n', m: this.name(who) + ' put back a backup.' + (sure ? ' Compare your numbers again, to be sure it is them.' : ''), t: this.now() })
     const nr = new Map(wait.map(([i], n) => [i, n])); for (const x of ch.m) if (x.i !== undefined) { if (nr.has(x.i)) x.i = nr.get(x.i); else delete x.i }
@@ -596,10 +600,10 @@ class Room {
   // Warnings travel as ordinary-looking messages in the chats between friends, always the same size.
   publishWarnings () {
     if (!this.inside()) return
-    this.S.told = this.S.told || {}
+    this.S.told = this.S.told || {}; const heard = this._heardNow()
     for (const to of this.neighbours()) {
       const ch = this.S.chats[to]; if (!ch || ch.end || !ch.fr) continue
-      const it = T.pass(this.S.warn, this.S.heard, to).slice(0, 16); const same = JSON.stringify(it); if ((this.S.told[to] || '[]') === same) continue
+      const it = T.pass(this.S.warn, heard, to).slice(0, 16); const same = JSON.stringify(it); if ((this.S.told[to] || '[]') === same) continue
       this.S.told[to] = same
       this._mailOut(to, { k: 'warn', it: it.concat(Array.from({ length: 16 - it.length }, () => [c.hex(c.random(32)), c.hex(c.random(8)), 0])) })
     }
@@ -641,18 +645,21 @@ class Room {
   _delivered (pre) { const d = { k: 'd', rm: this.rm, t: this.now(), pre }; this.later(0, () => { if (!this.store.has('d:' + R.tagOf(pre))) this.put(d) }) }
 
   /* ---------- basics ---------- */
+  // What I published last. When the clock was ahead and is right again, it has a date that still has to come: no other phone
+  // took it, and it would keep every new one out. So it goes.
+  _last (kind) { const key = kind + this.me.id; const cur = this.get(key); if (cur && cur.t > this.now() + R.SKEW) { this._drop(key); return } return cur }
   rec (o) { return { rm: this.rm, t: this.now(), ...o } }
 
   /* ---------- what I publish ---------- */
   async publishProfile () {
     const p = this.S.profile
-    const base = this.rec({ k: 'p', pk: this.me.id, n: p.n, age: p.age, g: p.g, sk: p.sk, want: p.want, tags: p.tags, job: p.job || '', q: p.q, bio: p.bio || '', ph: p.ph || [], rd: this.S.prefs.steps || 6 })
+    const cur = this._last('p:'); const base = this.rec({ k: 'p', t: Math.max(this.now(), (cur?.t || 0) + 1), pk: this.me.id, n: p.n, age: p.age, g: p.g, sk: p.sk, want: p.want, tags: p.tags, job: p.job || '', q: p.q, bio: p.bio || '', ph: p.ph || [], rd: this.S.prefs.steps || 6 })
     if (this._minting) { this._again = true; return }
     this._minting = true
     const r = c.sign(await c.work(base, R.BITS.p), this.me)
     this._minting = false
     if (this.closed) return
-    this.put(r)
+    this._last('p:'); this.put(r)
     if (this._again) { this._again = false; return this.publishProfile() }
   }
 
@@ -663,10 +670,16 @@ class Room {
 
   startedWeek () { const w = this.now() - 7 * DAY; this.S.started = this.S.started.filter(t => t > w); return Math.min(this.S.started.length, 1e4) }
   openChats () { return Object.values(this.S.chats).filter(x => !x.end && !x.fr).length }
+  // At most 500 fit. An answer someone waits for goes before letters that were refused as junk.
+  _outcomes () {
+    const real = this.S.closes.filter(x => x[1] !== 'v').slice(-500); const junk = this.S.closes.filter(x => x[1] === 'v'); const keep = new Set([...real, ...junk.slice(Math.max(0, junk.length - 500 + real.length))])
+    return this.S.closes.filter(x => keep.has(x)).map(x => [x[0], x[1]])
+  }
+
   publishSheet () {
-    const now = this.now(); const cur = this.get('s:' + this.me.id)
+    const now = this.now(); const cur = this._last('s:')
     this.S.closes = this.S.closes.filter(x => x[2] > now - 15 * DAY)
-    const body = { o: this.openChats(), st: this.startedWeek(), cl: this.S.closes.slice(-500).map(x => [x[0], x[1]]) }
+    const body = { o: this.openChats(), st: this.startedWeek(), cl: this._outcomes() }
     if (cur && cur.t > now - 3 * DAY && c.canon({ o: cur.o, st: cur.st, cl: cur.cl }) === c.canon(body)) return
     if (!this.get('p:' + this.me.id)) return
     this.put(c.sign({ k: 's', rm: this.rm, t: Math.max(now, (cur?.t || 0) + 1), pk: this.me.id, ...body }, this.me))
@@ -701,9 +714,9 @@ class Room {
   }
 
   async look (who) {
-    const k = nightOf(this.now()) + who
+    const k = nightOf(this.now()) + ':' + who // without the sign in between, a digit at the start of the id became part of the day
     if (this.S.looked[k] || !this.get('p:' + who)) return
-    this.S.looked[k] = 1; for (const x in this.S.looked) if (parseInt(x) < nightOf(this.now()) - 2) delete this.S.looked[x]
+    this.S.looked[k] = 1; for (const x in this.S.looked) if (!x.includes(':') || parseInt(x) < nightOf(this.now()) - 2) delete this.S.looked[x]
     const pre = c.hex(c.random(32))
     this.put(await c.work(this.rec({ k: 'l', tag: R.tagOf(pre), hint: c.hint(who, nightOf(this.now())), box: c.seal({ pre }, this.keysFor(who)) }), R.BITS.l))
   }
@@ -812,7 +825,15 @@ class Room {
   _mails () { for (const k of [...this.of('m')]) { const r = this.get(k); if (r) this._mail(r, null) } }
   keysOf (who) { return this.S.chats[who].ks.map(ck => c.hash('pair', c.unhex(ck), ...[this.me.id, who].sort())) }
   _pre (key, from, i) { return c.hash('mail', key, from, String(i)) }
-  _expect (who) { const ch = this.S.chats[who]; for (const key of this.keysOf(who)) for (let i = ch.in; i < ch.in + 64; i++) this.tagWanted.set(R.tagOf(c.hex(this._pre(key, who, i))), { who, i, key }); this.tagShort.clear(); for (const t of this.tagWanted.keys()) this.tagShort.add(t.slice(0, 12)) }
+  // The next 64 messages, and the last 64: when the receipt of one got lost it comes again, and then needs a new receipt.
+  _expect (who) {
+    const ch = this.S.chats[who]; this._upto = this._upto || new Map() // per key: how far the tags are made, so that each is made once
+    for (const key of this.keysOf(who)) {
+      const k = c.hex(key); const to = ch.in + 64
+      for (let i = this._upto.get(k) ?? Math.max(0, ch.in - 64); i < to; i++) { const tag = R.tagOf(c.hex(this._pre(key, who, i))); this.tagWanted.set(tag, { who, i, key }); this.tagShort.add(tag.slice(0, 12)) }
+      this._upto.set(k, Math.max(to, this._upto.get(k) || 0))
+    }
+  }
   _here (key, myNoise) { return c.hex(c.hash('here', key, myNoise)).slice(0, 24) }
   _meet (who) { if (!this.swarm || this.S.chats[who].end) return; this._hot = who; this._meets(); for (const con of this.conns) this._announceChats(con) }
 
@@ -1069,7 +1090,7 @@ class Room {
       inbox: Object.values(this.S.inbox).map(h => ({ ...h, p: card(h.a) })),
       sent: Object.keys(this.S.sent).map(id => ({ id, p: this.S.sent[id].p })),
       chats: Object.entries(this.S.chats).map(([id, x]) => ({ id, p: card(id), more: Math.max(0, x.m.length - (this._pages?.[id] || PAGE)), m: x.m.slice(-(this._pages?.[id] || PAGE)).map(m => m.i !== undefined && x.box[m.i] ? { ...m, wait: 1 } : m), un: x.un, end: x.end, fr: x.fr, sure: this.S.friends[id]?.sure ? 1 : 0, via: this.S.friends[id]?.via && this.name(this.S.friends[id].via), mut: x.fr && !x.end ? this.knownBy(id) : 0, live: !!this.direct(id), t: x.m.at(-1)?.t || x.t })).sort((a, b) => b.t - a.t),
-      facts: { ...f, w: Object.keys(this.S.inbox).length, o: this.openChats(), st: this.startedWeek() }, looks: this.S.looks.length, ranks: this.ranks()
+      facts: { ...f, w: Object.keys(this.S.inbox).length, o: this.openChats(), st: this.startedWeek() }, looks: this.S.looks.filter(x => x[0] > this.now() - 7 * DAY).length, ranks: this.ranks()
     }
   }
 }

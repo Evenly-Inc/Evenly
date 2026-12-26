@@ -753,7 +753,7 @@ const act = {
   },
   who() {
     const p = person(U.cur);
-    sheet(`<div class="g">${p.ph.length ? `<div class="pg">${p.ph.map((h) => `<div style="background:${hue(p.id)}">${im(h)}</div>`).join("")}</div>` : ""}<h1>${esc(p.n)}, ${p.age}</h1><p>${p.job ? esc(p.job) + ". " : ""}Hoping for: ${WANT[p.want].toLowerCase()}.</p>${p.bio ? `<p>${esc(p.bio)}</p>` : ""}<div class="tags">${p.tags.map((t) => `<span>${TAGS[t] || ""}</span>`).join("")}</div><button class="link" data-do="shut">Close</button></div>`);
+    sheet(`<div class="g">${p.ph.length ? `<div class="pg">${p.ph.map((h) => `<div style="background:${hue(p.id)}">${im(h)}</div>`).join("")}</div>` : ""}<h1>${nm(p)}</h1>${WANT[p.want] ? `<p>${p.job ? esc(p.job) + ". " : ""}Hoping for: ${WANT[p.want].toLowerCase()}.</p>` : "<p>Their profile isn’t on your phone right now. It comes back by itself when they are around again.</p>"}${p.bio ? `<p>${esc(p.bio)}</p>` : ""}<div class="tags">${p.tags.map((t) => `<span>${TAGS[t] || ""}</span>`).join("")}</div><button class="link" data-do="shut">Close</button></div>`);
   },
   more() {
     const c = S.chats.find((c2) => c2.id == U.cur);
