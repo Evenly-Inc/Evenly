@@ -128,3 +128,26 @@ test('a delayed chat photo keeps readers at their chosen position', async t => {
   assert.deepEqual(await composer.evaluate(el => [document.activeElement === el, el.value, el.selectionStart, el.selectionEnd]),
     [true, 'Unsent draft', 1, 5], 'photo and text updates preserve the draft and input focus')
 })
+
+test('the latest messages stay in view when the keyboard opens', async t => {
+  const { page, log, fromBottom } = await friendChat(t, { width: 390, height: 810 })
+  const resize = async height => {
+    await page.setViewportSize({ width: 390, height })
+    // Two frames: one for the new layout, one for what follows from it.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  }
+  const composer = page.getByRole('textbox', { name: 'Message' })
+  await composer.fill('Half a message')
+  await resize(440)
+  assert.ok(await fromBottom() <= 1, 'the latest message is still in view above the keyboard')
+  const box = await composer.boundingBox()
+  assert.ok(box.y + box.height <= 440, 'so is the box with the message')
+  await resize(810)
+  assert.ok(await fromBottom() <= 1, 'and after the keyboard closes')
+
+  const earlier = log.getByText('History message 35', { exact: true })
+  await earlier.evaluate(el => el.scrollIntoView({ block: 'start' }))
+  const previousTop = (await earlier.boundingBox()).y
+  await resize(440)
+  assert.ok(Math.abs((await earlier.boundingBox()).y - previousTop) <= 1, 'someone reading earlier messages stays there')
+})
