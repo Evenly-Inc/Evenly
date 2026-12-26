@@ -1,5 +1,5 @@
 // The one door between a screen and the core. Used by Android, iOS and the desktop preview.
-const Room = require('./room')
+const Room = require('./room'); const Backup = require('./backup')
 const CMDS = ['signup', 'edit', 'hello', 'look', 'glance', 'answer', 'pass', 'say', 'read', 'wrap', 'photo', 'photoData', 'img', 'skip', 'unskip', 'more', 'hide', 'unhide', 'block', 'unblock', 'warn', 'setPrefs', 'invite', 'inviteCode', 'whose', 'uninvite', 'addFriend', 'unfriend', 'refriend', 'notfriend', 'accept', 'refuse', 'digits', 'checked', 'introduce', 'meet', 'nomeet']
 
 module.exports = function start (opts, out) {
@@ -22,6 +22,12 @@ module.exports = function start (opts, out) {
           if (!Array.isArray(m.args) || m.args.length < 2 || m.args.length > 4) throw Error('Invalid search arguments.')
           await ready
           return reply({ ok: room.searchMessages(...m.args) })
+        }
+        // A backup: a locked text to keep somewhere else, and putting one back on a phone without an account.
+        if (m.cmd === 'backup') { await ready; return reply({ ok: Backup.make(room, m.args[0]) }) }
+        if (m.cmd === 'restore') {
+          if (room.S) throw Error('There is already an account on this phone.')
+          Backup.restore(opts.dir, String(m.args[0]), m.args[1], (opts.now || Date.now)()); await room.close(); make(); await room.open(); out({ ev: 'state', data: room.state() }); return reply({ ok: null })
         }
         if (!CMDS.includes(m.cmd)) throw Error('Unknown command')
         const v = await room[m.cmd](...(m.args || []))

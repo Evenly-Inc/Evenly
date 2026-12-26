@@ -50,6 +50,21 @@ async function main () {
   ok('after a backup the phone waits for three phones, or one and an hour, before it writes a card; an older card first does not hide a friend')
   for (const d of [d1, d2]) fs.rmSync(d, { recursive: true, force: true })
 
+  /* through the door the screens use */
+  {
+    const start = require('../core/api'); const got = []; const dirA = tmp(); const dirB = tmp(); let n = 0
+    const call = async (api, cmd, ...args) => { const id = ++n; await api.handle({ id, cmd, args }); return got.find(x => x.re === id) }
+    const one = start({ dir: dirA, swarm: { bootstrap: [] } }, x => got.push(x)); const two = start({ dir: dirB, swarm: { bootstrap: [] } }, x => got.push(x))
+    await call(one, 'signup', { n: 'Olga', age: 40, g: 'w', sk: 'x', want: 0, tags: [], job: '', q: '', bio: '', photos: [] }, 'test-city', null)
+    assert.match((await call(one, 'backup', 'short')).err, /at least 8/); const made = (await call(one, 'backup', 'correct horse battery')).ok; assert.strictEqual(JSON.parse(made).evenly, 'backup')
+    assert.match((await call(one, 'restore', made, 'correct horse battery')).err, /already an account/)
+    assert.match((await call(two, 'restore', made, 'wrong password')).err, /did not work/); assert(!two.room.S)
+    const back = await call(two, 'restore', made, 'correct horse battery'); assert.strictEqual(back.err, undefined); assert.strictEqual(two.room.me.id, one.room.me.id)
+    const st = two.room.state(); assert.strictEqual(st.me.n, 'Olga'); assert.deepStrictEqual(st.back, { lost: [], wait: 1 })
+    await one.room.close(); await two.room.close(); for (const d of [dirA, dirB]) fs.rmSync(d, { recursive: true, force: true })
+    ok('the screens can make a backup and put one back; a wrong password leaves the phone as it was')
+  }
+
   /* with real phones: chats go on after a backup was put back */
   const net = await createTestnet(10); const root = tmp(); const all = []
   let skew = 0; const clock = () => Date.now() + skew

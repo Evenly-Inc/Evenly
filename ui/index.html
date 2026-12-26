@@ -17,7 +17,7 @@ main{position:fixed;top:0;left:0;right:0;bottom:calc(62px + var(--sab));overflow
 nav{position:fixed;left:0;right:0;bottom:0;height:calc(62px + var(--sab));padding-bottom:var(--sab);display:flex;justify-content:center;border-top:1px solid var(--line);background:var(--bg)}body.new nav{display:none}body.new main{bottom:0}
 nav a{flex:1;max-width:180px;display:grid;place-content:center;justify-items:center;color:var(--soft);text-decoration:none;font-size:13px;font-weight:600;position:relative}nav a[aria-current=page]{color:var(--main)}nav svg,.ic{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}nav a[aria-current=page] svg{fill:currentColor;animation:pop .35s}.lh{fill:none}nav a[aria-current=page] .r{fill:var(--pop);stroke:var(--pop)}
 nav i{position:absolute;top:6px;left:calc(50% + 8px);background:var(--main);color:var(--on);border-radius:10px;min-width:20px;padding:0 6px;font:700 13px/20px Figtree,sans-serif;text-align:center}nav i:empty{display:none}
-input[type=text],input[type=number],textarea{width:100%;border:2px solid var(--line);border-radius:16px;background:var(--bg);padding:13px 15px;font-size:16px;resize:vertical}label{display:grid;gap:7px;font-weight:650}
+input[type=text],input[type=number],input[type=password],textarea{width:100%;border:2px solid var(--line);border-radius:16px;background:var(--bg);padding:13px 15px;font-size:16px;resize:vertical}label{display:grid;gap:7px;font-weight:650}
 section{display:grid;gap:12px;padding-top:28px}
 /* discover */
 #find{padding:0;overflow:hidden}#top{height:calc(56px + var(--sat));padding:var(--sat) 10px 0 18px;display:flex;align-items:center;justify-content:space-between;max-width:none}#top b{font-size:28px;font-weight:800;letter-spacing:-.8px;display:flex;align-items:center;gap:7px}.logo{width:32px;height:32px}.logo .l{fill:var(--main)}.logo .r{fill:var(--pop)}
@@ -74,7 +74,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--main)}
 <main id="find" hidden><div id="top"><b><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path class="l" d="M11.400 20.500C6 16.500 2 13 2 8.600A5.300 5.300 0 0 1 11.400 5.500Z"/><path class="r" d="M12.600 20.500C18 16.500 22 13 22 8.600A5.300 5.300 0 0 0 12.600 5.500Z"/></svg>Evenly</b><span class="row" style="gap:0"><button class="rnd" data-do="undo" id="undo" aria-label="Undo last pass"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a6 6 0 010 12h-3"/></svg></button><button class="rnd" data-do="filters" aria-label="Filters"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg></button></span></div><div id="deck"></div></main>
 <main id="chats" hidden></main><main id="friends" hidden></main><main id="chat" hidden></main><main id="you" hidden></main><main id="join" hidden></main>
 <nav aria-label="Main"><a href="#friends" id="n-friends"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 20c.7-4 3-5.500 6.500-5.500s5.800 1.500 6.500 5.500z"/><path d="M15.500 5.300a3.500 3.500 0 010 6.400M18 14.800c2 .7 3.100 2.300 3.500 5.200"/></svg>Friends<i id="fb"></i></a><a href="#find" id="n-find"><svg viewBox="0 0 24 24"><path d="M11.400 20.500C6 16.500 2 13 2 8.600A5.300 5.300 0 0 1 11.400 5.500Z"/><path class="r" d="M12.600 20.500C18 16.500 22 13 22 8.600A5.300 5.300 0 0 0 12.600 5.500Z"/></svg>Dating</a><a href="#chats" id="n-chats"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg>Chats<i id="badge"></i></a><a href="#you" id="n-you"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7z"/></svg>You</a></nav>
-<dialog id="dlg"></dialog><button id="toast" aria-live="polite"></button><input type="file" id="file" accept="image/*" hidden>
+<dialog id="dlg"></dialog><button id="toast" aria-live="polite"></button><input type="file" id="file" accept="image/*" hidden><input type="file" id="bkfile" hidden>
 <script>
 {
 const $ = (i) => document.getElementById(i), esc = (s) => String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";"), last = (a) => a[a.length - 1];
@@ -405,7 +405,9 @@ function chat() {
 function friends() {
   const C = S.circle, on = S.chats.filter((c) => c.fr && !c.end), wait2 = [.../* @__PURE__ */ new Set([...C.adds, ...C.waiting])], n = S.within, k = S.me.prefs.steps;
   put($("friends"), `<h1>Friends</h1>${C.inside ? `<div class="row" style="padding-top:16px"><button class="b" style="flex:1" data-do="invite">Invite or add</button><button class="b o" style="flex:1" data-do="enter">Enter a code</button></div>
- <p class="s" style="padding-top:10px">${C.wait > 0 ? `You can invite new people ${C.wait == 1 ? "from tomorrow" : `in ${C.wait} days`}. Friends who are already on Evenly can be added now.` : C.left ? `You can let in ${C.left} new ${C.left == 1 ? "person" : "people"}. Adding someone who is already here doesn’t use one up.` : "You have used your invitations. You get 10 new ones every month. Friends who are already here can still be added."}</p>` : `<p style="padding-top:12px">Almost in. Ask ${esc(C.by || "your friend")} to open Evenly and say yes to you. After that you can add friends.</p>`}
+ <p class="s" style="padding-top:10px"${S.back && S.back.wait ? " hidden" : ""}>${C.wait > 0 ? `You can invite new people ${C.wait == 1 ? "from tomorrow" : `in ${C.wait} days`}. Friends who are already on Evenly can be added now.` : C.left ? `You can let in ${C.left} new ${C.left == 1 ? "person" : "people"}. Adding someone who is already here doesn’t use one up.` : "You have used your invitations. You get 10 new ones every month. Friends who are already here can still be added."}</p>` : `<p style="padding-top:12px">Almost in. Ask ${esc(C.by || "your friend")} to open Evenly and say yes to you. After that you can add friends.</p>`}
+ ${S.back && S.back.wait ? '<p class="warn" style="margin-top:14px">Your backup is back. Evenly is checking with other phones what changed since. Until that is done you can’t let new people in. It can take up to three days.</p>' : ""}
+ ${S.back && S.back.lost.length ? `<section><h2>Friends from after your backup</h2>${S.back.lost.map((k2) => `<div class="req"><div class="it" style="padding:0">${av(k2)}<div><h3>${esc(k2.n)}</h3><p class="s">Became your friend after the backup was made</p></div></div><div class="row"><button class="b" data-do="refriend" data-i="${k2.id}">Friends again</button><button class="b o" data-do="notfriend" data-i="${k2.id}">No</button></div></div>`).join("")}<p class="s">The chat with them starts again.</p></section>` : ""}
  ${C.knocks.length ? `<section><h2>${C.knocks.length > 1 ? "These people" : "This person"} used your code</h2>${C.knocks.map((k2) => `<div class="req"><div class="it" style="padding:0">${av(k2)}<div><h3>${nm(k2)}</h3><p class="s">${k2.yes ? `Gets in ${C.wait == 1 ? "tomorrow" : C.wait ? `in ${C.wait} days` : "when you have a new invitation"}` : k2.nw ? "New on Evenly" : "Already on Evenly"}</p></div></div>${k2.more ? '<p class="warn">More than one person used this code. Only let in the one you gave it to.</p>' : ""}${k2.yes ? "" : `<div class="row"><button class="b" data-do="yes" data-i="${k2.id}">Yes, I know them</button><button class="b o" data-do="nope" data-i="${k2.id}">No</button></div>`}</div>`).join("")}<p class="s">Not sure? Call them first. Anyone can pick a name and a photo.</p></section>` : ""}
  ${C.intros.length ? `<section><h2>Introductions</h2>${C.intros.map((k2) => `<div class="req"><div class="it" style="padding:0">${av(k2)}<div><h3>${nm(k2)}</h3><p class="s">${esc(k2.by)} brings you together${k2.ok ? " and checked them" : ""}</p></div></div><div class="row"><button class="b" data-do="meet" data-i="${k2.id}">Become friends</button><button class="b o" data-do="nomeet" data-i="${k2.id}">No, thanks</button></div></div>`).join("")}</section>` : ""}
  <section>${on.length ? on.map((c) => li(c, c.mut ? `Knows ${c.mut} of your friends` : c.via ? `Met through ${esc(c.via)}` : "").replace('id="c-', 'id="f-')).join("") + (on.length > 1 ? `<button class="b o" data-do="intro">Introduce two friends</button><p class="s">Friends who also know each other make your group stronger: someone known by several of you is hard to fake.</p>` : "") : '<p class="s">No friends here yet.</p>'}${wait2.map((w) => `<div class="it"><span class="av" style="background:var(--soft)">${esc(w[0] || "?")}</span><div><h3>${esc(w)}</h3><p class="s">Waiting until your phones meet</p></div></div>`).join("")}</section>
@@ -520,7 +522,7 @@ function join() {
   loadCities();
   const L = steps(), k = L[U.step];
   $("join").classList.toggle("hi", !k);
-  if (!k) return put($("join"), `<div class="art">${halves("0 1 24 21")}</div><div class="step"><h1>Evenly</h1><p style="font-size:20px;line-height:1.4">Your friends, their friends, and dating if you want it. No company, no ads, no fees. It runs on the phones of the people who use it.</p>${S.old ? "<p>This version works with invitations, so everyone starts again. Your profile is filled in already.</p>" : ""}</div><div><button class="b w" data-do="next">Create your profile</button><p class="s" style="text-align:center;padding-top:12px">For people aged 18 and over</p></div>`);
+  if (!k) return put($("join"), `<div class="art">${halves("0 1 24 21")}</div><div class="step"><h1>Evenly</h1><p style="font-size:20px;line-height:1.4">Your friends, their friends, and dating if you want it. No company, no ads, no fees. It runs on the phones of the people who use it.</p>${S.old ? "<p>This version works with invitations, so everyone starts again. Your profile is filled in already.</p>" : ""}</div><div><button class="b w" data-do="next">Create your profile</button><p class="s" style="text-align:center;padding-top:12px">For people aged 18 and over</p>${canBk() && !S.old ? '<button class="link w" data-do="bkin">I have a backup</button>' : ""}</div>`);
   put($("join"), `<div class="row" style="flex-wrap:nowrap"><button class="rnd" data-do="prev" aria-label="Back"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="bar" style="flex:1" role="img" aria-label="Step ${U.step + 1} of ${L.length}"><i style="width:${100 * (U.step + 1) / L.length}%"></i></div></div><div class="step"><h1>${k[1]}</h1>${F[k[0]](U.ed)}</div><button class="b w" id="nx" data-do="next" ${U.busy ? "disabled" : ""}>${U.busy ? "One moment" : U.step == L.length - 1 ? "I’m 18 or older, start" : "Next"}</button>`);
   list();
 }
@@ -540,6 +542,7 @@ function you() {
  <section><h2>Good to know</h2><dl><dt>Who runs this?</dt><dd>Nobody. There is no company, no account and nothing to pay.</dd><dt>What can other phones learn?</dt><dd>Everything on your profile, and your internet address while you’re connected to them.</dd><dt>Can they see who my friends are?</dt><dd>The app only shows how many handshakes away someone is. But phones near you store the links between people, so someone with a modified app could look them up.</dd><dt>How is it encrypted?</dt><dd>Messages and signatures use two methods at once, a proven one and a newer one made to withstand quantum computers. Someone has to break both. The connections between phones still use only the older method, so in future it might be possible to find out who connected to whom, but not what they wrote.</dd><dt>Is anyone checked?</dt><dd>You decide who gets in with your code, and you can compare numbers to be sure it’s really your friend. Nobody checks the others. Meet in public, tell a friend, and never send money.</dd></dl><p class="s">Town names: GeoNames, CC BY 4.0. Networking: Hyperswarm and Bare by Holepunch.</p></section>
  ${S.passed.length ? `<section id="passed"><h2>People you passed</h2>${passed()}</section>` : ""}
  ${S.blocked.length ? `<section><h2>Blocked</h2>${S.blocked.map((b) => `<div class="it"><div style="flex:1"><h3>${esc(b.n)}</h3>${b.warned ? '<p class="s" style="white-space:normal">Your friends were warned. Unblocking takes that back.</p>' : ""}</div><button class="link" data-do="unblock" data-i="${b.id}" style="color:var(--main)">Unblock</button></div>`).join("")}<p class="s">Chats that ended stay ended. To be friends again, use a code.</p></section>` : ""}
+ ${canBk() ? '<section><h2>Backup</h2><p class="s">A file with your profile, friends and chats, locked with a password. With it you come back as yourself on a new phone.</p><button class="b o" data-do="bk">Make a backup</button></section>' : ""}
  <section><h2>Leave</h2><p class="s">Wipes your identity, chats and photos from this phone. Copies of your profile elsewhere expire within 14 days.</p>${U.sure ? `<div class="row"><button class="b" data-do="erase" style="background:#b3122b;color:#fff">Erase everything</button><button class="link" data-do="unsure">Keep it</button></div>` : '<button class="b o" data-do="sure">Delete my profile</button>'}</section>`);
 }
 const V = { find, chats, friends, chat, you, join }, TABS = ["find", "chats", "friends", "you"];
@@ -643,8 +646,69 @@ const askNear = () => {
   keep();
   sheet(`<div class="g"><h2>Phones on the same Wi-Fi</h2><p>Evenly connects phones directly. To reach someone on the same Wi-Fi as you, it needs your permission. Android calls this “nearby devices”.</p><p class="s">Without it you can still reach people over the internet. You can change this under You.</p><button class="b w" data-do="near">Continue</button><button class="link" data-do="shut">Not now</button></div>`);
 };
+const nat = (n) => window.EvenlyNative && EvenlyNative[n] || window.webkit && webkit.messageHandlers && webkit.messageHandlers[n], canBk = () => !nat("share") || !!nat("save");
+const saveFile = (name, text) => {
+  if (window.EvenlyNative && EvenlyNative.save) return EvenlyNative.save(name, text);
+  if (nat("save")) return webkit.messageHandlers.save.postMessage({ name, text });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  a.download = name;
+  a.click();
+};
+const bkErr = (m) => {
+  const e = $("bkerr");
+  if (e) {
+    e.textContent = m;
+    e.hidden = !m;
+  }
+};
 const act = {
   shut,
+  bk() {
+    sheet(`<div class="g"><h2>Make a backup</h2><p>A file with your profile, your friends and your chats up to today. Choose a password for it.</p><p class="warn">Nobody can get this password back for you. There is no company that can reset it. Write it down.</p><label>Password, at least 8 characters<input id="bk1" type="password" autocomplete="new-password"></label><label>The same password again<input id="bk2" type="password" autocomplete="new-password"></label><p class="warn" id="bkerr" hidden></p><button class="b w" data-do="bkmake">Save the file</button><p class="s">Keep the file somewhere else than on this phone, and make a new one now and then. What happens after today is not in it.</p><button class="link" data-do="shut">Not now</button></div>`);
+  },
+  async bkmake() {
+    const a = $("bk1").value, b = $("bk2").value;
+    if (a !== b) return bkErr("The two passwords are not the same.");
+    bkErr("");
+    try {
+      const t = await ask("backup", a);
+      saveFile("evenly-backup-" + (/* @__PURE__ */ new Date()).toISOString().slice(0, 10) + ".txt", t);
+      shut();
+      toast("Backup made. Keep the file and the password safe.");
+    } catch (e) {
+      bkErr(e.message);
+    }
+  },
+  bkin() {
+    sheet(`<div class="g"><h2>Put back a backup</h2><p>Choose the file you saved, and type its password.</p><button class="b o w" data-do="bkpick">${U.bk ? esc(U.bk.name) : "Choose the file"}</button><label>Password<input id="bk1" type="password" value="${esc(U.bkpw || "")}"></label><p class="warn" id="bkerr" hidden></p><button class="b w" data-do="bkback">Put it back</button><p class="s">You come back as yourself, with your friends and your chats up to the day of the backup. Evenly then checks with other phones what changed since. That can take up to three days, and until then you can’t let new people in.</p><button class="link" data-do="shut">Not now</button></div>`);
+  },
+  bkpick() {
+    U.bkpw = $("bk1").value;
+    $("bkfile").click();
+  },
+  async bkback() {
+    if (!U.bk) return bkErr("Choose the file first.");
+    bkErr("");
+    try {
+      await ask("restore", U.bk.text, $("bk1").value);
+      U.bk = null;
+      U.bkpw = "";
+      U.ed = null;
+      U.gone = {};
+      U.undo = [];
+      shut();
+      go("friends");
+    } catch (e) {
+      bkErr(e.message);
+    }
+  },
+  refriend(i) {
+    tell("refriend", i);
+  },
+  notfriend(i) {
+    tell("notfriend", i);
+  },
   near() {
     if ($("dlg").open) shut();
     EvenlyNative.askNear();
@@ -1074,6 +1138,14 @@ document.addEventListener("change", (e) => {
     keep();
     EvenlyNative.stay(t.checked);
     render();
+  } else if (t.id == "bkfile" && t.files[0]) {
+    const f = t.files[0], r = new FileReader();
+    t.value = "";
+    r.onload = () => {
+      U.bk = { name: f.name, text: String(r.result) };
+      act.bkin();
+    };
+    r.readAsText(f);
   } else if (t.id == "file" && t.files[0]) {
     const u = URL.createObjectURL(t.files[0]), i = new Image(), me = U.pick == "me", who = U.cur;
     t.value = "";
