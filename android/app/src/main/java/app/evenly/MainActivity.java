@@ -96,7 +96,10 @@ public class MainActivity extends Activity {
   @Override public void onBackPressed() { back(); }
 
   @Override protected void onActivityResult(int q, int r, Intent d) {
-    if (q == 2) { String text = saving; saving = null; js("saved(" + (r == RESULT_OK && d != null && d.getData() != null && write(d.getData(), text)) + ")"); return; }
+    if (q == 2) { // a storage app in the cloud can be slow, so not while the screen waits for it
+      String text = saving; saving = null; Uri to = r == RESULT_OK && d != null ? d.getData() : null;
+      new Thread(() -> { boolean ok = to != null && write(to, text); runOnUiThread(() -> { if (!isDestroyed()) js("saved(" + ok + ")"); }); }).start(); return;
+    }
     if (picking != null) { picking.onReceiveValue(r == RESULT_OK && d != null && d.getData() != null ? new Uri[] { d.getData() } : null); picking = null; }
   }
 
