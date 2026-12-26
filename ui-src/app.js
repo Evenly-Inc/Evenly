@@ -23,17 +23,23 @@ function put(el,html){if(el._h===html)return;el._h=html;const f=document.activeE
 
 /* photos come from this phone or from other phones, so they fill in when they arrive */
 const passed=()=>`${S.passed.map(p=>`<div class="it">${av(p)}<div style="flex:1"><h3>${esc(p.n)}, ${p.age}</h3></div><button class="link" data-do="again" data-i="${p.id}" style="color:var(--main)">Show again</button></div>`).join('')}<p class="s">They stay off your cards until you choose Show again. Nobody else sees this list.</p>`;
-function im(h,kind='img'){
+function im(h,kind='img',alt=''){
  const photo=U.pics[h];
  const size=photo?.width?` width="${photo.width}" height="${photo.height}"`:'';
- return `<img alt="" data-h="${h}" data-k="${kind}"${photo?` src="${photo.src}"${size}`:' hidden'}>`;
+ return `<img alt="${esc(alt)}" data-h="${esc(h)}" data-k="${kind}"${photo?` src="${photo.src}"${size}`:' hidden'}>`;
 }
 function pics(el){el.querySelectorAll('img[data-h]:not([src])').forEach(i=>{
  const h=i.dataset.h;
  if(U.pics[h]===0)return;
  U.pics[h]=0;
+ const unavailable=()=>{
+  delete U.pics[h];
+  if(i.dataset.k=='photoData')document.querySelectorAll('img[data-k="photoData"][data-h]').forEach(x=>{
+   if(x.dataset.h===h&&x.nextElementSibling?.classList.contains('photo-loading'))x.nextElementSibling.textContent=x.alt+' (not available)';
+  });
+ };
  ask(i.dataset.k,h).then(async d=>{
-  if(!/^data:image\/jpeg;base64,/.test(d||'')){delete U.pics[h];return}
+  if(!/^data:image\/jpeg;base64,/.test(d||'')){unavailable();return}
   const photo={src:d};
   const chatPhoto=i.dataset.k=='photoData';
   if(chatPhoto){
@@ -53,7 +59,7 @@ function pics(el){el.querySelectorAll('img[data-h]:not([src])').forEach(i=>{
    x.hidden=false;
   });
   if(follow)log.scrollTop=log.scrollHeight;
- }).catch(()=>{delete U.pics[h]});
+ }).catch(unavailable);
 })}
 const hue=id=>HUE[parseInt(String(id).slice(0,4),16)%HUE.length||0],av=p=>`<span class="av" style="background:${hue(p.id)}">${esc((p.n||'?')[0])}${p.ph&&p.ph[0]?im(p.ph[0]):''}</span>`;
 const common=p=>p.tags.filter(t=>S.me.tags.includes(t)).map(t=>TAGS[t]).filter(Boolean),opens=()=>S.chats.filter(c=>!c.end&&!c.fr).length,nm=p=>esc(p.n)+(p.age?', '+p.age:'')
@@ -110,6 +116,22 @@ function chats(){const on=S.chats.filter(c=>!c.end&&!c.fr),old=S.chats.filter(c=
  ${S.sent.length?`<section><h2>Waiting for an answer</h2>${S.sent.map(s=>`<div class="it">${av({...s.p,id:s.id})}<div><h3>${esc(s.p.n)}, ${s.p.age}</h3><p class="s">You wrote first</p></div></div>`).join('')}</section>`:''}${old.length?`<section><h2>Ended</h2>${old.map(li).join('')}</section>`:''}`)}
 const OKAY=' <svg class="ck" viewBox="0 0 24 24" role="img" aria-label="Checked"><circle cx="12" cy="12" r="11"/><path d="M7 12.500l3.500 3.500L17 9"/></svg>';
 const li=(c,x)=>{const m=last(c.m)||{};x=typeof x=='string'?x:'';return`<button class="it" id="c-${c.id}" data-do="chat" data-i="${c.id}">${c.live&&!c.end?`<span class="on">${av(c.p)}</span>`:av(c.p)}<div><h3>${nm(c.p)}${c.sure?OKAY:''}</h3><p class="s">${x&&!(c.un&&m.s=='t')?x:m.p?'Photo':esc(m.m||'')}</p></div>${c.un&&!c.end?'<span class="dot" role="img" aria-label="New"></span>':''}</button>`};
+// The core uses epoch milliseconds. Leave absent, invalid or legacy seconds undecorated.
+const chatTime=t=>{
+ if(!Number.isFinite(t)||t<Date.UTC(2000,0,1)||t>=Date.UTC(2100,0,1))return '';
+ const d=new Date(t),now=new Date(),today=d.toDateString()==now.toDateString();
+ const parts=today?{hour:'numeric',minute:'2-digit'}:{month:'short',day:'numeric',...(d.getFullYear()!=now.getFullYear()?{year:'numeric'}:{}),hour:'numeric',minute:'2-digit'};
+ return `<time datetime="${d.toISOString()}" title="${esc(d.toLocaleString())}">${esc(d.toLocaleString(undefined,parts))}</time>`;
+};
+// 'wait' is the core's outbox flag; only numbered, active-chat texts are
+// acknowledged by the existing receipt mechanism. Restored texts may lack i.
+const chatDelivery=(m,c)=>m.s!='m'||m.p?'':m.wait?'Waiting to deliver':!c.end&&Number.isInteger(m.i)&&m.i>=0?'Delivered':'';
+function chatRow(m,c,i){
+ const photoName=m.s=='m'?'Sent photo':'Received photo';
+ const body=m.p?im(m.p,'photoData',photoName)+`<span class="photo-loading">${photoName} (loading)</span>`:esc(m.m);
+ const time=chatTime(m.t),delivery=chatDelivery(m,c);
+ return `<div class="message-row" data-side="${m.s}"><p data-message="${c.more+i}" class="${m.s}${m.wait?' wait':''}">${body}</p>${time||delivery?`<div class="message-meta">${time}${delivery?`<span>${delivery}</span>`:''}</div>`:''}</div>`;
+}
 const atChatBottom=log=>log.scrollHeight-log.clientHeight-log.scrollTop<=1;
 // The keyboard makes the log lower. Someone who was reading the latest messages keeps seeing them.
 const followSize=log=>{let h=log.clientHeight;new ResizeObserver(()=>{if(log.clientHeight&&log.scrollHeight-h-log.scrollTop<=1)log.scrollTop=log.scrollHeight;h=log.clientHeight||h}).observe(log)};
@@ -121,7 +143,7 @@ function chat(){const c=S.chats.find(c=>c.id==U.cur);if(!c){$('chat')._id=null;r
  // The first retained message can move when the core drops older rows from its window.
  const first=`[data-message="${c.more}"]`;
  const oldTop=!follow&&c.m.length?log.querySelector(first)?.offsetTop:undefined;
- put(log,(c.more?`<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>`:'')+c.m.map((m,i)=>`<p data-message="${c.more+i}" class="${m.s}${m.wait?' wait':''}">${m.p?im(m.p,'photoData'):esc(m.m)}</p>`).join('')+(c.m.some(m=>m.wait)?'<p class="n">Faded messages are still on their way.</p>':'')+(c.gap?'<p class="n">An earlier message from them is still on its way.</p>':''));
+ put(log,(c.more?`<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>`:'')+c.m.map((m,i)=>chatRow(m,c,i)).join('')+(c.m.some(m=>m.wait)?'<p class="n">Faded messages are still on their way.</p>':'')+(c.gap?'<p class="n">An earlier message from them is still on its way.</p>':''));
  if(follow)log.scrollTop=log.scrollHeight;
  else if(oldTop!==undefined)log.scrollTop=scroll+log.querySelector(first).offsetTop-oldTop;
 }

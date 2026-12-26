@@ -36,6 +36,10 @@ async function friendChat (t, viewport) {
     history.push({ s: side, t: history.length, ...message })
     return refresh()
   }
+  const updateLast = changes => {
+    Object.assign(history.at(-1), changes)
+    return refresh()
+  }
   const requested = async (cmd, arg) => {
     const request = await page.waitForFunction(({ cmd, arg }) =>
       window.requested.find(message => message.cmd === cmd && message.args[0] === arg), { cmd, arg })
@@ -52,7 +56,7 @@ async function friendChat (t, viewport) {
   }
   await refresh()
   await open()
-  return { page, log, fromBottom, append, open, showOlder, requested, chat, refresh, state }
+  return { page, log, fromBottom, append, updateLast, open, showOlder, requested, chat, refresh, state }
 }
 
 test('friend chat follows incoming messages only when reading at the bottom', async t => {
@@ -194,4 +198,57 @@ test('a phone with the wrong time says so on the first screen', async t => {
   assert.match(await said.innerText(), /about 72 minutes ahead of/)
   state.net = { peers: 2 }; await refresh()
   assert.equal(await said.count(), 0)
+})
+
+test('chat messages expose local time, honest text delivery and accessible photo states', async t => {
+  const { page, log, fromBottom, append, updateLast, requested } = await friendChat(t, { width: 390, height: 810 })
+  const stamp = Date.UTC(2026, 11, 25, 16, 5)
+  const row = () => log.locator('.message-row').last()
+  await append({ t: stamp, m: 'Waiting text', i: 0, wait: 1 }, 'm')
+  assert.equal(await row().locator('p.m').textContent(), 'Waiting text')
+  assert.equal(await row().getByText('Waiting to deliver', { exact: true }).count(), 1)
+  assert.equal(await row().locator('time').getAttribute('datetime'), new Date(stamp).toISOString())
+  assert.ok(await fromBottom() <= 1, 'a pending outgoing text stays at the bottom')
+  await updateLast({ wait: 0 })
+  assert.equal(await row().getByText('Delivered', { exact: true }).count(), 1)
+  assert.equal(await row().getByText('Waiting to deliver', { exact: true }).count(), 0)
+  assert.ok(await fromBottom() <= 1, 'a receipt update preserves the bottom position')
+
+  await append({ t: stamp, m: 'Historical text without receipt index' }, 'm')
+  assert.equal(await row().getByText('Delivered', { exact: true }).count(), 0)
+  for (const invalid of [0, Math.floor(stamp / 1000), 'not-a-date', 1e99]) {
+    await append({ t: invalid, m: 'Invalid timestamp' })
+    assert.equal(await row().locator('time').count(), 0)
+  }
+
+  const jpeg = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 32
+    canvas.height = 32
+    return canvas.toDataURL('image/jpeg')
+  })
+  for (const [hash, side, name] of [['photo-incoming', 't', 'Received photo'], ['photo-outgoing', 'm', 'Sent photo']]) {
+    await append({ t: stamp, p: hash, i: 1 }, side)
+    const req = await requested('photoData', hash)
+    assert.ok(await row().getByText(name + ' (loading)', { exact: true }).isVisible())
+    await page.evaluate(reply => window.fromCore(reply), { re: req.id, ok: jpeg })
+    const image = row().getByRole('img', { name, exact: true })
+    await image.waitFor({ state: 'visible' })
+    assert.ok(await image.evaluate(el => el.complete && el.naturalWidth === 32))
+    assert.ok(!(await row().getByText(name + ' (loading)', { exact: true }).isVisible()))
+    assert.equal(await row().getByText('Delivered', { exact: true }).count(), 0)
+  }
+
+  await append({ t: stamp, p: 'photo-unavailable' })
+  const req = await requested('photoData', 'photo-unavailable')
+  await page.evaluate(reply => window.fromCore(reply), { re: req.id, err: 'no photo' })
+  await row().getByText('Received photo (not available)', { exact: true }).waitFor({ state: 'visible' })
+
+  await append({ t: stamp, p: 'photo-corrupt' })
+  const corrupt = await requested('photoData', 'photo-corrupt')
+  assert.ok(await row().getByText('Received photo (loading)', { exact: true }).isVisible())
+  // Looks like an image data URL to the bridge, but image.decode() must reject.
+  await page.evaluate(reply => window.fromCore(reply), { re: corrupt.id, ok: 'data:image/jpeg;base64,bm90LWFuLWltYWdl' })
+  await row().getByText('Received photo (not available)', { exact: true }).waitFor({ state: 'visible' })
+  assert.ok(!(await row().locator('img').isVisible()), 'a corrupt photo must not reveal a broken image')
 })
