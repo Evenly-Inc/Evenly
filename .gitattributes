@@ -1,0 +1,9 @@
+# Reproducible byte-for-byte generated JavaScript and browser UI on Windows.
+core/vendor/ml-dsa.js text eol=lf
+tools/vendor.js text eol=lf
+tools/build-ui.js text eol=lf
+ui-src/*.js text eol=lf
+ui-src/*.css text eol=lf
+ui-src/*.html text eol=lf
+ui/index.html text eol=lf
+ui/cities.js text eol=lf
