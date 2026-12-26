@@ -37,6 +37,10 @@ adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 12; shot 1-welcome;
 adb shell settings put secure show_ime_with_hard_keyboard 1; tap "Create your profile"; tap EditText; sleep 4; shot 1b-keyboard
 adb shell dumpsys input_method | grep -q "mInputShown=true" || fail "no keyboard"
 H=$(adb shell wm size | grep -oE '[0-9]+$' | tail -1); find_ WebView; B=$(echo "$F" | cut -d' ' -f3); find_ EditText; E=$(echo "$F" | cut -d' ' -f3); [ "$B" -lt $((H * 75 / 100)) ] && [ "$E" -le "$B" ] && echo "ok  the page ends above the keyboard ($B of $H) and shows the box ($E)" || fail "behind the keyboard: the page ends at $B of $H, the box at $E"
+# Android changes its colours and the size of the text. What someone was typing has to stay.
+adb shell input text Kai; find_ Kai
+adb shell "settings put secure theme_customization_overlay_packages '{\"android.theme.customization.system_palette\":\"B3261E\",\"android.theme.customization.accent_color\":\"B3261E\",\"android.theme.customization.color_source\":\"preset\"}'"
+adb shell settings put system font_scale 1.15; sleep 8; adb shell rm -f /sdcard/u.xml; find_ Kai; adb shell settings put system font_scale 1.0; sleep 4; adb shell rm -f /sdcard/u.xml; find_ Kai; echo "ok  the page stays when Android changes its colours and text size"
 adb shell input keyevent 4; sleep 2
 # A message from another app, with the code broken into pieces.
 adb shell am start -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "'Join me on Evenly: $(node test/apps.js code "$W" | sed 's/.\{17\}/& /g') see you there'" > /dev/null

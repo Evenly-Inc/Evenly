@@ -9,8 +9,10 @@
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
   <application android:label="Evenly" android:icon="@mipmap/ic_launcher" android:theme="@style/App"
     android:allowBackup="false" android:dataExtractionRules="@xml/no_backup" android:usesCleartextTraffic="false" android:enableOnBackInvokedCallback="true">
+    <!-- Android starts the screen again for every change not named here, and then the page is back at the beginning.
+         assetsPaths: the colours of the system, which follow the wallpaper. -->
     <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
-      android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize">
+      android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|keyboard|navigation|fontScale|fontWeightAdjustment|assetsPaths" android:windowSoftInputMode="adjustResize">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
