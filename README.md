@@ -117,7 +117,7 @@ Apple only allows this on a Mac with Xcode 16.3 or newer.
     npm install && brew install xcodegen
     npm run ios:prepare && open ios/Evenly.xcodeproj
 
-Choose your team under Signing, connect the iPhone and press Run. No Mac: push this folder to a GitHub repository. The included workflow builds the Android app and an unsigned iPhone app on GitHub's machines. The unsigned file still has to be signed with an Apple ID before it installs.
+Choose your team under Signing, connect the iPhone and press Run. No Mac: push this folder to a GitHub repository. The included workflows build the Android app on GitHub's machines. For an unsigned iPhone app, start the Nightly workflow by hand and choose iphone. The unsigned file still has to be signed with an Apple ID before it installs.
 
 ## Keep an area alive
 

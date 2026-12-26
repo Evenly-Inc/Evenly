@@ -1,7 +1,7 @@
 // Several computers that know nothing but a word meet over the real internet, through the public address book, like phones do.
 //   node test/internet.js mia some-word      on one computer
 //   node test/internet.js anna some-word     on a second one, and ben on a third
-// Runs on GitHub's machines for every pull request, see .github/workflows/internet.yml. It uses an area of its own.
+// Runs on GitHub's machines every night, see .github/workflows/nightly.yml. It uses an area of its own.
 const { fs, os, path, Room, area, mia, secret, code, pic, say, until, asMia } = require('./word')(process.argv[3])
 const [who, word] = process.argv.slice(2)
 const prof = { mia: ['Mia', 'w', 'x'], anna: ['Anna', 'w', 'm'], ben: ['Ben', 'm', 'w'] }[who]

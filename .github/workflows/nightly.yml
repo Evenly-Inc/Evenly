@@ -1,0 +1,92 @@
+name: Nightly
+# Once a night, on main: what is too slow or too scarce to run for every change.
+#   iPhone: the build, and the real app in a simulator. Macs are scarce, so one job does both.
+#   The oldest Android we support.
+#   Three computers that meet over the real internet.
+# A night without a change to main is skipped. When something fails, an issue says so.
+# By hand, on any branch: everything, or one part. Do this before you ask to merge a change for iPhone.
+on:
+  schedule: [{ cron: "17 3 * * *" }]
+  workflow_dispatch:
+    inputs:
+      what: { description: Which part, type: choice, options: [everything, iphone, android, internet], default: everything }
+permissions: { contents: read }
+concurrency: { group: "nightly-${{ github.ref }}-${{ github.event_name }}" }
+jobs:
+  changed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs: { go: "${{ steps.look.outputs.go }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: look
+        run: |
+          GO=true; AGE=$(( $(date +%s) - $(git log -1 --format=%ct) ))
+          # A little more than a day, because the nightly run does not start on the minute
+          [ "$GITHUB_EVENT_NAME" != schedule ] || [ "$AGE" -lt 93600 ] || GO=false
+          echo "go=$GO" >> "$GITHUB_OUTPUT"; echo "Last change $(( AGE / 3600 )) hours ago. Run: $GO"
+  iphone:
+    needs: changed
+    if: needs.changed.outputs.go == 'true' && contains(fromJSON('["everything", "iphone"]'), inputs.what || 'everything')
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && brew install xcodegen && npm run ios:prepare
+      - name: The real app in a simulator
+        run: test/ios.sh ios-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: The app for a real iPhone builds
+        run: |
+          cd ios
+          xcodebuild -quiet -project Evenly.xcodeproj -scheme Evenly -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Evenly.app Payload/ && zip -qry Evenly-unsigned.ipa Payload
+      # Kept only when someone asked for it by hand: without a signature it does not install, so nobody needs the one of every night
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'workflow_dispatch'
+        with: { name: evenly-ios-unsigned, path: ios/Evenly-unsigned.ipa, retention-days: 1 }
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: screens-ios, path: shots, retention-days: 3 }
+        continue-on-error: true
+  android:
+    needs: changed
+    if: needs.changed.outputs.go == 'true' && contains(fromJSON('["everything", "android"]'), inputs.what || 'everything')
+    uses: ./.github/workflows/emulator.yml
+    with: { api: "29" }
+  internet:
+    needs: changed
+    if: needs.changed.outputs.go == 'true' && contains(fromJSON('["everything", "internet"]'), inputs.what || 'everything')
+    strategy:
+      fail-fast: false
+      matrix: { who: [mia, anna, ben] }
+    name: ${{ matrix.who }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node test/internet.js ${{ matrix.who }} run-${{ github.run_id }}-${{ github.run_attempt }}
+  report:
+    # Nobody watches a run in the night, so a failure becomes an issue, or a comment on the one that is open
+    needs: [iphone, android, internet]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { issues: write }
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: The nightly checks fail on main
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          FAILED=$(echo "$RESULTS" | jq -r '[to_entries[] | select(.value.result == "failure") | .key] | join(", ")')
+          TEXT="Failed tonight on \`${GITHUB_SHA:0:7}\`: $FAILED. [See the run]($RUN). If it is iPhone, fixing it comes first."
+          N=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title --jq "[.[] | select(.title == \"$TITLE\")][0].number // empty")
+          if [ -n "$N" ]; then gh issue comment "$N" --body "$TEXT"; else gh issue create --title "$TITLE" --body "$TEXT"; fi
