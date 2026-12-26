@@ -553,10 +553,38 @@ class Room {
         f.g = g; f.pre = pre; this.save(); this.put(g); for (const con of this.conns) this._send(con, { a: 'r', r: [g] })
       })
     }
+    this._againLetters()
+  }
+
+  // After a backup was put back, every chat starts again with a fresh key. The other side hears it in a signed letter.
+  // The old key still fits, but the numbers of the messages do not: the backup counts from an earlier moment.
+  _againLetters () {
+    for (const who in this.S.chats) {
+      const ch = this.S.chats[who]; const a = ch.again; const keys = this.keysFor(who); if (!a || a.done || ch.end || !keys || this.writing.has(ch) || (a.g && a.g.t > this.now() - 7 * DAY)) continue
+      this.writing.add(ch); const pre = c.hex(c.random(32)); const letter = c.sign({ k: 'again', pk: this.me.id, to: who, ck: ch.ks[0], pre, t: ch.re }, this.me)
+      c.work({ k: 'g', rm: '*', t: this.now(), tag: R.tagOf(pre), hint: c.hint(who, nightOf(this.now())), box: c.seal(letter, keys) }, R.BITS.g).then(g => {
+        this.writing.delete(ch); if (this.closed || !this.S || ch.again !== a) return
+        a.g = g; a.pre = pre; this.save(); this.put(g); for (const con of this.conns) this._send(con, { a: 'r', r: [g] })
+      })
+    }
+  }
+
+  // Someone I chat with put back a backup. Go on with their fresh key, count from the start, and send again what had not
+  // arrived yet. Whoever has the file and the password is that person, so a friend has to be checked again.
+  _restarted (m) {
+    const who = m.pk; const ch = this.S.chats[who]; if (!ch || ch.end || !(m.t > (ch.re || 0)) || !(m.t <= this.now() + R.SKEW)) return // an old letter must not turn a chat back, also not one from before this chat began. And a date that still has to come would keep every later one out
+    const wait = Object.keys(ch.box).map(Number).sort((a, b) => a - b).map(i => [i, ch.box[i].body])
+    ch.old = [...(ch.old || []), ...ch.ks]; ch.ks = [m.ck]; ch.in = 0; ch.out = 0; ch.box = {}; ch.re = m.t; delete ch.got; delete ch.again
+    for (const [t, w] of this.tagWanted) if (w.who === who) this.tagWanted.delete(t)
+    const f = this.S.friends[who]; const sure = f?.sure; if (f) delete f.sure
+    ch.m.push({ s: 'n', m: this.name(who) + ' put back a backup.' + (sure ? ' Compare your numbers again, to be sure it is them.' : ''), t: this.now() })
+    const nr = new Map(wait.map(([i], n) => [i, n])); for (const x of ch.m) if (x.i !== undefined) { if (nr.has(x.i)) x.i = nr.get(x.i); else delete x.i }
+    this.save(true); this._expect(who); this._meet(who); for (const [, body] of wait) this._mailOut(who, body)
+    this._mails(); this.changed()
   }
 
   // What I hand to every phone I meet, also in another area.
-  _hand () { return [...this.S.adds.map(a => a.q), this.S.claim?.q, ...Object.values(this.S.friends).filter(f => f.g && !f.done).map(f => f.g)].filter(Boolean) }
+  _hand () { return [...this.S.adds.map(a => a.q), this.S.claim?.q, ...Object.values(this.S.friends).filter(f => f.g && !f.done).map(f => f.g), ...Object.values(this.S.chats).filter(x => x.again?.g && !x.again.done).map(x => x.again.g)].filter(Boolean) }
 
   unfriend (id) { delete this.S.friends[id]; this.sync.old = true; this._shade = null; this.publishCard(); if (this.S.chats[id] && !this.S.chats[id].end) this.wrap(id); this.save(); this.changed() }
 
@@ -590,7 +618,7 @@ class Room {
       if (R.tagOf(m.pre || '') !== r.tag) return
       this.S.looks.push([r.t, id]); this.S.looks = this.S.looks.filter(x => x[0] > this.now() - 7 * DAY); this.save(); this._delivered(m.pre); return
     }
-    if (m.to !== this.me.id || !c.isHex(m.pk, 32) || !['like', 'friend'].includes(m.k)) return
+    if (m.to !== this.me.id || !c.isHex(m.pk, 32) || !['like', 'friend', 'again'].includes(m.k)) return
     // A friend letter only counts after I said yes. Until then it waits: my chain, or the introduction, may still be on its
     // way. This comes before the slow check, so letters nobody asked for cost next to nothing.
     if (m.k === 'friend' && !this.S.friends[m.pk] && (this.S.intros?.[m.pk] || !this.S.adds.some(a => a.to === m.pk))) { this._aside(id, r); return }
@@ -598,6 +626,7 @@ class Room {
     if (!keys) { this._aside(id, r); return }
     if (!c.verify(m, keys) || !c.isHex(m.ck, 32) || R.tagOf(m.pre || '') !== r.tag || this.S.blocked.includes(m.pk)) return
     if (m.k === 'like') { this.S.liked[m.pk] = { t: r.t, ck: m.ck }; this.save(); this._delivered(m.pre); this._checkGlance(m.pk); return }
+    if (m.k === 'again') { this._delivered(m.pre); return this._restarted(m) }
     this.S.adds = this.S.adds.filter(a => a.to !== m.pk); this._befriend(m.pk); const f = this.S.friends[m.pk]; this._delivered(m.pre)
     f.n = this.name(m.pk); if (c.isHex(m.nk, 16)) f.nk = m.nk; this._deep('f:' + m.pk); const first = !f.ok; f.ok = 1; const ch = this.S.chats[m.pk]
     if (ch && !ch.end) { ch.fr = 1; this._addKey(m.pk, m.ck); this._addKey(m.pk, f.ck); this.publishSheet() } else if (first || !ch) { this._startChat(m.pk, [{ s: 'n', m: 'You’re friends now.' }], [f.ck, m.ck], 1) }
@@ -705,7 +734,7 @@ class Room {
     if (r.k === 'h' && r.to === me) this._later()
     else if (r.k === 'q' && r.to === me) this._knock(r)
     else if (r.k === 'v') { this._keepChain(); if (this.waiting) this._later() } else if (r.k === 'p' || r.k === 'f') {
-      if (r.k === 'f') { if (this.letters.size && !this._lettering) this._lettering = this.later(100, () => { this._lettering = null; this._letters() }); if (this.S.friends[r.pk]) this._friendLetters(); this._keepChain() }
+      if (r.k === 'f') { if (this.letters.size && !this._lettering) this._lettering = this.later(100, () => { this._lettering = null; this._letters() }); if (this.S.friends[r.pk]) this._friendLetters(); else if (this.S.chats[r.pk]?.again) this._againLetters(); this._keepChain() }
       if (this.waiting) this._later()
     } else if (r.k === 'g' || r.k === 'l') this._letter(r, id)
     else if (r.k === 's') {
@@ -770,7 +799,7 @@ class Room {
 
   /* ---------- chats: end-to-end encrypted, direct when both are online ---------- */
   _startChat (who, m, ks, fr) {
-    this.S.chats[who] = { fr: fr ? 1 : 0, ks: [...ks].sort(), m, out: 0, in: 0, un: 1, t: this.now(), end: 0, box: {}, p: slim(this.get('p:' + who) || this.S.sent[who]?.p || this.get('f:' + who)) }
+    this.S.chats[who] = { fr: fr ? 1 : 0, ks: [...ks].sort(), m, out: 0, in: 0, un: 1, t: this.now(), re: this.now(), end: 0, box: {}, p: slim(this.get('p:' + who) || this.S.sent[who]?.p || this.get('f:' + who)) }
     delete this.S.sent[who]; delete this.S.glances[who]; delete this.S.liked[who]; delete this.S.skipped?.[who]
     for (const id in this.S.inbox) if (this.S.inbox[id].a === who) this._closeInbox(this.S.inbox[id], 'a')
     this.save(); this._expect(who); this._meet(who); this.publishSheet(); this.changed()
@@ -778,7 +807,7 @@ class Room {
   }
 
   // Both people may have opened the chat at the same moment, each with a key of their own. Either key works.
-  _addKey (who, ck) { const ch = this.S.chats[who]; if (ch.ks.includes(ck)) return; ch.ks.push(ck); this.save(); this._expect(who); this._meet(who); this._mails() }
+  _addKey (who, ck) { const ch = this.S.chats[who]; if (ch.ks.includes(ck) || ch.old?.includes(ck)) return; ch.ks.push(ck); this.save(); this._expect(who); this._meet(who); this._mails() }
   _mails () { for (const k of [...this.of('m')]) { const r = this.get(k); if (r) this._mail(r, null) } }
   keysOf (who) { return this.S.chats[who].ks.map(ck => c.hash('pair', c.unhex(ck), ...[this.me.id, who].sort())) }
   _pre (key, from, i) { return c.hash('mail', key, from, String(i)) }
@@ -851,6 +880,7 @@ class Room {
   }
 
   _acked (pre) { for (const f of Object.values(this.S.friends)) if (f.pre === pre) f.done = 1
+    for (const ch of Object.values(this.S.chats)) if (ch.again?.pre === pre) { ch.again = { done: 1 }; this.save() }
     for (const who in this.S.chats) { const box = this.S.chats[who].box; for (const i in box) if (box[i].pre === pre) { delete box[i]; this.save(); this.changed(); return } } }
 
   say (who, text) { const ch = this.S.chats[who]; text = String(text).trim().slice(0, 5000); if (!ch || ch.end || !text) return; ch.m.push({ s: 'm', m: text, t: this.now(), i: ch.out }); this.changed(); return this._mailOut(who, { m: text }) }

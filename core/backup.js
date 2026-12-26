@@ -25,7 +25,7 @@ function make (room, password) {
   room.save(true)
   const pics = {}; for (const h of room.S.profile.ph || []) try { pics[h] = fs.readFileSync(path.join(room.dir, 'pics', h), 'base64') } catch {}
   const salt = c.random(sodium.crypto_pwhash_SALTBYTES)
-  return JSON.stringify({ evenly: 'backup', v: 1, t: room.now(), salt: c.hex(salt), ops: OPS, mem: MEM, box: c.lock(key(password, salt, OPS, MEM), { S: room.S, pics }) })
+  return JSON.stringify({ evenly: 'backup', v: 1, t: room.now(), salt: c.hex(salt), ops: OPS, mem: MEM, box: c.lock(key(password, salt, OPS, MEM), { S: room.S, pics, t: room.now() }) })
 }
 
 // What is in a file, or null when the password is wrong or the file is damaged.
@@ -42,9 +42,15 @@ function restore (dir, text, password, now = Date.now()) {
   if (fs.existsSync(path.join(dir, 'me.json'))) throw Error('There is already an account on this phone.')
   const d = read(text, password); if (!d) throw Error('That did not work. Check the password and the file.')
   const { S, pics } = d; const chats = {}
+  // The other side only goes along with a restart that is newer than what it knows. With a clock that is behind, it would not.
+  if (Object.values(S.chats || {}).some(ch => ch.re > now) || d.t > now + 10 * 60e3) throw Error('The date or time on this phone is not right. Set it and try again.')
   // A code that was still open may have been used since. Drop them all, so that nobody can come in on one twice.
   S.invites = (S.invites || []).filter(i => i.who)
   S.restored = now
+  delete S.since // this phone starts collecting people again, a part each day
+  // Every chat goes on with a fresh key and counts from the start. The numbers in the backup are from an earlier moment,
+  // so with the old key messages would get lost, or a number would be used twice. The other side hears it in a letter.
+  for (const ch of Object.values(S.chats || {})) if (!ch.end) { ch.old = [...(ch.old || []), ...(ch.ks || [])]; ch.ks = [c.hex(c.random(32))]; ch.in = 0; ch.out = 0; ch.box = {}; ch.re = now; ch.again = {}; delete ch.got; for (const x of ch.m || []) delete x.i }
   fs.mkdirSync(path.join(dir, 'chats'), { recursive: true }); fs.mkdirSync(path.join(dir, 'pics'), { recursive: true })
   for (const id in S.chats || {}) { const { m, ...x } = S.chats[id]; chats[id] = x; if (HEX.test(id)) fs.writeFileSync(path.join(dir, 'chats', id), JSON.stringify(m || [])) }
   for (const h in pics || {}) if (HEX.test(h)) fs.writeFileSync(path.join(dir, 'pics', h), b4a.from(pics[h], 'base64'))
