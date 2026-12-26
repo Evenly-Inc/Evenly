@@ -1,0 +1,76 @@
+name: Checks
+# What every pull request has to pass, and what the merge queue runs on a change just before it lands on main.
+#   A push to a pull request: the core, preview and browser tests.
+#   In the merge queue: the same, and the real app on the newest Android.
+# The job "ready" is the one check that main asks for. It passes when everything that ran passed.
+on: { pull_request: {}, merge_group: {} }
+permissions: { contents: read }
+concurrency: { group: "checks-${{ github.ref }}", cancel-in-progress: true } # a newer push makes the older run pointless
+jobs:
+  changes:
+    # A change to only documents needs no tests. In doubt, everything runs.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs: { code: "${{ steps.look.outputs.code }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - id: look
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: |
+          CODE=true
+          if FILES=$(git diff --name-only "$BASE...$HEAD") && [ -n "$FILES" ]; then
+            echo "$FILES"
+            echo "$FILES" | grep -qvE '^docs/|\.md$|^LICENSE$' || CODE=false
+          fi
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"; echo "Tests needed: $CODE"
+  test:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Two halves of npm run check:local, each about three minutes
+          - { name: network, browser: false, run: "npm run test:network" }
+          # Building the screens again must give the files that are in the repository
+          - { name: core and screens, browser: true, run: "npm run test:core && npm run test:screens && git diff --exit-code -- ui" }
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - id: browser
+        if: matrix.browser
+        run: echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.browser
+        with: { path: ~/.cache/ms-playwright, key: "chromium-${{ runner.os }}-${{ runner.arch }}-${{ steps.browser.outputs.version }}" }
+      - name: Install Chromium for browser tests
+        if: matrix.browser
+        timeout-minutes: 8
+        # The system packages it needs are already on this machine
+        run: ./node_modules/.bin/playwright-core install --only-shell chromium
+      - run: ${{ matrix.run }}
+  android:
+    # The slow one: only when a change is about to land. On a pull request, ask for it with the label "full" (see apps.yml).
+    needs: changes
+    if: github.event_name == 'merge_group' && needs.changes.outputs.code == 'true'
+    uses: ./.github/workflows/emulator.yml
+    with: { api: "37.0" }
+  ready:
+    needs: [changes, test, android]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env: { RESULTS: "${{ toJSON(needs) }}" }
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          # A job that was skipped on purpose is fine. One that failed or was stopped is not.
+          echo "$RESULTS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null

@@ -1,56 +1,56 @@
-name: Real apps
-# Pull requests: the newest Android. After a merge to main: also the oldest Android we support, and iPhone, because Macs are scarce.
-# By hand: everything.
-on: { push: { branches: [main] }, pull_request: {}, workflow_dispatch: {} }
+name: Apps
+# The Android app, and the real app on a test phone, when someone wants them:
+#   after a change landed on main: the signed Android app, kept three days. The merge queue tested that commit already.
+#   label "apk" on a pull request: an Android app you can install, kept one day.
+#   label "full" on a pull request: the real app on the newest Android, before the merge queue does it.
+#   by hand: both.
+# A label keeps working for later pushes, until someone takes it off.
+on:
+  push: { branches: [main] }
+  pull_request: { types: [opened, reopened, synchronize, labeled] }
+  workflow_dispatch: {}
 permissions: { contents: read }
-concurrency: { group: "apps-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
 jobs:
-  android:
-    # 37.0 is Android 17, 29 is Android 10. Raise the first when a new Android is out, together with targetSdk.
-    strategy: { fail-fast: false, matrix: { api: "${{ fromJSON(github.event_name == 'pull_request' && '[\"37.0\"]' || '[\"37.0\",\"29\"]') }}" } }
+  apk:
+    if: >-
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'apk') && (github.event.action != 'labeled' || github.event.label.name == 'apk'))
+    concurrency: { group: "apk-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
+    # The signing key is only for main. Put it in an environment called "release", so that a branch or pull request can never read it.
+    environment: ${{ github.ref == 'refs/heads/main' && 'release' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          # Gradle and what it downloads, as saved by the build of main
+          # Gradle and what it downloads. Only main saves it, so nothing from a branch can get into the build that is signed
           cache: gradle
-          cache-read-only: true
+          cache-read-only: "${{ github.ref != 'refs/heads/main' }}"
           cache-dependency-path: "android/**/*.gradle\nandroid/gradle.properties\nandroid/gradle/wrapper/gradle-wrapper.properties"
           cache-jdk: false # already on the machine
           distribution: temurin
           java-version: 17
       - run: npm ci
-      - run: cd android && ./gradlew -q assembleDebug -Pabi=x86_64
-      # The test phone wants 7.4 GB. The machines for private repositories have about 6 GB free, so large tools we do not use go first.
-      - name: Make room for the test phone
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/powershell /usr/local/share/chromium /usr/local/lib/android/sdk/ndk
-          FREE=$(df --output=avail -BM "$HOME" | tail -1 | tr -dc 0-9); echo "$FREE MB free"
-          # The phone and its system image come after this, together about 10 GB
-          [ "$FREE" -ge 12000 ] || { echo "::error::Only $FREE MB free, too little for the test phone"; sudo du -xh -d3 / 2>/dev/null | sort -rh | head -40; exit 1; }
-      - name: Let the emulator use the processor directly
-        run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        with: { api-level: "${{ matrix.api }}", target: google_apis, arch: x86_64, profile: pixel_6, disable-animations: true, script: "test/android.sh android-${{ matrix.api }}-${{ github.run_id }}-${{ github.run_attempt }}" }
+      - run: |
+          # The permanent key if there is one, else the development key. Without either, every build gets another key.
+          if [ -n "$KEY" ]; then echo "$KEY" | base64 -d > /tmp/key.jks; export EVENLY_KEYSTORE=/tmp/key.jks; echo "::notice::Signed with the permanent key"
+          elif [ -n "$DEV_KEY" ]; then echo "$DEV_KEY" | tr -d '[:space:]' | base64 -d > /tmp/key.jks; export EVENLY_KEYSTORE=/tmp/key.jks EVENLY_KEYSTORE_PASSWORD=evenly-dev; echo "::notice::Signed with the development key"
+          else echo "::warning::No key set. This app does not install over another build."; fi
+          cd android && ./gradlew assembleRelease
+        env:
+          DEV_KEY: ${{ secrets.ANDROID_DEV_KEYSTORE_BASE64 }}
+          KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          EVENLY_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with: { name: "screens-android-${{ matrix.api }}", path: shots, retention-days: "${{ github.ref == 'refs/heads/main' && 3 || 1 }}" }
+        with: { name: evenly-android, path: android/app/build/outputs/apk/release/*.apk, retention-days: "${{ github.ref == 'refs/heads/main' && 3 || 1 }}" }
         continue-on-error: true
-  ios:
-    runs-on: macos-15
-    timeout-minutes: 45
-    if: github.event_name != 'pull_request'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 22, cache: npm }
-      - run: npm ci && brew install xcodegen && npm run ios:prepare
-      - run: test/ios.sh ios-${{ github.run_id }}-${{ github.run_attempt }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with: { name: screens-ios, path: shots, retention-days: "${{ github.ref == 'refs/heads/main' && 3 || 1 }}" }
-        continue-on-error: true
+  android:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'full') && (github.event.action != 'labeled' || github.event.label.name == 'full'))
+    concurrency: { group: "full-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
+    uses: ./.github/workflows/emulator.yml
+    with: { api: "37.0" }
