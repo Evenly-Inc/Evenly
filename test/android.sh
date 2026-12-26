@@ -7,7 +7,7 @@ node test/apps.js mia "$W" again > mia.log 2>&1 &
 shot() { adb exec-out screencap -p > "shots/android-$1.png" || true; }
 send() { adb shell am broadcast -n $P/.TestReceiver --es b64 "$(printf %s "$1" | base64 | tr -d '\n')" > /dev/null; }
 mia() { for _ in $(seq 1 "$2"); do grep -q "$1" mia.log && { echo "ok  $1"; return; }; grep -q FAILED mia.log && break; sleep 1; done; echo "MISSING  $1"; cat mia.log; shot failed; adb logcat -d | grep -E "evenly|AndroidRuntime|DEBUG" | tail -60; exit 1; }
-fail() { echo "FAILED  $1"; shot failed; exit 1; }
+fail() { echo "FAILED  $1"; shot failed; adb logcat -d | grep -iE "evenly|AndroidRuntime|DEBUG  |bare|linker|chromium" | tail -70; exit 1; }
 
 # What is on the screen, and where: tap a text, or print the bottom of it.
 look() { adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1 || true; adb exec-out cat /sdcard/u.xml | python3 -c '
