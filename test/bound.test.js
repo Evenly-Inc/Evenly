@@ -28,6 +28,12 @@ async function main () {
   Max.sent = []; await Max.say(A, 'From before the update'); const i = Max.S.chats[A].out - 1; const o = Max.S.chats[A].box[i]; o.r = { ...o.r, box: c.lock(Max.keysOf(A)[0], { m: 'From before the update' }) }; delete o.v
   assert(!give(Anna, o.r)); Max.sent = []; await Max._deliver(A, i); assert(give(Anna, Max.sent.find(x => x.a === 'mail').r)); assert.strictEqual(texts(Anna, M).at(-1), 'From before the update'); ok('what an older version had locked is locked again and arrives')
 
+  // A warning looks like any other message.
+  const size = async (body) => { Max.sent = []; await Max._mailOut(A, body); const r = Max.sent.find(x => x.a === 'mail').r; assert(give(Anna, r)); assert(R.valid(r, Max.rm, now)); return r.box.length }
+  const it = (w) => Array.from({ length: 16 }, () => [c.hex(c.random(32)), c.hex(c.random(8)), w]); const usual = await size({ m: 'Hi' })
+  for (const b of [{ m: 'x'.repeat(1000) }, { m: 'Zoë 💛'.repeat(40) }, { k: 'warn', it: it(0) }, { k: 'warn', it: it(0.25) }, { k: 'intro', id: M, n: 'Someone', ok: 1 }]) assert.strictEqual(await size(b), usual)
+  const long = await size({ m: '💛'.repeat(2500) }); assert(long > usual && long < 30000); assert.strictEqual(texts(Anna, M).at(-1), '💛'.repeat(2500)); assert(!('z' in Anna.S.chats[M].m.at(-1))); ok('a warning, an introduction and a short message have the same size, and the longest one still fits')
+
   // Someone uses a code. Mal copies the request and changes who invited them, which makes it look like someone else.
   R.BITS.q = 0; const s = '33'.repeat(16); Anna.S.invites.push({ s, t: now }); const Ben = c.identity(c.random(32), A); const q = { k: 'q', rm: '*', t: now, to: A, kh: Ben.kh, by: A, tag: Max._claim(s, Ben.kh, A), w: 0 }
   for (let n = 0; n < 6; n++) Anna._knock({ ...q, by: c.hex(c.random(32)) }); Anna._knock(q); assert.deepStrictEqual(Anna.S.invites.at(-1).asks.map(a => a.who), [Ben.id]); ok('a copied request with another name in it is not a request')
