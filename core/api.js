@@ -1,6 +1,6 @@
 // The one door between a screen and the core. Used by Android, iOS and the desktop preview.
 const Room = require('./room')
-const CMDS = ['signup', 'edit', 'hello', 'look', 'glance', 'answer', 'pass', 'say', 'read', 'wrap', 'photo', 'photoData', 'img', 'skip', 'unskip', 'more', 'hide', 'unhide', 'block', 'unblock', 'warn', 'setPrefs', 'invite', 'inviteCode', 'whose', 'uninvite', 'addFriend', 'unfriend', 'accept', 'refuse', 'digits', 'checked', 'introduce', 'meet', 'nomeet']
+const CMDS = ['signup', 'edit', 'hello', 'look', 'glance', 'answer', 'pass', 'say', 'read', 'wrap', 'photo', 'photoData', 'img', 'skip', 'unskip', 'more', 'hide', 'unhide', 'block', 'unblock', 'warn', 'setPrefs', 'invite', 'inviteCode', 'whose', 'uninvite', 'addFriend', 'unfriend', 'refriend', 'notfriend', 'accept', 'refuse', 'digits', 'checked', 'introduce', 'meet', 'nomeet']
 
 module.exports = function start (opts, out) {
   let room = null
