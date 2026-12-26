@@ -1047,7 +1047,7 @@ class Room {
       if (!m.w || !m.p) continue
       let data = null; try { data = this.photoData(m.p) } catch {} // after a backup the photo itself is not here any more
       if (data) this._send(con, { a: 'photo', who: this.me.id, box: c.lock(this._lockKey(this.keysOf(who)[0], this.me.id, 'photo'), { p: data }) })
-      delete m.w
+      delete m.w; delete this._saved[who] // otherwise the file of this chat is not written, because no message was added
     }
   }
 
