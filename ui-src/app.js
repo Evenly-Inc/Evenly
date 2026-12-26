@@ -136,6 +136,7 @@ const ago=t=>{const d=Math.floor((Date.now()-t)/864e5);return d<1?'today':d==1?'
 const reach=k=>{const n=S.within,m=Math.max(1,n[6]);return`<div class="rc" role="img" aria-label="People within reach at each distance">${[2,3,4,5,6,7].map(i=>`<div class="${i<=k?'y':''}"><b>${n[i-1]}</b><i style="height:${Math.round(6+64*n[i-1]/m)}px"></i><span>${i>6?'All':i}</span></div>`).join('')}</div>`};
 
 /* profile form */
+const MIN_QUESTION_LENGTH=3;
 const blank=()=>({n:'',age:'',g:null,sk:null,want:null,tags:[],job:'',q:'',bio:'',photos:[]});
 const seg=(k,v,o,c='')=>`<div class="opts ${c}" role="group">${o.map(([x,t])=>`<button type="button" id="e-${k}-${x}" data-set="${k}" data-v="${x}" aria-pressed="${v===x}">${t}</button>`).join('')}</div>`;
 // The box for a friend's message. The phone reads the code in it by itself, whatever else came along.
@@ -155,9 +156,12 @@ const F={code:()=>`${box('code',U.code||'')}<p class="s">You join through someon
  words:e=>`<label for="i-bio">About you<textarea id="i-bio" data-in="bio" rows="4" maxlength="1000">${esc(e.bio)}</textarea></label><label for="i-q">A question for people who write to you<input type="text" id="i-q" data-in="q" maxlength="120" placeholder="What’s worth staying up late for?" value="${esc(e.q)}"></label>`,
  town:()=>`<label for="town">Town<input type="text" id="town" autocomplete="off" value="${esc(U.find)}"></label><div id="cl"></div>${U.city?`<p>You’ll meet people in the ${esc(U.city.name)} area.</p>`:'<p class="s">Your phone’s location is never used.</p>'}`,
  last:()=>`<p>Your name, age, area, photos and answers are copied to phones of other people nearby. The copies expire 14 days after you were last here.</p><p>Likes stay secret until they’re returned. Chats are encrypted.</p><p>Everyone came in through someone, but nobody has checked who people are. Meet in a public place, tell a friend, and never send money.</p>`};
-const CHECK={code:look,basics:e=>!e.n.trim()?'Add your first name.':!(+e.age>=18)?'You need to be 18 or older.':+e.age>120?'Check your age.':'',who:e=>!e.g?'Choose what you are.':!e.sk?'Choose whether you want to date.':'',want:e=>e.want==null?'Choose one.':'',photos:e=>e.photos.length||e.sk=='x'?'':'Add at least one photo.',tags:()=>'',words:e=>e.q.trim().length<3&&e.sk!='x'?'Write a question.':'',town:()=>U.city?'':'Choose your town from the list.',last:()=>''};
+const CHECK={code:look,basics:e=>!e.n.trim()?'Add your first name.':!(+e.age>=18)?'You need to be 18 or older.':+e.age>120?'Check your age.':'',who:e=>!e.g?'Choose what you are.':!e.sk?'Choose whether you want to date.':'',want:e=>e.want==null?'Choose one.':'',photos:e=>e.photos.length||e.sk=='x'?'':'Add at least one photo.',tags:()=>'',words:e=>e.q.trim().length<MIN_QUESTION_LENGTH&&e.sk!='x'?'Write a question.':'',town:()=>U.city?'':'Choose your town from the list.',last:()=>''};
 const ALL=[['code','Who invited you?'],['basics','Who are you?'],['who','Do you also want to date?'],['want','What are you hoping for?'],['photos','Add your photos'],['tags','What do you like?'],['words','In your own words'],['town','Where do you live?'],['last','Before you go in']],steps=()=>ALL.filter(x=>!(x[0]=='code'&&U.solo)&&!(U.ed&&U.ed.sk=='x'&&['want','tags','words'].includes(x[0])));
-const clean=e=>({n:e.n.trim(),age:Math.floor(+e.age),g:e.g,sk:e.sk,want:e.want==null?2:e.want,tags:e.tags,job:e.job.trim(),q:e.q.trim()||'What are you up to?',bio:e.bio.trim(),photos:e.photos});
+const clean=e=>{
+ const q=e.q.trim();
+ return {n:e.n.trim(),age:Math.floor(+e.age),g:e.g,sk:e.sk,want:e.want==null?2:e.want,tags:e.tags,job:e.job.trim(),q:q.length<MIN_QUESTION_LENGTH?'What are you up to?':q,bio:e.bio.trim(),photos:e.photos};
+};
 let cities=null;function loadCities(){if(cities||U.loading)return;U.loading=1;const s=document.createElement('script');s.src='cities.js';s.onload=()=>{const nm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();cities={nm,H:window.CITIES.hubs.split('\n').map(l=>l.split('|')),T:window.CITIES.towns.split('\n').map(l=>{const[a,b,c]=l.split('|');return[a,b,+c,nm(a)]})};window.CITIES=null;list()};document.head.appendChild(s)}
 function list(){if(!$('cl'))return;const q=cities&&cities.nm(U.find.trim());if(!q||q.length<2||U.city)return $('cl').innerHTML='';const a=cities.T.filter(t=>t[3].startsWith(q)).slice(0,5);$('cl').innerHTML=a.length?a.map(t=>`<button type="button" data-city="${t[2]}" data-l="${esc(t[0]+', '+t[1])}">${esc(t[0])}, ${t[1]} <span class="s">${esc(cities.H[t[2]][1])} area</span></button>`).join(''):'<p class="s">Not found. Try the nearest larger town.</p>'}
 function join(){if(!U.ed){const o=S.old&&S.old.profile;U.ed=o?{...blank(),...o,photos:(o.ph||[]).slice()}:blank();delete U.ed.ph;U.step=-1;U.code=undefined;U.by=''}loadCities();const L=steps(),k=L[U.step];$('join').classList.toggle('hi',!k);if(!k)return put($('join'),`<div class="art">${halves('0 1 24 21')}</div><div class="step"><h1>Evenly</h1><p style="font-size:20px;line-height:1.4">Your friends, their friends, and dating if you want it. No company, no ads, no fees. It runs on the phones of the people who use it.</p>${S.old?'<p>This version works with invitations, so everyone starts again. Your profile is filled in already.</p>':''}</div><div><button class="b w" data-do="next">Create your profile</button><p class="s" style="text-align:center;padding-top:12px">For people aged 18 and over</p></div>`);
@@ -169,7 +173,7 @@ const ICONS=[['heart','Heart','M11.400 20.500C6 16.500 2 13 2 8.600A5.300 5.300 
 const icons=()=>`${[['match','Icon for matches'],['message','Icon for messages and the rest']].map(([w,h])=>`<h3>${h}</h3><div class="opts ico" role="group" aria-label="${h}">${ICONS.map(([k,t,p])=>`<button type="button" data-icon="${k}" data-w="${w}" aria-label="${t}" aria-pressed="${(U.icon[w]||'heart')==k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg></button>`).join('')}</div>`).join('')}<p class="s">The small picture at the top of your screen. The name Evenly and what happened are still in the notification itself.</p><button class="b o" data-do="notices">Sound, or on and off</button><p class="s">Matches, messages and friends each have their own switch there.</p>`;
 const ord=n=>n+(n%10==1&&n%100!=11?'st':n%10==2&&n%100!=12?'nd':n%10==3&&n%100!=13?'rd':'th');
 function you(){const f=S.facts,R=S.ranks,m=S.me;
- if(U.ed)return put($('you'),`<h1>Edit profile</h1>${['photos','basics','who',...(U.ed.sk=='x'?[]:['want','tags','words'])].map(k=>`<section>${k=='photos'?'<h2>Photos</h2>':k=='want'?'<h2>Hoping for</h2>':k=='tags'?'<h2>What you like</h2>':''}${F[k](U.ed)}</section>`).join('')}<section><button class="b w" data-do="saveme">Save</button><button class="link" data-do="unedit">Cancel</button></section>`);
+ if(U.ed)return put($('you'),`<h1>Edit profile</h1>${['photos','basics','who',...(U.ed.sk=='x'?[]:['want','tags','words'])].map(k=>`<section>${k=='photos'?'<h2>Photos</h2>':k=='want'?'<h2>Hoping for</h2>':k=='tags'?'<h2>What you like</h2>':''}${F[k](U.ed)}</section>`).join('')}<section><button class="b w" data-do="saveme" ${U.savingProfile?'disabled':''}>${U.savingProfile?'Saving…':'Save'}</button><button class="link" data-do="unedit">Cancel</button></section>`);
  const RK=[['Popularity',R.ap,`${R.ap.v} ${R.ap.v==1?'person wrote':'people wrote'} to you`],['Starting chats',R.st,`${R.st.v} started`],['Answering people',R.a,f.done?`${f.a}% answered`:'Nothing to answer yet']],few=R.of<8,weak=RK.slice().sort((a,b)=>b[1].pos-a[1].pos)[0][0];
  const tip={Popularity:S.looks>=10&&f.ap<S.looks/8?'People look but don’t write. A new first photo or an easier question often helps.':'Fuller profiles give people something to write about.','Starting chats':'You wait more than most.','Answering people':'A quick “No, thanks” also counts as an answer.'}[weak];
  put($('you'),`<div class="hero"><span class="ring">${av(m)}</span><h1>${esc(m.n)}, ${m.age}</h1>${U.area?`<p class="s">${esc(U.area)} area</p>`:''}<div class="row"><button class="b" data-do="edit">Edit profile</button><button class="b o" id="mv" data-do="move">Change town</button></div></div>
@@ -217,7 +221,26 @@ const act={shut,near(){if($('dlg').open)shut();EvenlyNative.askNear()},notices()
  mvs(){sheet(`<div class="g"><h2>Change town</h2>${F.town()}<p class="s">Your chats come along. Likes and first messages that are still open in your old area end, and your profile disappears there within 14 days.</p><button class="b w" id="mvgo" data-do="mvgo" ${U.city?'':'disabled'}>Move</button><button class="link" data-do="shut">Cancel</button></div>`);list()},
  async mvgo(){const t=U.city;$('mvgo').disabled=true;$('mvgo').textContent='Moving';try{await ask('move',t.id);Object.assign(U,{area:t.name,gone:{},undo:[],top:null});keep();if($('dlg').open)shut();toast(`You’re now in the ${t.name} area`)}catch(e){toast(e.message)}render()},
  ranks(){U.ranks=!U.ranks;keep();render()},edit(){const{prefs,id,ph,...p}=S.me;U.ed={...blank(),...p,photos:ph.slice()};render();$('you').scrollTop=0},unedit(){U.ed=null;render()},
- saveme(){for(const k of['photos','basics','who','want','words']){const m=CHECK[k](U.ed);if(m)return toast(m)}tell('edit',clean(U.ed));U.ed=null;render();$('you').scrollTop=0;toast('Saved')},
+ async saveme(){
+  const ed=U.ed;
+  if(U.savingProfile)return;
+  for(const k of['photos','basics','who','want','words']){const m=CHECK[k](ed);if(m)return toast(m)}
+  const draft={...ed};
+  const profile=clean(draft);
+  U.savingProfile=true;
+  $('toast').textContent='';
+  render();
+  try{
+   await ask('edit',profile);
+   if(U.ed===ed){
+    if(Object.keys(draft).some(k=>draft[k]!==ed[k]))return toast('Save again to keep your latest changes.');
+    U.ed=null;
+    $('you').scrollTop=0;
+   }
+   toast('Saved');
+  }catch(e){toast(e.message)}
+  finally{U.savingProfile=false;render()}
+ },
  async invite(){try{share(invitation(await ask('invite')))}catch(e){toast(e.message)}},async reshare(k){try{share(invitation(await ask('inviteCode',k)))}catch(e){toast(e.message)}},uncode(k){tell('uninvite',k)},
  enter(){U.by='';sheet(`<div class="g"><h2>Enter a code</h2>${box('ec')}<p class="s">${S.circle.alone?'You’ll join your friend’s circle. Your profile stays the same.':'You’ll become friends, and the people around them come closer to you.'}</p><button class="b w" data-do="useit">${S.circle.alone?'Join':'Add'}</button><button class="link" data-do="shut">Cancel</button></div>`)},
  async paste(){if(window.EvenlyNative&&EvenlyNative.paste)return window.pasted(EvenlyNative.paste());if(window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.paste)return webkit.messageHandlers.paste.postMessage('');try{window.pasted(await navigator.clipboard.readText())}catch{toast('Hold your finger on the box and choose Paste.')}},
