@@ -651,14 +651,20 @@ const askNear = () => {
   sheet(`<div class="g"><h2>Phones on the same Wi-Fi</h2><p>Evenly connects phones directly. To reach someone on the same Wi-Fi as you, it needs your permission. Android calls this “nearby devices”.</p><p class="s">Without it you can still reach people over the internet. You can change this under You.</p><button class="b w" data-do="near">Continue</button><button class="link" data-do="shut">Not now</button></div>`);
 };
 const nat = (n) => window.EvenlyNative && EvenlyNative[n] || window.webkit && webkit.messageHandlers && webkit.messageHandlers[n], canBk = () => !nat("share") || !!nat("save");
-const saveFile = (name, text) => {
+const saveFile = (name, text) => new Promise((y) => {
+  window.saved = (ok) => {
+    window.saved = () => {
+    };
+    y(!!ok);
+  };
   if (window.EvenlyNative && EvenlyNative.save) return EvenlyNative.save(name, text);
-  if (nat("save")) return webkit.messageHandlers.save.postMessage({ name, text });
+  if (nat("save")) return webkit.messageHandlers.save.postMessage(JSON.stringify({ name, text }));
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
   a.download = name;
   a.click();
-};
+  window.saved(true);
+});
 const bkErr = (m) => {
   const e = $("bkerr");
   if (e) {
@@ -677,7 +683,7 @@ const act = {
     bkErr("");
     try {
       const t = await ask("backup", a);
-      saveFile("evenly-backup-" + (/* @__PURE__ */ new Date()).toISOString().slice(0, 10) + ".txt", t);
+      if (!await saveFile("evenly-backup-" + (/* @__PURE__ */ new Date()).toISOString().slice(0, 10) + ".txt", t)) return bkErr("The file was not saved. Try again.");
       shut();
       toast("Backup made. Keep the file and the password safe.");
     } catch (e) {

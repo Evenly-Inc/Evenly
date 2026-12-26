@@ -19,17 +19,17 @@ async function screen (t, data, hash, native = {}) {
   const errors = []; page.on('pageerror', e => errors.push(e.message))
   await page.route('http://evenly.test/', route => route.fulfill({ path: path.join(__dirname, '../ui/index.html') }))
   await page.addInitScript(native => {
-    window.sent = []; window.saved = []
+    window.sent = []; window.files = []
     window.EvenlyNative = { post: value => window.sent.push(JSON.parse(value)) }
     if (native.share) window.EvenlyNative.share = () => {}
-    if (native.save) window.EvenlyNative.save = (name, text) => window.saved.push([name, text])
+    if (native.save) window.EvenlyNative.save = (name, text) => { window.files.push([name, text]); setTimeout(() => window.saved(window.files.length > 1)) } // the first time someone closes the question where to keep it
   }, native)
   await page.goto('http://evenly.test/#' + hash)
   await page.evaluate(s => window.fromCore({ ev: 'state', data: s }), data)
   return { page, errors, sent: cmd => page.evaluate(c => window.sent.filter(m => m.cmd === c), cmd), reply: r => page.evaluate(v => window.fromCore(v), r) }
 }
 
-test('making a backup asks the password twice, says that nobody can get it back, and saves the file', async t => {
+test('making a backup asks the password twice, says that nobody can get it back, and only says it is made when the file is there', async t => {
   const { page, errors, sent, reply } = await screen(t, state(), 'you', { share: 1, save: 1 })
   await page.getByRole('button', { name: 'Make a backup' }).click()
   await page.getByText('Nobody can get this password back for you.').waitFor()
@@ -44,8 +44,10 @@ test('making a backup asks the password twice, says that nobody can get it back,
   await page.getByText('Choose a password of at least 8 characters.').waitFor()
   await page.getByRole('button', { name: 'Save the file' }).click()
   await reply({ re: (await sent('backup'))[1].id, ok: '{"evenly":"backup"}' })
+  await page.getByText('The file was not saved. Try again.').waitFor(); assert.equal(await page.locator('#toast').textContent(), '')
+  await page.getByRole('button', { name: 'Save the file' }).click(); await reply({ re: (await sent('backup'))[2].id, ok: '{"evenly":"backup"}' })
   await page.locator('#toast').getByText('Backup made.').waitFor()
-  const saved = await page.evaluate(() => window.saved); assert.equal(saved.length, 1); assert.match(saved[0][0], /^evenly-backup-\d{4}-\d\d-\d\d\.txt$/); assert.equal(saved[0][1], '{"evenly":"backup"}')
+  const saved = await page.evaluate(() => window.files); assert.equal(saved.length, 2); assert.match(saved[0][0], /^evenly-backup-\d{4}-\d\d-\d\d\.txt$/); assert.equal(saved[0][1], '{"evenly":"backup"}')
   assert.deepEqual(errors, [])
 })
 
