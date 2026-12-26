@@ -29,5 +29,16 @@ node test/apps.js mia "$W" > mia.log 2>&1 &
 run '{"id":0,"cmd":"state"}'; sleep 6; shot 1-welcome
 export SIMCTL_CHILD_EVENLY_KEYBOARD=1; run '{"id":0,"cmd":"state"}'; sleep 8; shot 1b-keyboard; unset SIMCTL_CHILD_EVENLY_KEYBOARD
 grep -a "^page" ios.out | awk '{ exit !($2 > 100 && $2 + 336 <= $4 + 1) }' && echo "ok  the page makes room for the keyboard: $(grep -a '^page' ios.out)" || { echo "FAILED  the page does not make room for the keyboard: $(grep -a '^page' ios.out)"; crash; exit 1; }
+
+# iPhone can stop the part that draws the page. In a simulator that is a process of the Mac itself. The first time iOS may
+# load the page again without us, so stop it twice, shortly after each other. Only the ones of this simulator.
+run '{"id":0,"cmd":"state"}'; loaded() { grep -ac "^loaded" ios.out || true; }
+page() { for X in $(pgrep -f WebKit.WebContent); do ps -p "$X" -wwo command= | grep -q "$ID\|CoreSimulator" && echo "$X"; done; }
+[ "$(loaded)" -ge 1 ] || { echo "FAILED  the page never loaded"; crash; exit 1; }
+for T in first second; do
+  N=$(loaded); PIDS=$(page); [ -n "$PIDS" ] || { echo "FAILED  no page to stop"; ps -axwwo pid,command | grep -i webcontent | cut -c1-300; exit 1; }
+  kill -9 $PIDS; for _ in $(seq 1 20); do [ "$(loaded)" -gt "$N" ] && break; sleep 1; done
+  [ "$(loaded)" -gt "$N" ] && echo "ok  the page comes back after iPhone stopped it, the $T time" || { echo "FAILED  the page did not come back, the $T time"; crash; exit 1; }
+done; sleep 3; shot 1c-page-back
 run "$(node test/apps.js signup "$W")"; mia "the app received the welcome" 240; sleep 3; shot 2-friends
 run "$(node test/apps.js say "$W")"; mia "the app wrote back" 90; sleep 3; shot 3-opened-again; mia "ALL OK" 60

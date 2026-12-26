@@ -16,7 +16,9 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 
   private var screen: Screen? { window?.rootViewController as? Screen }
   func applicationDidEnterBackground(_ application: UIApplication) { screen?.core?.sleep() }
-  func applicationWillEnterForeground(_ application: UIApplication) { screen?.core?.wake() }
+  func applicationWillEnterForeground(_ application: UIApplication) { screen?.core?.wake(); screen?.shown() }
+  // Also here: just before this, a stopped page still counts as one in the background.
+  func applicationDidBecomeActive(_ application: UIApplication) { screen?.shown() }
 }
 
 /// Shows the shared screens and passes messages between them and the core.
@@ -63,10 +65,27 @@ final class Screen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
     } catch {
       NSLog("Evenly core failed to start: \(error)")
     }
+    load()
+  }
+
+  private func load() {
     if let page = Bundle.main.url(forResource: "index", withExtension: "html") {
       web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
     }
   }
+
+  // To save memory, iPhone can stop the part that draws the page, mostly while the app is in the background. Then load the
+  // page again, or the screen stays empty. The core goes on, and tells the page everything once it is there.
+  // Not more than three times in a minute: if the page itself is the cause, this would go on without end. Then it waits
+  // until someone opens the app again.
+  private var gone = false
+  private var again: [Date] = []
+  func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+    ready = false
+    again = again.filter { $0.timeIntervalSinceNow > -60 }
+    if UIApplication.shared.applicationState == .background || again.count >= 3 { gone = true } else { again.append(Date()); load() }
+  }
+  func shown() { if gone { gone = false; load() } }
 
   private func toPage(_ function: String, _ line: String) {
     guard ready else { return }  // the page asks for the full state once it has loaded
@@ -102,6 +121,9 @@ final class Screen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
 
   func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { ready = true }
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    #if DEBUG
+      print("loaded"); fflush(stdout)
+    #endif
     updateInsets()
     core?.send(#"{"id":0,"cmd":"state"}"#)
   }
