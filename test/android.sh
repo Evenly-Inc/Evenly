@@ -19,8 +19,9 @@ for n in re.findall(r"<node[^>]*>",sys.stdin.read()):
 find_() { for _ in $(seq 1 15); do F=$(look "$1"); [ -n "$F" ] && return; sleep 1; done; fail "not on the screen: $1"; }
 tap() { find_ "$1"; adb shell input tap $(echo "$F" | cut -d' ' -f1,2); sleep 2; }
 
+adb shell settings put global hide_error_dialogs 1 # the test phone is slow, and its own start screen complains about that
 adb install -r -g -t android/app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 12; shot 1-welcome
+adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 12; shot 1-welcome; find_ "Create your profile"; echo "ok  the first screen is there"
 
 # Someone types in the box: the whole page has to end above the keyboard, here and on every other screen.
 adb shell settings put secure show_ime_with_hard_keyboard 1; tap "Create your profile"; tap EditText; sleep 4; shot 1b-keyboard
