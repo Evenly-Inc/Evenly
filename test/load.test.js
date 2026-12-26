@@ -1,0 +1,48 @@
+// Someone who wants to wear out my phone: asks for the same again and again, or sends one tiny message after another.
+const fs = require('fs'); const os = require('os'); const path = require('path'); const assert = require('assert')
+const createTestnet = require('hyperdht/testnet'); const Room = require('../core/room'); const c = require('../core/crypto'); const R = require('../core/records')
+const ok = (m) => console.log('  ok ', m); const dirs = []; const now = Date.now(); const DAY = R.DAY; const rest = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'load-')); dirs.push(d); return d }
+const make = (o = {}) => { const r = new Room({ dir: tmp(), now: () => now, swarm: { bootstrap: [] }, ...o }); r.rm = 'x1'; r.open = async () => {}; return r }
+const until = async (what, f, ms = 40000) => { const t = Date.now(); for (;;) { const v = f(); if (v) return v; if (Date.now() - t > ms) throw Error('timed out: ' + what); await rest(50) } }
+const con = (o = {}) => ({ alive: true, hi: true, budget: 12000, chats: new Set(), pk: c.hex(c.random(32)), stream: { destroy () {} }, ...o })
+const ms = (f) => { const t = process.hrtime.bigint(); f(); return Number(process.hrtime.bigint() - t) / 1e6 }
+const prof = (n, sk = 'x') => ({ n, age: 30, g: 'w', sk, want: 0, tags: [], job: '', q: 'Tea?', bio: '', photos: [] })
+
+async function main () {
+  R.BITS.p = R.BITS.h = 0; const a = make(); const ids = []
+  for (let i = 0; i < 300; i++) { const m = c.identity(c.random(), ''); ids.push(m.id); a.put(c.sign({ k: 'f', rm: '*', t: now, pk: m.id, keys: m.keys, by: '', n: 'P' + i, fr: [] }, m), null, true, R.TRUST) }
+  let out = 0; a._send = (k, m) => { if (m.a === 'r') out += m.r.length }
+  // A new phone gets all of it. Several behind one address too.
+  for (let n = 0; n < 5; n++) { const k = con({ host: '10.0.0.1' }); out = 0; for (let i = 0; i < 300; i += 30) a._message(k, { a: 'ask', p: ids.slice(i, i + 30).map(x => x.slice(0, 12) + '1'), o: [] }); assert.strictEqual(out, 300); assert(k.budget > 11000) }
+  ok('phones that need everything get everything')
+  for (let n = 0; n < 15; n++) { const k = con({ host: '10.0.0.3' }); out = 0; for (let i = 0; i < 300; i += 30) a._message(k, { a: 'ask', p: ids.slice(i, i + 30).map(x => x.slice(0, 12) + '1'), o: [] }); assert.strictEqual(out, 300) }
+  ok('also fifteen on one day, all customers of one mobile provider')
+  const again = (k) => { let n = 0; while (k.budget > 0 && n++ < 5000) a._message(k, { a: 'ask', p: ids.slice(0, 30).map(x => x.slice(0, 12) + '1'), o: [] }) }
+  out = 0; again(con({ host: '10.0.0.2' })); assert(out <= 5 * 300 + 2000, String(out)); for (let n = 0; n < 60; n++) again(con({ host: '10.0.0.2' })); const most = out; assert(most <= 20 * (5 * 300 + 2000) + 30, String(most))
+  again(con({ host: '10.0.0.2' })); assert.strictEqual(out, most); ok('who asks for the same again and again gets nothing more, and new lines do not help for ever')
+  out = 0; const friend = con({ host: '10.0.0.2', chats: new Set([ids[0]]) }); again(friend); assert(out > 5 * 300 + 2000); ok('a friend is never counted')
+  a.me = { id: ids[5] }; a.S = { chain: [] }; const late = con({ host: '10.0.0.2' }); out = 0; a._message(late, { a: 'ask', p: ids.slice(0, 30).map(x => x.slice(0, 12) + '1'), o: [] }); assert.strictEqual(out, 1); a.me = a.S = null; ok('and whoever is on the way in always gets who let them in')
+
+  const line = () => c.hex(c.random(6)) + '1111222233334444'; k = con(); a.conns.add(k); a._message(k, { a: 'sum', p: Array.from({ length: 50000 }, line).join(''), o: '' })
+  const t = ms(() => { for (let i = 0; i < 1000; i++) a._message(k, { a: 'sum', p: line(), o: '' }) }); const e = ms(() => { for (let i = 0; i < 1000; i++) a._message(k, { a: 'r', r: [], e: 1 }) }); await rest(20)
+  assert(t < 400, t + ' ms'); assert(e < 400, e + ' ms'); assert(k.budget < 12000 - 2000); a.conns.clear(); ok('a tiny message costs next to nothing (' + (t / 1000).toFixed(3) + ' ms each)')
+
+  // Many first messages from people whose card has not arrived yet.
+  const b = make(); await b.signup(prof('Bo', 'm'), 'x1', null); b.rm = 'x1'; b.publishCard(); let opened = 0; const unseal = c.unseal; const who = Array.from({ length: 60 }, () => c.identity(c.random(), ''))
+  for (const w of who) b.put({ k: 'h', rm: 'x1', t: now, w: 0, to: b.me.id, box: c.seal(c.sign({ k: 'hello', pk: w.id, to: b.me.id, m: 'Hi', ck: c.hex(c.random(32)), t: now }, w), b.me.keys) })
+  c.unseal = (...x) => { opened++; return unseal(...x) }; for (let i = 0; i < 20; i++) b._readInbox(); c.unseal = unseal
+  assert.strictEqual(b.waiting, 60); assert(opened <= 60, String(opened)); ok('a first message that has to wait is opened once')
+
+  // A keeper that is full keeps what it has, and does not fetch the same photos again and again.
+  const kp = make({ keeper: true }); let got = 0; const pics = path.join(kp.dir, 'pics'); fs.mkdirSync(pics, { recursive: true }); const hs = Array.from({ length: 30 }, () => c.hex(c.random(32)))
+  kp.get = (x) => ({ ph: hs }); kp.of = (x) => x === 'p' ? new Set(['p:1']) : new Set(); kp.img = async (h) => { got++; fs.writeFileSync(kp._pp(h), ''); fs.truncateSync(kp._pp(h), 20 * 1024 * 1024) } // 600 MB on offer, as empty files
+  for (let i = 0; i < 4; i++) await kp._carryPhotos(); assert(got >= 19 && got <= 21, String(got)); assert(fs.readdirSync(pics).length === got); ok('a full keeper stops fetching photos')
+
+  // For real, over a line: the address is known, and an ordinary first day passes.
+  const net = await createTestnet(6); const real = (n) => { const r = new Room({ dir: tmp(), fast: 6, swarm: { bootstrap: net.bootstrap } }); return r }
+  const M = real(); await M.signup(prof('Max'), 'x1', null); for (const id of ids) M.put(a.get('f:' + id), null, true, R.TRUST); const N = real(); await N.signup(prof('Nel'), 'x1', null)
+  await until('all', () => ids.every(i => N.store.has('f:' + i))); assert([...M.conns].every(x => typeof x.host === 'string' && x.host)); assert([...M.conns].every(x => x.budget > 6000)); ok('a new phone still gets everyone over a real line')
+  await M.close(); await N.close(); await net.destroy(); for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); console.log('load: all passed'); process.exit(0)
+}
+main().catch(e => { console.error(e); process.exit(1) })

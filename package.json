@@ -5,7 +5,7 @@
   "description": "A dating app with no server. It runs on the phones of the people who use it.",
   "license": "AGPL-3.0-or-later",
   "scripts": {
-    "test": "node tools/vendor.js check && node test/trust.test.js && node test/code.test.js && node test/keep.test.js && node test/faults.test.js && node test/bound.test.js && node test/backup.test.js && node test/chat-search.test.js && node test/copy.test.js && node test/blocked.test.js && node test/apart.test.js && node test/order.test.js && node test/network.test.js",
+    "test": "node tools/vendor.js check && node test/trust.test.js && node test/code.test.js && node test/keep.test.js && node test/faults.test.js && node test/load.test.js && node test/bound.test.js && node test/backup.test.js && node test/chat-search.test.js && node test/copy.test.js && node test/blocked.test.js && node test/apart.test.js && node test/order.test.js && node test/network.test.js",
     "keeper": "node keeper.js",
     "pack:android": "bare-pack --preset android --linked --base . --out android/app/src/main/assets/app.bundle core/phone.js",
     "link:android": "node node_modules/bare-link-android/bin.js --preset android --needs libbare-kit.so --out android/app/src/main/addons .",
