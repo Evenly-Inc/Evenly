@@ -17,7 +17,7 @@ An app for Android and iPhone to meet people through people you know, for dating
 
 | Question | Answer |
 | --- | --- |
-| How do phones find each other? | Through the public Hyperswarm phone book (a distributed hash table). Everyone in one area, about 40 km around a town, shares a topic. |
+| How do phones find each other? | Through the public Hyperswarm phone book (a distributed hash table). Everyone in one area, about 40 km around a town, shares a topic. While there are few people, the whole of the Netherlands is one area. |
 | Who keeps what? | Each phone keeps the people nearest to it in handshakes, as signed records, however large the network gets. Friends and their friends come at once. Whoever lets in a great many people does not get more room for it: they share one part, so a flood of fake accounts cannot push out real people. The rest starts at 1,500 people and grows by 500 a day to 5,000, so nobody has to download it all at once. Each phone refuses records that break the rules. |
 | How does news from my neighbourhood reach me? | Phones look for their friends and for the friends of their friends. If the friend in between is offline, news still passes. They first tell each other in short what they hold, then ask only for what they lack. |
 | Where are photos kept? | On the phones of people who see them that day. A photo is named by its hash, so nobody can swap it. |
