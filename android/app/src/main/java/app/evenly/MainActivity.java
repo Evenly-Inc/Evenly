@@ -26,6 +26,7 @@ public class MainActivity extends Activity {
   private static int restarts;
   private ValueCallback<Uri[]> picking;
   private String insets = "";
+  private String saving; // the text of a backup, while someone chooses where to keep it
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
@@ -52,7 +53,9 @@ public class MainActivity extends Activity {
       @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
         if (picking != null) picking.onReceiveValue(null);
         picking = cb;
-        try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 1); } catch (Exception e) { picking = null; return false; }
+        // Photos, or any file when the page asks for one: a backup is a file of text.
+        String[] types = p.getAcceptTypes(); boolean photo = types != null && types.length > 0 && types[0] != null && types[0].startsWith("image/");
+        try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(photo ? "image/*" : "*/*"), 1); } catch (Exception e) { picking = null; return false; }
         return true;
       }
       @Override public boolean onConsoleMessage(ConsoleMessage m) { android.util.Log.i("EvenlyUI", m.message() + " @" + m.lineNumber()); return true; }
@@ -92,7 +95,13 @@ public class MainActivity extends Activity {
   private void back() { web.evaluateJavascript("window.goBack?goBack():false", r -> { if (!"true".equals(r)) moveTaskToBack(true); }); }
   @Override public void onBackPressed() { back(); }
 
-  @Override protected void onActivityResult(int q, int r, Intent d) { if (picking != null) { picking.onReceiveValue(r == RESULT_OK && d != null && d.getData() != null ? new Uri[] { d.getData() } : null); picking = null; } }
+  @Override protected void onActivityResult(int q, int r, Intent d) {
+    if (q == 2) { // where the backup goes. The page hears whether it is really there.
+      String text = saving; saving = null; boolean ok = false;
+      if (r == RESULT_OK && d != null && d.getData() != null && text != null) try (java.io.OutputStream o = getContentResolver().openOutputStream(d.getData())) { o.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)); ok = true; } catch (Exception ignored) {}
+      js("saved(" + ok + ")"); return;
+    }
+    if (picking != null) { picking.onReceiveValue(r == RESULT_OK && d != null && d.getData() != null ? new Uri[] { d.getData() } : null); picking = null; } }
   @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) { core.send("{\"id\":0,\"cmd\":\"state\"}"); }
   @Override protected void onStart() { super.onStart(); core.visible(true); StayService.seen(this); StayService.again(this); }
   @Override protected void onStop() { super.onStop(); core.visible(false); }
@@ -102,6 +111,10 @@ public class MainActivity extends Activity {
     @JavascriptInterface public void post(String s) { core.send(s); }
     @JavascriptInterface public String paste() {
       ClipData c = getSystemService(ClipboardManager.class).getPrimaryClip(); CharSequence t = c == null || c.getItemCount() == 0 ? null : c.getItemAt(0).getText(); return t == null ? "" : t.toString();
+    }
+    // A backup: Android asks where to keep the file, on the phone or in a storage app.
+    @JavascriptInterface public void save(String name, String text) {
+      runOnUiThread(() -> { saving = text; try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, name), 2); } catch (Exception e) { saving = null; js("saved(false)"); } });
     }
     @JavascriptInterface public void share(String t) { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), null)); }
     // From Android 17, reaching phones on the same Wi-Fi needs permission. True when there is nothing to ask.
