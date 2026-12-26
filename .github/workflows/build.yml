@@ -8,11 +8,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 22 }
+        with: { node-version: 22, cache: npm }
       - run: npm ci
+      - id: browser
+        run: echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: ~/.cache/ms-playwright, key: "chromium-${{ runner.os }}-${{ runner.arch }}-${{ steps.browser.outputs.version }}" }
       - name: Install Chromium for browser tests
         timeout-minutes: 8
-        run: ./node_modules/.bin/playwright-core install --with-deps --only-shell chromium
+        # The system packages it needs are already on this machine
+        run: ./node_modules/.bin/playwright-core install --only-shell chromium
       - name: Run core, preview and browser regression tests
         timeout-minutes: 15
         run: npm run check:local
@@ -24,9 +29,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 22 }
+        with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with: { distribution: temurin, java-version: 17 }
+        with:
+          # Gradle and what it downloads. Only main saves it, so nothing from a branch can get into the build that is signed
+          cache: gradle
+          cache-read-only: "${{ github.ref != 'refs/heads/main' }}"
+          cache-dependency-path: "android/**/*.gradle\nandroid/gradle.properties\nandroid/gradle/wrapper/gradle-wrapper.properties"
+          cache-jdk: false # already on the machine
+          distribution: temurin
+          java-version: 17
       - run: npm ci
       - run: tools/fetch-android-runtime.sh
       - run: |
@@ -50,7 +62,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 22 }
+        with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: brew install xcodegen
       - run: npm run ios:prepare

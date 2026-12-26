@@ -13,9 +13,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 22 }
+        with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with: { distribution: temurin, java-version: 17 }
+        with:
+          # Gradle and what it downloads, as saved by the build of main
+          cache: gradle
+          cache-read-only: true
+          cache-dependency-path: "android/**/*.gradle\nandroid/gradle.properties\nandroid/gradle/wrapper/gradle-wrapper.properties"
+          cache-jdk: false # already on the machine
+          distribution: temurin
+          java-version: 17
       - run: npm ci && tools/fetch-android-runtime.sh
       - run: cd android && ./gradlew -q assembleDebug -Pabi=x86_64
       # The test phone wants 7.4 GB. The machines for private repositories have about 6 GB free, so large tools we do not use go first.
@@ -40,7 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 22 }
+        with: { node-version: 22, cache: npm }
       - run: npm ci && brew install xcodegen && npm run ios:prepare
       - run: test/ios.sh ios-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
