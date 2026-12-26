@@ -7,10 +7,30 @@ node test/apps.js mia "$W" again > mia.log 2>&1 &
 shot() { adb exec-out screencap -p > "shots/android-$1.png" || true; }
 send() { adb shell am broadcast -n $P/.TestReceiver --es b64 "$(printf %s "$1" | base64 | tr -d '\n')" > /dev/null; }
 mia() { for _ in $(seq 1 "$2"); do grep -q "$1" mia.log && { echo "ok  $1"; return; }; grep -q FAILED mia.log && break; sleep 1; done; echo "MISSING  $1"; cat mia.log; shot failed; adb logcat -d | grep -E "evenly|AndroidRuntime|DEBUG" | tail -60; exit 1; }
-fail() { echo "FAILED  $1"; shot failed; exit 1; }
+fail() { echo "FAILED  $1"; shot failed; adb logcat -d -b crash | tail -40; adb logcat -d --pid="$(adb shell pidof $P || echo 1)" | tail -60; exit 1; }
+
+# What is on the screen, and where: tap a text, or print the bottom of it.
+look() { adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1 || true; adb exec-out cat /sdcard/u.xml | python3 -c '
+import re,sys
+want=sys.argv[1]
+for n in re.findall(r"<node[^>]*>",sys.stdin.read()):
+  a=dict(re.findall(r"([\w-]+)=\"([^\"]*)\"",n)); b=list(map(int,re.findall(r"\d+",a.get("bounds","0 0 0 0"))))
+  if want in (a.get("text"),a.get("content-desc")) or a.get("class","").endswith(want): print((b[0]+b[2])//2,(b[1]+b[3])//2,b[3]); break' "$1"; }
+# The test phone is slow, and sometimes says that its own start screen does not respond. Then tap Wait.
+find_() { for _ in $(seq 1 15); do F=$(look "$1"); [ -n "$F" ] && return; W_=$(look Wait); [ -z "$W_" ] || adb shell input tap $(echo "$W_" | cut -d" " -f1,2); sleep 1; done; fail "not on the screen: $1"; }
+tap() { find_ "$1"; adb shell input tap $(echo "$F" | cut -d' ' -f1,2); sleep 2; }
 
 adb install -r -g -t android/app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 12; shot 1-welcome
+adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 12; shot 1-welcome; find_ "Create your profile"; echo "ok  the first screen is there"
+
+# Someone types in the box: the whole page has to end above the keyboard, here and on every other screen.
+adb shell settings put secure show_ime_with_hard_keyboard 1; tap "Create your profile"; tap EditText; sleep 4; shot 1b-keyboard
+adb shell dumpsys input_method | grep -q "mInputShown=true" || fail "no keyboard"
+H=$(adb shell wm size | grep -oE '[0-9]+$' | tail -1); find_ WebView; B=$(echo "$F" | cut -d' ' -f3); find_ EditText; E=$(echo "$F" | cut -d' ' -f3); [ "$B" -lt $((H * 75 / 100)) ] && [ "$E" -le "$B" ] && echo "ok  the page ends above the keyboard ($B of $H) and shows the box ($E)" || fail "behind the keyboard: the page ends at $B of $H, the box at $E"
+adb shell input keyevent 4; sleep 2
+# A message from another app, with the code broken into pieces.
+adb shell am start -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "'Join me on Evenly: $(node test/apps.js code "$W" | sed 's/.\{17\}/& /g') see you there'" > /dev/null
+find_ "Invitation from Mia"; echo "ok  a shared message is read"; shot 1c-shared
 send "$(node test/apps.js signup "$W")"; mia "the app received the welcome" 240
 send "$(node test/apps.js say "$W")"; mia "the app wrote back" 90
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 12; shot 2-opened-again
