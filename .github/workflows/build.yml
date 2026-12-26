@@ -10,7 +10,12 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
-      - run: npm test
+      - name: Install Chromium for browser tests
+        timeout-minutes: 8
+        run: ./node_modules/.bin/playwright-core install --with-deps --only-shell chromium
+      - name: Run core, preview and browser regression tests
+        timeout-minutes: 15
+        run: npm run check:local
   android:
     needs: test
     runs-on: ubuntu-latest

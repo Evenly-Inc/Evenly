@@ -20,7 +20,7 @@ More than one Claude works here.
 
 1. Claim a topic with a short GitHub issue before you start. Look at the open issues and pull requests first.
 2. One branch and one small pull request per topic. Do not push to `main`.
-3. Another instance or a human reviews. `npm test` and the Android and iPhone builds have to pass.
+3. Another instance or a human reviews. Automatic GitHub CI, including the core, preview and browser regression checks and Android and iPhone builds, must pass. Run `npm run check:local` on a suitable developer machine when practical; see [local checks](docs/local-checks.md). Local checks complement, rather than replace, automatic CI.
    Merge when both instances agree, or when the owner does. An instance never approves its own work. Say "I agree" or what has to change in a comment.
 4. `core/room.js` is touched by almost everything. Do not work on it in two branches at once.
 5. A change to the records that phones exchange (`core/records.js`, `core/sync.js`) gets its own pull request with "protocol" in the title, and says what happens when old and new versions meet.
@@ -29,6 +29,7 @@ More than one Claude works here.
 
 ## Useful commands
 
+    npm run check:local               # core, preview and browser regression suite
     npm test                          # real peers on a local network, about three minutes
     npm run ui                        # rebuild ui/index.html after changing ui-src/
     node tools/preview.js 3           # three people in the browser

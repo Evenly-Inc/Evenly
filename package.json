@@ -14,7 +14,8 @@
     "ui": "node tools/build-ui.js",
     "ios:prepare": "npm run ui && npm run pack:ios && npm run link:ios && node tools/ios-addons.js && cd ios && xcodegen generate",
     "vendor": "node tools/vendor.js",
-    "test:ui": "node --test test/chat-scroll.test.js"
+    "test:ui": "node --test test/chat-scroll.test.js",
+    "check:local": "npm test && npm run ui && node test/preview.test.js && npm run test:ui"
   },
   "dependencies": {
     "b4a": "^1.9.1",

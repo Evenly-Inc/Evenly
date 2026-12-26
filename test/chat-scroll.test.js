@@ -41,7 +41,7 @@ async function friendChat (t, viewport) {
       window.requested.find(message => message.cmd === cmd && message.args[0] === arg), { cmd, arg })
     return request.jsonValue()
   }
-  const open = () => page.getByRole('button', { name: /Bowen Preview/ }).click()
+  const open = () => page.locator('#friends').getByRole('button', { name: /Bowen Preview/ }).click()
   const log = page.locator('#log')
   const fromBottom = () => log.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)
   const showOlder = async () => {
