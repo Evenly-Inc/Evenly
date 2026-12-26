@@ -399,7 +399,8 @@ function chat() {
   }
   $("cs").textContent = c.end ? "Ended" : c.live ? "Online" : "Offline. They’ll get it later";
   const log = $("log"), scroll = log.scrollTop;
-  const follow = opened || grew && (atChatBottom(log) || l.s == "m");
+  const follow = opened || grew && l.s == "m" || (grew || !log._gap != !c.gap) && atChatBottom(log);
+  log._gap = c.gap;
   const first = `[data-message="${c.more}"]`;
   const oldTop = !follow && c.m.length ? (_a = log.querySelector(first)) == null ? void 0 : _a.offsetTop : void 0;
   put(log, (c.more ? `<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>` : "") + c.m.map((m, i) => `<p data-message="${c.more + i}" class="${m.s}${m.wait ? " wait" : ""}">${m.p ? im(m.p, "photoData") : esc(m.m)}</p>`).join("") + (c.m.some((m) => m.wait) ? '<p class="n">Faded messages are still on their way.</p>' : "") + (c.gap ? '<p class="n">An earlier message from them is still on its way.</p>' : ""));

@@ -114,7 +114,7 @@ function chat(){const c=S.chats.find(c=>c.id==U.cur);if(!c){$('chat')._id=null;r
  if(!$('log')||$('chat')._id!=c.id+c.end+c.sure){$('chat')._id=c.id+c.end+c.sure;$('chat')._h=null;put($('chat'),`<div class="hd"><button class="rnd" data-do="back" aria-label="Back"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="it" style="padding:0;flex:1" data-do="who">${av(p)}<div><h3>${nm(p)}${c.sure?OKAY:''}</h3><p class="s" id="cs"></p></div></button><button class="link" data-do="more">More</button></div><div id="log" aria-live="polite"></div>${c.end?'':`<form id="cf"><button type="button" class="rnd" data-do="pick" aria-label="Send a photo"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="9" cy="11" r="1.800"/><path d="M5 18l5-4 3 2 3-3 4 4"/></svg></button><input type="text" id="ci" maxlength="5000" aria-label="Message" autocomplete="off" placeholder="Message" value="${esc(U.draft['c'+c.id]||'')}"><button class="b">Send</button></form>`}`);followSize($('log'))}
  $('cs').textContent=c.end?'Ended':c.live?'Online':'Offline. They’ll get it later';
  const log=$('log'),scroll=log.scrollTop;
- const follow=opened||grew&&(atChatBottom(log)||l.s=='m');
+ const follow=opened||grew&&l.s=='m'||(grew||!log._gap!=!c.gap)&&atChatBottom(log);log._gap=c.gap;
  // The first retained message can move when the core drops older rows from its window.
  const first=`[data-message="${c.more}"]`;
  const oldTop=!follow&&c.m.length?log.querySelector(first)?.offsetTop:undefined;

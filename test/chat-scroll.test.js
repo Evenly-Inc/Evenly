@@ -168,11 +168,17 @@ test('a friend whose profile is not on this phone still opens', async t => {
 })
 
 test('the chat says that an earlier message is still on its way', async t => {
-  const { log, chat, refresh } = await friendChat(t, { width: 390, height: 810 })
+  const { log, chat, refresh, fromBottom } = await friendChat(t, { width: 390, height: 810 })
   const line = log.getByText('An earlier message from them is still on its way.', { exact: true })
   assert.equal(await line.count(), 0)
   chat.gap = 1; await refresh()
   await line.waitFor()
+  assert.ok(await fromBottom() <= 1, 'whoever reads the latest messages sees it')
   chat.gap = 0; await refresh()
   assert.equal(await line.count(), 0)
+  const earlier = log.getByText('History message 35', { exact: true })
+  await earlier.evaluate(el => el.scrollIntoView({ block: 'center' }))
+  const top = (await earlier.boundingBox()).y
+  chat.gap = 1; await refresh()
+  assert.ok(Math.abs((await earlier.boundingBox()).y - top) <= 1, 'whoever reads something older stays there')
 })
