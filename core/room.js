@@ -325,10 +325,7 @@ class Room {
       if (from && (r.k !== 's' || this._today?.has(r.pk) || this.sync.special(r.pk))) { if (!c.verify(r, this.keysFor(r.pk))) return 'bad'; full = true }
       this._drop(key)
     }
-    if (r.k === 'h') { // one person cannot be buried in fakes
-      const open = (this.byTo.get(r.to) || []).filter(h => !this.closeOf(r.to, h))
-      if (open.length >= 1000) return 'old'
-    }
+    if (r.k === 'h' && from && r.to !== this.me?.id) { const out = this.sync.crowd(r.to, id); if (out === id) return 'old'; if (out) this._drop('h:' + out) } // one person cannot be buried in fakes
     if (r.keys) { const h = r.keys.slice(0, 40); const k = this.keyring.get(h); if (k === r.keys) r.keys = k; else this.keyring.set(h, r.keys) }
     const e = { r, id, at: this.now(), deep: full ? 1 : 0 }
     this.store.set(key, e); this.ids.add(id); this.of(r.k).add(key); this.sync.id.set(id.slice(0, 12), key); this.fresh.add(key); this.dirty = true
@@ -767,13 +764,20 @@ class Room {
     this.writing.add(s); const letter = c.sign({ k: 'hello', pk: this.me.id, to, m: s.text, ck: s.ck, t: this.now() }, this.me)
     const r = await c.work(this.rec({ k: 'h', to, box: c.seal(letter, this.keysFor(to)) }), R.BITS.h)
     this.writing.delete(s); if (this.closed) return
+    if (s.id) s.was = [...(s.was || []), s.id].slice(-20) // the answer can also be to an earlier one
     s.id = c.idOf(r); this.put(r); this.saveRoom(); this.save(); this._readInbox()
   }
 
+  // What was not made yet, and what got lost before it arrived: another phone may hold it no longer, and a backup has none of it.
   _unsent () {
-    const there = (id) => this.get('p:' + id) && this.shown(id) && this.sure(id)
-    for (const to in this.S.sent) if (!this.S.sent[to].id && there(to)) this._hello(to)
-    for (const who in this.S.glances) if (this.S.glances[who].todo && there(who)) this._glance(who)
+    const there = (id) => this.get('p:' + id) && this.shown(id) && this.sure(id); let n = 0
+    for (const to in this.S.sent) { const s = this.S.sent[to]; if ((!s.id || !this.ids.has(s.id)) && there(to)) this._hello(to) }
+    for (const who in this.S.glances) {
+      const g = this.S.glances[who]; if (g.done || !(g.todo || !g.id || !this.ids.has(g.id)) || !there(who)) continue
+      if (++n > 10) break // each takes some work. The rest follows in half a minute
+      this._glance(who)
+    }
+    for (const g of this._hand()) if (g.k === 'g') this.put(g)
   }
 
   async look (who) {
@@ -793,10 +797,10 @@ class Room {
 
   async _glance (who) {
     const g = this.S.glances[who]; if (this.writing.has(g)) return
-    this.writing.add(g); const pre = c.hex(c.random(32)); const letter = c.sign({ k: 'like', pk: this.me.id, to: who, ck: g.ck, pre, t: this.now() }, this.me)
+    this.writing.add(g); const pre = g.pre || c.hex(c.random(32)); const letter = c.sign({ k: 'like', pk: this.me.id, to: who, ck: g.ck, pre, t: this.now() }, this.me)
     const r = await c.work(this.rec({ k: 'g', tag: R.tagOf(pre), hint: c.hint(who, nightOf(this.now())), box: c.seal(letter, this.keysFor(who)) }), R.BITS.g)
     this.writing.delete(g); if (this.closed) return
-    delete g.todo; this.put(r); this.saveRoom(); this.save(); this._checkGlance(who)
+    delete g.todo; g.pre = pre; g.id = c.idOf(r); this.put(r); this.saveRoom(); this.save(); this._checkGlance(who)
   }
 
   _checkGlance (who) {
@@ -816,8 +820,8 @@ class Room {
     } else if (r.k === 'g' || r.k === 'l') this._letter(r, id)
     else if (r.k === 's') {
       if (this.waiting) this._later()
-      const cl = this.cl.get(r.pk); const s = this.S.sent[r.pk]; const how = s?.id && cl.get(s.id)
-      if (how && how !== 'v') { // void is no answer: a copy of my letter may have arrived first
+      const cl = this.cl.get(r.pk); const s = this.S.sent[r.pk]; const how = s && [s.id, ...(s.was || [])].map(x => x && cl.get(x)).find(x => x && x !== 'v')
+      if (how) { // void is no answer: a copy of my letter may have arrived first
         delete this.S.sent[r.pk]
         if (how === 'a') { this._startChat(r.pk, [{ s: 'n', m: s.p.q }, { s: 'm', m: s.text, t: s.t }], [s.ck]); this.note('answered', r.pk) } else { this.S.passed[r.pk] = this.now(); this.note('passed', r.pk) }
         this.save()
@@ -970,7 +974,8 @@ class Room {
     this.changed()
   }
 
-  _acked (pre) { for (const f of Object.values(this.S.friends)) if (f.pre === pre) f.done = 1
+  _acked (pre) { for (const g of Object.values(this.S.glances)) if (g.pre === pre && !g.done) { g.done = 1; this.save() }
+    for (const f of Object.values(this.S.friends)) if (f.pre === pre) f.done = 1
     for (const ch of Object.values(this.S.chats)) if (ch.again?.pre === pre) { ch.again = { done: 1 }; this.save() }
     for (const who in this.S.chats) { const box = this.S.chats[who].box; for (const i in box) if (box[i].pre === pre) { delete box[i]; this.save(); this.changed(); return } } }
 
