@@ -21,6 +21,10 @@ const FRAME = 4 * 1024 * 1024
 const PHOTO = 400 * 1024 // in a chat
 const PIC = 170 * 1024 // on a profile
 const PIECE = 1024 * 1024 // read and write the storage in parts of this size
+// Whoever passes a message on can not read it, but could tell a warning or an introduction from an ordinary message by its size.
+// So they are all filled up to one of a few sizes. Nearly everything fits in the first.
+const SIZES = [2048, 4096, 8192, 16384, 22000]
+const fill = (o) => { const n = b4a.byteLength(JSON.stringify({ ...o, z: '' })); const to = SIZES.find(x => x >= n); return to ? { ...o, z: ' '.repeat(to - n) } : o }
 const GAP = 3 * 60e3 // messages often arrive in another order for a moment. After this I say that one is missing
 const PIC_SPACE = 80 * 1024 * 1024 // most that other people's photos may take up here
 const JPEG = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/
@@ -976,7 +980,7 @@ class Room {
     if (o.r && (o.v !== 2 || o.r.t < this.now() - 12 * DAY)) delete o.r // locked the way of an older version, or it expired on the way: send it again
     if (!o.r) {
       const key = this.keysOf(who)[0]; o.pre = c.hex(this._pre(key, this.me.id, i))
-      const r = await c.work(this.rec({ k: 'm', tag: R.tagOf(o.pre), box: c.lock(this._lockKey(key, this.me.id, i), { t: o.t, b: o.body }) }), R.BITS.m)
+      const r = await c.work(this.rec({ k: 'm', tag: R.tagOf(o.pre), box: c.lock(this._lockKey(key, this.me.id, i), fill({ t: o.t, b: o.body })) }), R.BITS.m)
       if (!o.r) { o.r = r; o.v = 2; this.save() }
     }
     const con = this.direct(who)
