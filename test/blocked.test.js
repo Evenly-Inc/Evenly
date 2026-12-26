@@ -15,7 +15,7 @@ async function main () {
   const race = async (from, kind, change, go, at) => {
     let real; const put = from.put; from.put = function (r, ...x) { if (r.k === kind && !real && !x.length) { real = r; return 'new' } return put.call(this, r, ...x) }
     const going = go(); await until('made', () => real); from.put = put; const { w, ...rest } = real; const junk = await c.work({ ...rest, ...change(rest) }, R.BITS[kind]); assert.strictEqual(Mal.put(junk), 'new')
-    await until('spread', () => at.every(r => [...r.store.values()].some(e => e.r.tag === real.tag))); assert.strictEqual(from.put(real), 'new'); await going
+    await until('spread', () => at.every(r => [...r.store.values()].some(e => e.r.tag === real.tag))); assert(['new', 'have'].includes(from.put(real))); await going // have: the sender tried again by itself in the meantime
   }
   const rubbish = (r) => ({ box: r.box.slice(0, -40) + 'A'.repeat(40) })
   await race(Ben, 'g', rubbish, () => Ben.glance(A), [Anna, Ben]); await until('like', () => Anna.S.liked[B]); ok('a like cannot be blocked')

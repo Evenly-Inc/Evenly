@@ -45,6 +45,10 @@ final class Screen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
       let core = try Core()
       core.onLine = { [weak self] line in self?.toPage("fromCore", line) }
       self.core = core
+      #if DEBUG
+        // Only in test builds: lets test/ios.sh use the app without tapping.
+        if let line = ProcessInfo.processInfo.environment["EVENLY_TEST"] { core.send(line) }
+      #endif
     } catch {
       NSLog("Evenly core failed to start: \(error)")
     }
@@ -55,7 +59,10 @@ final class Screen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
 
   private func toPage(_ function: String, _ line: String) {
     guard ready else { return }  // the page asks for the full state once it has loaded
-    web.callAsyncJavaScript("\(function)(line)", arguments: ["line": line], in: nil, in: .page) { _ in }
+    // As a JSON string, so nothing in the text can be read as code. callAsyncJavaScript would do this for us, but it needs
+    // an extra library (libswiftWebKit) that recent simulators lack, and then the app closes when it opens.
+    guard let text = try? JSONSerialization.data(withJSONObject: line, options: .fragmentsAllowed) else { return }
+    web.evaluateJavaScript("\(function)(\(String(decoding: text, as: UTF8.self)))", completionHandler: nil)
   }
 
   override func viewSafeAreaInsetsDidChange() {
