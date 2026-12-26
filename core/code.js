@@ -22,7 +22,7 @@ function at (text, from) {
   const b = []; let bits = 0; let v = 0; let size = 54
   for (let i = from; i < text.length && b.length < size; i++) {
     let x = text[i].toUpperCase(); if (x === 'O') x = '0'; if (x === 'I' || x === 'L') x = '1'
-    const n = ABC.indexOf(x); if (n < 0) { if (/[\p{L}\p{N}]/u.test(x)) return null; continue }
+    const n = ABC.indexOf(x); if (n < 0) { if (x === 'U') return null; continue }
     v = (v << 5) | n; bits += 5; if (bits < 8) continue
     bits -= 8; b.push((v >>> bits) & 255); v &= 255
     if (b.length === 1 && b[0] !== VERSION) return null
@@ -35,7 +35,8 @@ function at (text, from) {
 
 // Finds the code in a message, also when the word EVENLY in front of it was not copied.
 function read (text) {
-  text = String(text || '').slice(0, 20000).normalize('NFKC')
+  // Wide letters become normal ones. Written out, because the engine in the Android app cannot do \p{L} and stops at once.
+  text = String(text || '').slice(0, 20000).replace(/[\uff01-\uff5e]/g, x => String.fromCharCode(x.charCodeAt(0) - 0xfee0))
   for (const m of text.matchAll(/E\W*V\W*E\W*N\W*L\W*Y/gi)) { const r = at(text, m.index + m[0].length); if (r) return r }
   return at(text, 0)
 }
