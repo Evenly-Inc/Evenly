@@ -26,6 +26,7 @@ final class Screen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
   private(set) var core: Core?
   private var web: WKWebView!
   private var ready = false
+  private var saving: URL?
 
   override func viewDidLoad() {
     super.viewDidLoad()
@@ -156,11 +157,13 @@ final class Screen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
     else { return saved(false) }
     let file = FileManager.default.temporaryDirectory.appendingPathComponent((name as NSString).lastPathComponent)
     do { try text.write(to: file, atomically: true, encoding: .utf8) } catch { return saved(false) }
+    saving = file
     let picker = UIDocumentPickerViewController(forExporting: [file], asCopy: true)
     picker.delegate = self
     present(picker, animated: true)
   }
   private func saved(_ ok: Bool) { if ready { web.evaluateJavaScript("saved(\(ok))", completionHandler: nil) } }
-  func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { saved(!urls.isEmpty) }
-  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { saved(false) }
+  func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { tidy(); saved(!urls.isEmpty) }
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { tidy(); saved(false) }
+  private func tidy() { if let file = saving { try? FileManager.default.removeItem(at: file); saving = nil } } // the copy that was only there to hand over
 }

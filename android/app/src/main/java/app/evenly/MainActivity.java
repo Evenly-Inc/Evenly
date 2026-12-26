@@ -96,12 +96,21 @@ public class MainActivity extends Activity {
   @Override public void onBackPressed() { back(); }
 
   @Override protected void onActivityResult(int q, int r, Intent d) {
-    if (q == 2) { // where the backup goes. The page hears whether it is really there.
-      String text = saving; saving = null; boolean ok = false;
-      if (r == RESULT_OK && d != null && d.getData() != null && text != null) try (java.io.OutputStream o = getContentResolver().openOutputStream(d.getData())) { o.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)); ok = true; } catch (Exception ignored) {}
-      js("saved(" + ok + ")"); return;
-    }
-    if (picking != null) { picking.onReceiveValue(r == RESULT_OK && d != null && d.getData() != null ? new Uri[] { d.getData() } : null); picking = null; } }
+    if (q == 2) { String text = saving; saving = null; js("saved(" + (r == RESULT_OK && d != null && d.getData() != null && write(d.getData(), text)) + ")"); return; }
+    if (picking != null) { picking.onReceiveValue(r == RESULT_OK && d != null && d.getData() != null ? new Uri[] { d.getData() } : null); picking = null; }
+  }
+
+  // Puts a backup where someone chose. Only true when all of it is there: a storage app can still fail when the file closes.
+  // "wt" empties an older file first. Otherwise its end can stay behind the new text, and then it does not open any more.
+  private boolean write(Uri to, String text) {
+    try {
+      if (text != null) { try (java.io.OutputStream o = getContentResolver().openOutputStream(to, "wt")) { o.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)); } return true; }
+    } catch (Exception ignored) {}
+    // An empty file with the name of a backup would only mislead. Anything else stays: it can be an older backup that is still good.
+    boolean empty = false; try (java.io.InputStream i = getContentResolver().openInputStream(to)) { empty = i.read() < 0; } catch (Exception ignored) {}
+    if (empty) try { android.provider.DocumentsContract.deleteDocument(getContentResolver(), to); } catch (Exception ignored) {}
+    return false;
+  }
   @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) { core.send("{\"id\":0,\"cmd\":\"state\"}"); }
   @Override protected void onStart() { super.onStart(); core.visible(true); StayService.seen(this); StayService.again(this); }
   @Override protected void onStop() { super.onStop(); core.visible(false); }

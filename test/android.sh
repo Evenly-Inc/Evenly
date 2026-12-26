@@ -78,3 +78,15 @@ adb shell cmd statusbar collapse || true; adb shell am start -W -n $P/.MainActiv
 LEFT=$(adb shell dumpsys notification --noredact | grep -oE "NotificationRecord\(.*pkg=$P user=[^ ]* id=-?[0-9]+" | grep -oE "id=-?[0-9]+$" | sort -u)
 [ "$LEFT" = "id=1" ] && echo "ok  opening the app clears what was new" || fail "still there after opening the app: $LEFT"
 adb shell dumpsys notification --noredact | grep "mId='connected'" | grep -q "mShowBadge=false" && echo "ok  being connected gives no dot" || fail "being connected gives a dot"
+
+# A backup, through the screen of Android itself, and then opened again as on a new phone.
+reach() { for _ in $(seq 1 12); do F=$(look "$1"); Y=$(echo "$F" | cut -d' ' -f2); [ -n "$F" ] && [ "$Y" -gt $((H / 8)) ] && [ "$Y" -lt $((H * 80 / 100)) ] && return; adb shell input swipe 500 $((H * 70 / 100)) 500 $((H * 40 / 100)) 400; sleep 2; done; seen; fail "not reached: $1"; }
+adb shell "rm -f /sdcard/Download/evenly-backup-*"
+tap You; reach "Make a backup"; tap "Make a backup"; tap EditText; adb shell input text correct-horse; adb shell input keyevent 61; adb shell input text correct-horse; adb shell input keyevent 61 66; sleep 6; shot 4-backup
+S=; for _ in $(seq 1 15); do for w in SAVE Save; do F=$(look $w); [ -n "$F" ] && S=1 && break 2; done; sleep 1; done; [ -n "$S" ] || fail "Android does not ask where to keep the backup"
+adb shell input tap $(echo "$F" | cut -d' ' -f1,2); sleep 6; shot 5-backup-made
+adb shell "cat /sdcard/Download/evenly-backup-*.txt" > backup.txt || fail "no backup file"
+node -e '
+const fs=require("fs"),os=require("os"),path=require("path"),B=require("./core/backup");const d=fs.mkdtempSync(path.join(os.tmpdir(),"evenly-"))
+B.restore(d,fs.readFileSync("backup.txt","utf8"),"correct-horse");const me=JSON.parse(fs.readFileSync(path.join(d,"me.json"),"utf8"));if(me.profile.n!=="Anna"||!Object.keys(me.chats).length)throw Error("something is missing")' && echo "ok  a backup is saved, and opens again" || fail "the backup does not open"
+rm -f backup.txt
