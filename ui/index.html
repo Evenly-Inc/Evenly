@@ -159,7 +159,7 @@ function note(d) {
     U.matched = d.who;
     return render();
   }
-  const f = () => go("friends"), m = { intro: [`${n} wants you to meet ${d.other}`, f], knock: [`${n} used your code. Is it who you think?`, f], friend: [`You and ${n} are friends now`, c], in: ["You’re in", () => go(S.me.sk == "x" ? "friends" : "find")], reach: [`Through ${n}, ${d.n} ${d.n == 1 ? "person" : "people"} came within reach`, () => go("find")], noroom: [d.days > 0 ? `Someone used your code. You can let them in ${d.days == 1 ? "tomorrow" : "in " + d.days + " days"}` : "Someone used your code, but your invitations for this month are used up", f], hello: [`${n} wrote to you first`, () => go("chats")], answered: [`${n} answered you`, c], message: [`${n}: new message`, c], photo: [`${n} sent you a photo`, c], passed: [`${n} read your message and passed`], expired: [`${n} didn’t get to your message`], ended: [`${n} ended your chat`, c] }[d.kind];
+  const f = () => go("friends"), m = { intro: [`${n} wants you to meet ${d.other}`, f], knock: [`${n} used your code. Is it who you think?`, f], friend: [`You and ${n} are friends now`, c], in: ["You’re in", () => go(S.me.sk == "x" ? "friends" : "find")], reach: [`Through ${n}, ${d.n} ${d.n == 1 ? "person" : "people"} came within reach`, () => go("find")], noroom: [d.days > 0 ? `Someone used your code. You can let them in ${d.days == 1 ? "tomorrow" : "in " + d.days + " days"}` : "Someone used your code, but your invitations for this month are used up", f], hello: [`${n} answered your question`, () => go("find")], answered: [`${n} answered you`, c], message: [`${n}: new message`, c], photo: [`${n} sent you a photo`, c], passed: [`${n} read your message and passed`], expired: [`${n} didn’t get to your message`], ended: [`${n} ended your chat`, c] }[d.kind];
   if (m) toast(...m);
 }
 function put(el, html) {
@@ -268,7 +268,7 @@ const live = (p) => {
 };
 const pcard = (p, under) => `<div class="card${under ? " under" : ""}" ${under ? 'aria-hidden="true"' : `id="card" data-id="${p.id}"`}><div class="st l">Like</div><div class="st n">Pass</div>
  <div class="ph first" style="background-color:${hue(p.id)}"><div class="no">${esc(p.n[0])}</div>${p.ph[0] ? im(p.ph[0]).replace("<img", '<img style="position:absolute;top:0;left:0"') : ""}<div class="cap"><h2>${esc(p.n)}, ${p.age}</h2>${p.job ? `<p>${esc(p.job)}</p>` : ""}<div class="chips" ${under ? "" : 'id="chips"'}>${chips(p)}</div></div></div>
- ${under ? "" : `${p.warned ? '<div class="info"><p class="warn">Someone in your network had a bad experience with this person.</p></div>' : ""}<div class="info" id="live">${live(p)}</div>${p.bio ? `<div class="info"><p class="s">About me</p><p class="quote">${esc(p.bio)}</p></div>` : ""}${p.ph[1] ? `<div class="ph more">${im(p.ph[1])}</div>` : ""}<div class="info"><p class="s">Ask me, or answer this</p><p class="quote">${esc(p.q)}</p></div>${p.ph[2] ? `<div class="ph more">${im(p.ph[2])}</div>` : ""}<div class="info"><p class="s">Hoping for</p><p class="quote">${WANT[p.want]}</p><div class="tags">${p.tags.map((t) => `<span class="${S.me.tags.includes(t) ? "y" : ""}">${TAGS[t] || ""}</span>`).join("")}</div></div>${p.ph.slice(3).map((h) => `<div class="ph more">${im(h)}</div>`).join("")}<div class="info end"><button class="link" data-do="rep" data-i="${p.id}">Block ${esc(p.n)}</button></div>`}</div>`;
+ ${under ? "" : `${p.warned ? '<div class="info"><p class="warn">Someone in your network had a bad experience with this person.</p></div>' : ""}${p.ans ? `<div class="info ans"><p class="s">${esc(p.n)} answered your question</p><p class="s">${esc(S.me.q)}</p><p class="quote">${esc(p.ans)}</p><p class="s">Like ${esc(p.n)} or write back, and you can chat. Pass, and this goes away.</p></div>` : ""}<div class="info" id="live">${live(p)}</div>${p.bio ? `<div class="info"><p class="s">About me</p><p class="quote">${esc(p.bio)}</p></div>` : ""}${p.ph[1] ? `<div class="ph more">${im(p.ph[1])}</div>` : ""}<div class="info"><p class="s">Ask me, or answer this</p><p class="quote">${esc(p.q)}</p></div>${p.ph[2] ? `<div class="ph more">${im(p.ph[2])}</div>` : ""}<div class="info"><p class="s">Hoping for</p><p class="quote">${WANT[p.want]}</p><div class="tags">${p.tags.map((t) => `<span class="${S.me.tags.includes(t) ? "y" : ""}">${TAGS[t] || ""}</span>`).join("")}</div></div>${p.ph.slice(3).map((h) => `<div class="ph more">${im(h)}</div>`).join("")}<div class="info end"><button class="link" data-do="rep" data-i="${p.id}">Block ${esc(p.n)}</button></div>`}</div>`;
 const long = (ms) => {
   const m = Math.round(Math.abs(ms) / 6e4), h = Math.round(m / 60), d = Math.round(h / 24);
   return m < 90 ? m + " minutes" : h < 36 ? h + " hours" : d + " days";
@@ -287,7 +287,7 @@ function find() {
     if (C.alone && !S.others) return put(d, `<div class="none">${pulse()}<h1>Your circle starts here</h1><p>Evenly grows from friend to friend. Invite someone, and through them you’ll meet people neither of you knows yet.</p><button class="b" data-do="invite">Invite a friend</button><button class="link" data-do="enter">I got an invitation</button></div>`);
     return put(d, `<div class="none">${pulse()}${clock()}${U.swiped && !S.eligible && S.others ? `<h1>You’ve seen everyone who fits</h1><p>Come back later, or widen your settings.</p><button class="b" data-do="filters">Change who you see</button>` : S.others && !S.eligible ? `<h1>No match with your settings</h1><p>${S.others > 1 ? `There are ${S.others} people` : "There is 1 person"} of your circle in this area. Whom you look for and how far have to fit for both of you. Ages only count for whom you see yourself.</p><button class="b" data-do="filters">Change who you see</button>` : S.net.peers ? "<h1>Nobody new nearby</h1><p>Nobody else has a profile in this area yet.</p>" : "<h1>Looking for people</h1><p>Evenly lives on the phones of the people who use it. For two phones to find each other the first time, both need the app open, and at least one should be on Wi-Fi.</p>"}<button class="b o" data-do="invite">Invite a friend</button>${S.passed.length ? '<button class="link" data-do="passed">People you passed</button>' : ""}<p class="s">${U.area ? esc(U.area) + " area. " : ""}${S.net.peers ? `Connected to ${S.net.peers} ${S.net.peers > 1 ? "phones" : "phone"}` : "Not connected to anyone yet"}</p></div>`);
   }
-  const top = p.id + "|" + (l[1] ? l[1].id : "") + "|" + [p.ph, p.bio, p.q, p.tags, p.warned, p.steps, p.kb, p.n, p.age, p.job, p.want].join("|");
+  const top = p.id + "|" + (l[1] ? l[1].id : "") + "|" + [p.ph, p.bio, p.q, p.ans, p.tags, p.warned, p.steps, p.kb, p.n, p.age, p.job, p.want].join("|");
   if (U.top != p.id || d._k != top) {
     if (drag) return;
     U.top = p.id;
@@ -303,7 +303,7 @@ function find() {
     put($("live"), live(p));
     put($("chips"), chips(p));
   }
-  $("mb").textContent = "Message";
+  $("mb").textContent = p.ans ? "Answer back" : "Answer";
 }
 function leave(dir, fn) {
   U.swiped = 1;
@@ -395,9 +395,9 @@ function match(id) {
 const wrote = (c) => c.m.some((m) => m.s != "n");
 function chats() {
   const on = S.chats.filter((c) => !c.end && !c.fr), old = S.chats.filter((c) => c.end), fresh = on.filter((c) => !wrote(c)), talk = S.chats.filter((c) => !c.end && wrote(c)), n = talk.length;
-  put($("chats"), `<h1>Chats</h1>${clock()}${fresh.length ? `<section><h2>New matches</h2><div class="fresh">${fresh.map((c) => `<button id="c-${c.id}" data-do="chat" data-i="${c.id}"><span class="ring">${av(c.p)}</span><span>${esc(c.p.n)}</span></button>`).join("")}</div></section>` : ""}${S.inbox.length ? `<section><h2>Want to talk with you</h2>${S.inbox.map((h) => `<div class="req"><div class="it" style="padding:0">${av(h.p)}<div><h3>${esc(h.p.n)}, ${h.p.age}</h3><p class="s">${esc(h.p.job || WANT[h.p.want])}</p></div></div><p class="quote">${esc(h.m)}</p><div class="row"><button class="b" id="an-${h.id}" data-do="answer" data-i="${h.id}" data-w="${h.a}" >Answer</button><button class="b o" id="no-${h.id}" data-do="no" data-i="${h.id}">No, thanks</button></div></div>`).join("")}</section>` : ""}
- <section><h2>Your chats</h2>${n ? talk.map(li).join("") : `<p class="s">${fresh.length ? "Pick a new match and say something." : S.inbox.length ? "Answer someone to start a chat." : S.me.sk == "x" ? "When you or a friend writes, the chat appears here." : "When you or a friend writes, or you and someone like each other, the chat appears here."}</p>`}</section>
- ${S.sent.length ? `<section><h2>Waiting for an answer</h2>${S.sent.map((s) => `<div class="it">${av({ ...s.p, id: s.id })}<div><h3>${esc(s.p.n)}, ${s.p.age}</h3><p class="s">You wrote first</p></div></div>`).join("")}</section>` : ""}${old.length ? `<section><h2>Ended</h2>${old.map(li).join("")}</section>` : ""}`);
+  put($("chats"), `<h1>Chats</h1>${clock()}${fresh.length ? `<section><h2>New matches</h2><div class="fresh">${fresh.map((c) => `<button id="c-${c.id}" data-do="chat" data-i="${c.id}"><span class="ring">${av(c.p)}</span><span>${esc(c.p.n)}</span></button>`).join("")}</div></section>` : ""}${S.inbox.length ? `<section><h2>Answers to your question</h2><p>${S.inbox.length == 1 ? "One person" : S.inbox.length + " people"} answered your question. Their card${S.inbox.length == 1 ? " comes" : "s come"} first in Dating, with the answer on it. Like them or write back, and you can chat.</p><button class="b" data-do="tofind">Look at ${S.inbox.length == 1 ? "the card" : "the cards"}</button></section>` : ""}
+ <section><h2>Your chats</h2>${n ? talk.map(li).join("") : `<p class="s">${fresh.length ? "Pick a new match and say something." : S.inbox.length ? "Someone answered your question. Look at their card in Dating." : S.me.sk == "x" ? "When you or a friend writes, the chat appears here." : "When you or a friend writes, or you and someone like each other, the chat appears here."}</p>`}</section>
+ ${S.sent.length ? `<section><h2>You answered their question</h2>${S.sent.map((s) => `<div class="it">${av({ ...s.p, id: s.id })}<div><h3>${esc(s.p.n)}, ${s.p.age}</h3><p class="s">Your answer is on your card for them</p></div></div>`).join("")}</section>` : ""}${old.length ? `<section><h2>Ended</h2>${old.map(li).join("")}</section>` : ""}`);
 }
 const OKAY = ' <svg class="ck" viewBox="0 0 24 24" role="img" aria-label="Checked"><circle cx="12" cy="12" r="11"/><path d="M7 12.500l3.500 3.500L17 9"/></svg>';
 const li = (c, x) => {
@@ -807,7 +807,7 @@ const act = {
   },
   write() {
     const p = person(U.top);
-    sheet(`<div class="g"><div class="it" style="padding:0">${av(p)}<div><h3>Write to ${esc(p.n)}</h3><p class="s" style="white-space:normal">${busy(p)}. ${odds(p)[0]}.</p></div></div><label for="hi"><span class="quote">${esc(p.q)}</span><textarea id="hi" rows="3" maxlength="1000" placeholder="Your answer">${esc(U.draft["h" + p.id] || "")}</textarea></label><button class="b w" data-do="say" data-i="${p.id}">Send</button></div>`);
+    sheet(`<div class="g"><div class="it" style="padding:0">${av(p)}<div><h3>Answer ${esc(p.n)}</h3><p class="s" style="white-space:normal">${busy(p)}. ${odds(p)[0]}.</p></div></div><label for="hi"><span class="quote">${esc(p.q)}</span><textarea id="hi" rows="3" maxlength="1000" placeholder="Your answer">${esc(U.draft["h" + p.id] || "")}</textarea></label><p class="s" style="white-space:normal">${p.ans ? `${esc(p.n)} answered your question. Answer theirs and you can chat.` : `${esc(p.n)} sees your answer on your card. You can chat when ${esc(p.n)} likes you or answers back.`}</p><button class="b w" data-do="say" data-i="${p.id}">Send</button></div>`);
     $("hi").focus();
   },
   async say(i) {
@@ -887,6 +887,9 @@ const act = {
   wrap() {
     shut();
     tell("wrap", U.cur);
+  },
+  tofind() {
+    go("find");
   },
   pick() {
     U.pick = "chat";
