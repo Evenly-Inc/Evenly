@@ -1,8 +1,9 @@
 // A backup: everything that matters comes back on another phone, and without the password nothing does.
 const fs = require('fs'); const os = require('os'); const path = require('path'); const assert = require('assert')
-const Room = require('../core/room'); const B = require('../core/backup'); const ok = (m) => console.log('  ok ', m)
+const createTestnet = require('hyperdht/testnet'); const Room = require('../core/room'); const B = require('../core/backup'); const ok = (m) => console.log('  ok ', m)
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'backup-')); const now = Date.now()
 const make = (dir) => new Room({ dir, now: () => now, swarm: { bootstrap: [] } })
+const until = async (what, f, ms = 30000) => { const t = Date.now(); for (;;) { const v = f(); if (v) return v; if (Date.now() - t > ms) throw Error('timed out: ' + what); await new Promise(resolve => setTimeout(resolve, 50)) } }
 const PIC = 'data:image/jpeg;base64,' + Buffer.from('a photo of Nora').toString('base64')
 
 async function main () {
@@ -23,9 +24,27 @@ async function main () {
   const d2 = tmp(); assert.throws(() => B.restore(d2, file, 'wrong password'), /did not work/); assert(!fs.existsSync(path.join(d2, 'me.json')))
   B.restore(d2, file, ' correct horse battery ', now + 5); const b = make(d2)
   assert.strictEqual(b.me.id, a.me.id); assert.deepStrictEqual(b.S.profile, a.S.profile); assert.deepStrictEqual(b.S.friends, a.S.friends); assert.deepStrictEqual(b.S.blocked, a.S.blocked); assert.deepStrictEqual(b.S.skipped, a.S.skipped)
-  assert.deepStrictEqual(b.S.chats[chat], a.S.chats[chat]); assert.strictEqual(fs.readFileSync(path.join(d2, 'pics', pic), 'utf8'), fs.readFileSync(path.join(d1, 'pics', pic), 'utf8'))
+  const was = a.S.chats[chat]; const is = b.S.chats[chat]; assert.deepStrictEqual(is.m, [{ s: 'me', m: 'Hello there', t: now }]); assert.deepStrictEqual(is.old, was.ks); assert(is.ks.length === 1 && !was.ks.includes(is.ks[0])); assert.deepStrictEqual([is.in, is.out, is.re], [0, 0, now + 5]); assert.strictEqual(fs.readFileSync(path.join(d2, 'pics', pic), 'utf8'), fs.readFileSync(path.join(d1, 'pics', pic), 'utf8'))
   ok('on another phone the same person comes back, with profile, photo, friends, chats and blocks')
-  assert.deepStrictEqual(b.S.invites, [{ s: '44'.repeat(16), t: now, who: friend, at: now }]); assert.strictEqual(b.S.restored, now + 5); ok('codes that were still open are gone, and the phone remembers that it came from a backup')
-  for (const d of [d1, d2]) fs.rmSync(d, { recursive: true, force: true }); console.log('backup: all passed'); process.exit(0)
+  assert.deepStrictEqual(b.S.invites, [{ s: '44'.repeat(16), t: now, who: friend, at: now }]); assert.strictEqual(b.S.restored, now + 5); assert(!('since' in b.S)); ok('codes that were still open are gone, the phone remembers that it came from a backup, and it collects people again from the start')
+  for (const d of [d1, d2]) fs.rmSync(d, { recursive: true, force: true })
+
+  /* with real phones: chats go on after a backup was put back */
+  const net = await createTestnet(10); const root = tmp(); const all = []
+  const live = (n, d = n) => { const r = new Room({ dir: path.join(root, d), fast: 6, swarm: { bootstrap: net.bootstrap }, onevent: (e, x) => { if (e === 'note' && x.kind === 'knock') r.accept(x.who) } }); all.push(r); return r }
+  const prof = (n, g, sk) => ({ n, age: 30, g, sk, want: 0, tags: [1], job: '', q: 'What do you cook?', bio: '', photos: [] }); const has = (r, who, text) => r.S.chats[who]?.m.some(x => x.m === text)
+  const Max = live('Max'); await Max.signup(prof('Max', 'm', 'x'), 'x1'); const join = async (n, g, sk) => { const r = live(n); await r.signup(prof(n, g, sk), 'x1', Max.invite()); await until(n, () => r.inside()); return r }
+  const Anna = await join('Anna', 'w', 'm'); const Ben = await join('Ben', 'm', 'w'); const A = Anna.me.id; const Bn = Ben.me.id; const M = Max.me.id
+  await until('see', () => Ben.state().people.some(p => p.id === A) && Anna.store.has('p:' + Bn)); await Ben.hello(A, 'Hi'); const first = await until('first', () => Object.values(Anna.S.inbox)[0]); Anna.answer(first.id, 'Hello Ben'); await until('answer', () => has(Ben, A, 'Hello Ben'))
+  await until('friends', () => Max.S.chats[A] && Anna.S.chats[M]); await Max.say(A, 'Welcome'); await until('welcome', () => has(Anna, M, 'Welcome')); Max.checked(A, true); assert(Max.S.friends[A].sure)
+  const text = B.make(Anna, 'correct horse battery')
+  await Ben.say(A, 'After one'); await Anna.say(Bn, 'After two'); await Ben.say(A, 'After three'); await until('after', () => has(Anna, Bn, 'After three') && has(Ben, A, 'After two') && !Object.keys(Ben.S.chats[A].box).length) // the backup is now behind
+  await Anna.close(); await until('gone', () => !Ben.direct(A) && !Max.direct(A)); await Ben.say(A, 'While you were away'); await Max.say(A, 'Lost your phone?')
+  B.restore(path.join(root, 'new'), text, 'correct horse battery'); const Anna2 = live('Anna', 'new'); await Anna2.open(); assert.strictEqual(Anna2.me.id, A)
+  await until('Ben hears', () => Ben.S.chats[A].m.some(x => /put back a backup/.test(x.m))); await until('waiting ones', () => has(Anna2, Bn, 'While you were away') && has(Anna2, M, 'Lost your phone?')); ok('after a backup is put back, what was still waiting arrives')
+  await Anna2.say(Bn, 'I am back'); await Ben.say(A, 'Good to see you'); await until('both ways', () => has(Ben, A, 'I am back') && has(Anna2, Bn, 'Good to see you')); assert.strictEqual(Ben.S.chats[A].m.filter(x => x.m === 'While you were away').length, 1); ok('and the chat goes on in both directions')
+  await until('Max hears', () => Max.S.chats[A].m.some(x => /Compare your numbers again/.test(x.m))); assert(!Max.S.friends[A].sure); assert(Max.S.friends[A]); ok('a friend hears it, and has to compare numbers again')
+  await until('letters done', () => Object.values(Anna2.S.chats).every(x => !x.again || x.again.done)); const old = Ben.S.chats[A].re; Ben._restarted({ pk: A, ck: 'ee'.repeat(32), t: old - 1 }); assert.notStrictEqual(Ben.S.chats[A].ks[0], 'ee'.repeat(32)); ok('an old letter can not turn a chat back')
+  for (const r of all) await r.close(); await net.destroy(); fs.rmSync(root, { recursive: true, force: true }); console.log('backup: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })
