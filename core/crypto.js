@@ -1,7 +1,7 @@
 // Small, boring wrappers around libsodium and noble-post-quantum. No home-made primitives.
 const sodium = require('sodium-universal')
 const b4a = require('b4a')
-const { ml_dsa44 } = require('@noble/post-quantum/ml-dsa.js')
+const { ml_dsa44 } = require('./vendor/ml-dsa') // @noble/post-quantum as a plain file, see tools/vendor.js
 
 const hex = (b) => b4a.toString(b, 'hex')
 const unhex = (s) => b4a.from(s, 'hex')

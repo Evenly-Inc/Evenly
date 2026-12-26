@@ -31,6 +31,23 @@ async function main () {
   const C = Carl.me.id; Max.warn(C); await until('Dan hears', () => Dan.S.heard[Max.me.id]?.it.some(x => x[0] === C)); assert(!Max.shown(C) && !Max.S.friends[C])
   Max.unblock(C); assert(Max.shown(C)); await until('taken back', () => !Dan.S.heard[Max.me.id].it.some(x => x[0] === C)); ok('unblocking takes a warning back, also at your friends')
   await Carl.addFriend(Max.invite()); await until('asks to be friends', () => Max.state().circle.knocks.some(k => k.id === C)); const left = Max.state().circle.left; assert.strictEqual(Max.state().circle.knocks.find(k => k.id === C).nw, 0); Max.accept(C); assert.strictEqual(Max.state().circle.left, left); await until('friends again', () => Max.S.friends[C]?.ok && Carl.S.friends[Max.me.id]?.ok); await Carl.say(Max.me.id, 'Hi again'); await until('chat again', () => Max.S.chats[C].m.at(-1).m === 'Hi again'); ok('and you can become friends again with a code')
+
+  /* closing the app at the moment you become friends */
+  Max.strict = 0; const Gus = make('Gus'); const G = await new Promise((resolve, reject) => { const make = Gus._friendLetters; Gus._friendLetters = function () { make.call(this); if (!this.S.friends[Max.me.id] || this.closed) return; this.close().then(() => resolve(this.me.id), reject) }; Gus.signup(prof('Gus', 'm', 'x'), 'x1', Max.invite()).catch(reject) })
+  const file = path.join(root, 'Gus', 'me.json'); const saved = JSON.parse(fs.readFileSync(file)); assert(saved.friends[Max.me.id] && !saved.friends[Max.me.id].g); assert(!('busy' in saved.friends[Max.me.id]))
+  saved.friends[Max.me.id].busy = 1; fs.writeFileSync(file, JSON.stringify(saved)) // an earlier version left this behind
+  const Gus2 = make('Gus'); await Gus2.open(); await until('friends after all', () => Max.S.friends[G]?.ok && Gus2.S.friends[Max.me.id]?.ok); ok('closing the app while you become friends does not leave it one-sided')
+
+  /* closing the app at the moment you write or like someone */
+  const Hal = await join('Hal', 'm', 'w'); const Ian = await join('Ian', 'm', 'w'); for (const r of [Hal, Ian]) await until('see', () => r.state().people.some(p => p.id === A) && Anna.store.has('p:' + r.me.id))
+  Hal.hello(A, 'Hi, I am Hal'); await Hal.close(); Ian.glance(A); await Ian.close(); assert(!Hal.S.sent[A].id && Ian.S.glances[A].todo)
+  const Hal2 = make('Hal'); await Hal2.open(); await until('the message', () => Object.values(Anna.S.inbox).some(h => h.a === Hal.me.id && h.m === 'Hi, I am Hal')); const Ian2 = make('Ian'); await Ian2.open(); await until('the like', () => Anna.S.liked[Ian.me.id])
+  await until('settled', () => Hal2.S.sent[A].id && !Ian2.S.glances[A].todo); const made = [...Hal2.of('h')].length; Hal2._tick(); Ian2._tick(); await new Promise(resolve => setTimeout(resolve, 1000)); assert.strictEqual([...Hal2.of('h')].length, made); ok('closing the app while you send does not lose a first message or a like')
+
+  /* my own no stays until I take it back */
+  const Jan = await join('Jan', 'm', 'w'); const J = Jan.me.id; const sees = (id) => Anna.state().people.some(p => p.id === id); await until('Anna sees Jan', () => sees(J)); Anna.skip(J); assert(!sees(J)); const list = () => Anna.state().passed.map(p => p.id); assert(list().includes(J))
+  Anna.S.skipped[J] -= 40 * 864e5; assert(!Anna.people().tonight.some(p => p.id === J), 'came back by itself')
+  assert(Jan.state().people.some(p => p.id === A)); Anna.unskip(J); assert(sees(J)); assert(!list().includes(J)); ok('someone you passed stays away until you choose to see them again, and never hears of it')
   for (const r of all) await r.close(); await net.destroy(); console.log('copy: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })

@@ -18,6 +18,7 @@ const PROOF = 15 // milliseconds of checking at a time
 const FRAME = 4 * 1024 * 1024
 const PHOTO = 400 * 1024 // in a chat
 const PIC = 170 * 1024 // on a profile
+const PIECE = 1024 * 1024 // read and write the storage in parts of this size
 const PIC_SPACE = 80 * 1024 * 1024 // most that other people's photos may take up here
 const JPEG = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/
 
@@ -45,6 +46,7 @@ class Room {
     this.orphans = new Map() // person -> records that arrived before their profile
     this.letters = new Map() // sealed records for me whose sender is not known yet
     this.asked = new Map() // photo hash -> waiting requests
+    this.writing = new WeakSet() // what a letter is being made for now: a friend, a first message or a like. Never saved: after a restart it has to be made again
     this.dirty = false
     this.closed = false
     this.timers = new Set()
@@ -73,26 +75,42 @@ class Room {
     if (!this.dirty) return
     this.dirty = false; const p = path.join(this.dir, 'room.log'); const all = !this._lines || this._lines > 2 * this.store.size + 500
     if (all) { this._wrote = new Set(); this._lines = 0 }
-    let out = ''; const put = (x) => { out += JSON.stringify(x) + '\n'; this._lines++ }
+    const to = all ? p + '.tmp' : p; if (all) fs.writeFileSync(to, '') // written in pieces, so it is never in memory as a whole
+    let out = ''; const put = (x) => { out += JSON.stringify(x) + '\n'; this._lines++; if (out.length > PIECE) { fs.appendFileSync(to, out); out = '' } }
     for (const key of all ? this.store.keys() : this.fresh) {
       const e = this.store.get(key); if (!e) continue
-      if (!e.r.keys) { put({ r: e.r, d: e.deep }); continue }
+      if (!e.r.keys) { put({ i: e.id, r: e.r, d: e.deep }); continue }
       const h = c.keyHash(e.r.keys); if (!this._wrote.has(h)) { this._wrote.add(h); put({ h, keys: e.r.keys }) }
-      put({ r: { ...e.r, keys: h }, d: e.deep })
+      put({ i: e.id, r: { ...e.r, keys: h }, d: e.deep })
     }
     this.fresh.clear()
-    if (all) { fs.writeFileSync(p + '.tmp', out); fs.renameSync(p + '.tmp', p) } else if (out) fs.appendFileSync(p, out)
+    if (out) fs.appendFileSync(to, out)
+    if (all) fs.renameSync(to, p)
+  }
+
+  // The lines of a file, a piece at a time.
+  * _read (f) {
+    let fd; try { fd = fs.openSync(path.join(this.dir, f), 'r') } catch { return }
+    try {
+      const buf = b4a.alloc(PIECE); let rest = null
+      for (;;) {
+        const n = fs.readSync(fd, buf, 0, PIECE, -1); if (!n) break
+        const now = rest ? b4a.concat([rest, buf.subarray(0, n)]) : buf.subarray(0, n); const end = b4a.lastIndexOf(now, 10) + 1 // whole lines only, so no letter is cut in half
+        if (end) yield * b4a.toString(now.subarray(0, end), 'utf8').split('\n')
+        rest = b4a.from(now.subarray(end))
+      }
+      if (rest?.byteLength) yield b4a.toString(rest, 'utf8')
+    } finally { fs.closeSync(fd) }
   }
 
   _loadRoom () {
-    let text; try { text = fs.readFileSync(path.join(this.dir, 'room.log'), 'utf8') } catch { return }
     const ring = new Map(); this._wrote = new Set(); this._lines = 0
-    for (const l of text.split('\n')) {
+    for (const l of this._read('room.log')) {
       let x; try { x = JSON.parse(l) } catch { continue }
       this._lines++
-      if (x.h) { ring.set(x.h, x.keys); this._wrote.add(x.h); continue }
+      if (x.h) { if (c.keyHash(x.keys) === x.h) { ring.set(x.h, x.keys); this._wrote.add(x.h) } continue }
       if (x.r.keys) x.r.keys = ring.get(x.r.keys)
-      if (this.put(x.r, null, true, R.TRUST) === 'new' && x.d) { const e = this.store.get(R.keyOf(x.r, c.idOf(x.r))); if (e) e.deep = 1 }
+      const id = x.i || c.idOf(x.r); if (this.put(x.r, null, true, R.TRUST, id) === 'new' && x.d) { const e = this.store.get(R.keyOf(x.r, id)); if (e) e.deep = 1 }
     }
     this.fresh.clear(); this.dirty = false
   }
@@ -150,6 +168,7 @@ class Room {
       this.publishCard(); await this.publishProfile()
       this.newDay(); this.publishSheet(); this._doors(); await this._ask()
       this._readInbox()
+      this._friendLetters(); this._unsent()
       this._resend(true)
     }
     if (this.asleep) this._power(true)
@@ -200,7 +219,7 @@ class Room {
 
   _connection (stream) {
     if (this.closed) { stream.on('error', () => {}); return stream.destroy() } // someone found us while we were leaving
-    const con = { stream, buf: [], len: 0, bad: 0, budget: 12000, pics: 0, chats: new Set(), pk: c.hex(stream.remotePublicKey), known: new Set() }
+    const con = { stream, buf: [], len: 0, bad: 0, budget: 12000, pics: 0, photos: new Set(), chats: new Set(), pk: c.hex(stream.remotePublicKey), known: new Set() }
     this.conns.add(con)
     stream.setKeepAlive?.(15000)
     stream.on('error', () => {})
@@ -249,8 +268,10 @@ class Room {
       }
       if (m.e) this.sync.got(con)
     } else if (m.a === 'want' && c.isHex(m.h, 32)) { // a photo that some profile names
-      if (con.pics > 200) return
-      const d = this._pic(m.h); if (d) { con.pics++; this._send(con, { a: 'pic', h: m.h, d }) }
+      if (con.pics > 200 || con.photos.has(m.h)) return
+      const give = (d) => { con.photos.delete(m.h); if (d && this.conns.has(con) && con.pics <= 200) { con.pics++; this._send(con, { a: 'pic', h: m.h, d }) } }
+      const d = this._pic(m.h); if (d) give(d)
+      else if (!m.on && [...this.of('p')].some(k => this.get(k).ph.includes(m.h))) { con.budget -= 20; con.photos.add(m.h); this.img(m.h, con).then(give) } // those two may not reach each other. One step only, so a question never goes round
     } else if (m.a === 'pic' && c.isHex(m.h, 32)) { if (this.asked.has(m.h) && !this._keepPic(m.h, m.d)) con.bad++ } else if (m.a === 'here' && this.me && Array.isArray(m.t)) { // direct line for a chat
       for (const who in this.S.chats) {
         if (this.keysOf(who).some(k => m.t.includes(this._here(k, con.pk))) && !con.chats.has(who)) { con.chats.add(who); this._announceChats(con); this._resend(false, who); this.changed() }
@@ -268,15 +289,15 @@ class Room {
     if (this.me && !this.closed) {
       const p = this.get('p:' + this.me.id)
       if (!p || p.t < now - 3 * DAY) this.publishProfile()
-      this.newDay(); this.publishSheet(); this.publishCard(); this._ask(); this._knocks(); this._doors(); this._letters(); this._friendLetters(); this._meets(); this._grown(); this.publishWarnings(); this._readInbox(); this._resend(false); this._expireSent()
+      this.newDay(); this.publishSheet(); this.publishCard(); this._ask(); this._knocks(); this._doors(); this._letters(); this._friendLetters(); this._unsent(); this._meets(); this._grown(); this.publishWarnings(); this._readInbox(); this._resend(false); this._expireSent()
     }
     if (now - (this._savedAt || 0) > 3e5 / this.fast) { this._savedAt = now; this.saveRoom() }
     this.changed(true); this._carryPhotos(); this._search()
   }
 
   /* ---------- shared storage ---------- */
-  put (r, from, quiet, how) {
-    let id; try { id = c.idOf(r) } catch { return 'bad' }
+  put (r, from, quiet, how, id) { // id: only when it is already known, from my own disk
+    try { id = id || c.idOf(r) } catch { return 'bad' }
     if (this.ids.has(id)) return 'have'
     const ok = R.valid(r, this.rm, this.now(), (pk) => this.keysFor(pk), how ?? (from ? R.QUICK : R.FULL))
     if (!ok) return r && r.t < this.now() - (R.TTL[r.k] || 0) ? 'old' : 'bad'
@@ -366,11 +387,9 @@ class Room {
   linked (id) { const a = this.chainOf(this.me.id); const b = this.chainOf(id); return !!a && !!b && a[a.length - 1] === b[b.length - 1] }
   keysFor (id) { return this.get('f:' + id)?.keys }
   // Handshakes between me and everyone else. Worked out again whenever a friendship or an invitation is added or ends.
-  dist () {
-    const C = this.circle()
-    if (!C.dist) { const cards = new Map(); for (const k of this.of('f')) { const r = this.get(k); cards.set(r.pk, new Set(r.fr)) } C.dist = C.g.distances(this.me.id, cards) }
-    return C.dist
-  }
+  dist () { const C = this.circle(); if (!C.dist) C.dist = C.g.distances(this.me.id, this._cards(C)); return C.dist }
+  shares () { const C = this.circle(); if (!C.shares) C.shares = C.g.shares(this.me.id, this._cards(C), this.dist()); return C.shares }
+  _cards (C) { if (!C.cards) { C.cards = new Map(); for (const k of this.of('f')) { const r = this.get(k); C.cards.set(r.pk, new Set(r.fr)) } } return C.cards }
 
   steps (id) { return this.dist().get(id) ?? Infinity }
 
@@ -503,7 +522,7 @@ class Room {
 
   /* ---------- friends ---------- */
   _befriend (id) {
-    if (!this.S.friends[id]) { this.S.friends[id] = { t: this.now(), ck: c.hex(c.random(32)) }; this.S.grow = { who: id, t: this.now(), was: this._within().at(this.S.prefs.steps - 1) }; this.save(); this.publishCard(); this.sync.again() }
+    if (!this.S.friends[id]) { this.S.friends[id] = { t: this.now(), ck: c.hex(c.random(32)) }; this.S.grow = { who: id, t: this.now(), was: this._within().at(this.S.prefs.steps - 1) }; this.save(); this.publishCard(); this.sync.again(true) }
     this._friendLetters()
   }
 
@@ -524,10 +543,10 @@ class Room {
   // Two friends exchange a signed letter with a fresh key, so nobody who saw the code can read along.
   _friendLetters () {
     for (const id in this.S.friends) {
-      const f = this.S.friends[id]; const keys = this.keysFor(id); if (!keys || f.busy || (f.g && f.g.t > this.now() - 7 * DAY)) continue
-      f.busy = 1; const pre = c.hex(c.random(32)); const letter = c.sign({ k: 'friend', pk: this.me.id, to: id, ck: f.ck, nk: this.S.nk, pre, t: this.now() }, this.me)
+      const f = this.S.friends[id]; const keys = this.keysFor(id); if (!keys || this.writing.has(f) || (f.g && f.g.t > this.now() - 7 * DAY)) continue
+      this.writing.add(f); const pre = c.hex(c.random(32)); const letter = c.sign({ k: 'friend', pk: this.me.id, to: id, ck: f.ck, nk: this.S.nk, pre, t: this.now() }, this.me)
       c.work({ k: 'g', rm: '*', t: this.now(), tag: R.tagOf(pre), hint: c.hint(id, nightOf(this.now())), box: c.seal(letter, keys) }, R.BITS.g).then(g => {
-        delete f.busy; if (this.closed || !this.S) return
+        this.writing.delete(f); if (this.closed || !this.S) return
         f.g = g; f.pre = pre; this.save(); this.put(g); for (const con of this.conns) this._send(con, { a: 'r', r: [g] })
       })
     }
@@ -569,14 +588,13 @@ class Room {
       this.S.looks.push([r.t, id]); this.S.looks = this.S.looks.filter(x => x[0] > this.now() - 7 * DAY); this.save(); this._delivered(m.pre); return
     }
     if (m.to !== this.me.id || !c.isHex(m.pk, 32) || !['like', 'friend'].includes(m.k)) return
+    // A friend letter only counts after I said yes. Until then it waits: my chain, or the introduction, may still be on its
+    // way. This comes before the slow check, so letters nobody asked for cost next to nothing.
+    if (m.k === 'friend' && !this.S.friends[m.pk] && (this.S.intros?.[m.pk] || !this.S.adds.some(a => a.to === m.pk))) { this._aside(id, r); return }
     const keys = this.keysFor(m.pk)
-    if (!keys) { if (this.letters.size < 500) this.letters.set(id, r); return }
+    if (!keys) { this._aside(id, r); return }
     if (!c.verify(m, keys) || !c.isHex(m.ck, 32) || R.tagOf(m.pre || '') !== r.tag || this.S.blocked.includes(m.pk)) return
     if (m.k === 'like') { this.S.liked[m.pk] = { t: r.t, ck: m.ck }; this.save(); this._delivered(m.pre); this._checkGlance(m.pk); return }
-    const add = this.S.adds.some(a => a.to === m.pk)
-    if (!this.S.friends[m.pk] && m.pk === this.S.by && !this.S.chain.length) { this.letters.set(id, r); return } // my own chain is still arriving
-    if (this.S.intros?.[m.pk]) { this.letters.set(id, r); return } // I still have to say yes
-    if (!this.S.friends[m.pk] && !add) return // I did not ask for this
     this.S.adds = this.S.adds.filter(a => a.to !== m.pk); this._befriend(m.pk); const f = this.S.friends[m.pk]; this._delivered(m.pre)
     f.n = this.name(m.pk); if (c.isHex(m.nk, 16)) f.nk = m.nk; this._deep('f:' + m.pk); const first = !f.ok; f.ok = 1; const ch = this.S.chats[m.pk]
     if (ch && !ch.end) { ch.fr = 1; this._addKey(m.pk, m.ck); this._addKey(m.pk, f.ck); this.publishSheet() } else if (first || !ch) { this._startChat(m.pk, [{ s: 'n', m: 'You’re friends now.' }], [f.ck, m.ck], 1) }
@@ -584,6 +602,8 @@ class Room {
     this._doors(); this.save(); this.changed()
   }
 
+  // Looked at again when I make a friend. The oldest ones give way, so a pile of unasked letters cannot keep others out.
+  _aside (id, r) { this.letters.delete(id); this.letters.set(id, r); while (this.letters.size > 500) this.letters.delete(this.letters.keys().next().value) }
   _letters () { const l = [...this.letters]; this.letters.clear(); for (const [id, r] of l) if (this.ids.has(id)) this._letter(r, id) }
   _delivered (pre) { const d = { k: 'd', rm: this.rm, t: this.now(), pre }; this.later(0, () => { if (!this.store.has('d:' + R.tagOf(pre))) this.put(d) }) }
 
@@ -629,10 +649,22 @@ class Room {
     if (this.S.sent[to]) throw Error('You already wrote to them.')
     this.S.started.push(this.now()); delete this.S.no[to]; const ck = c.hex(c.random(32)); this.S.sent[to] = { id: null, t: this.now(), text, p: slim(p), ck }
     this.save(true); this.changed()
-    const letter = c.sign({ k: 'hello', pk: this.me.id, to, m: text, ck, t: this.now() }, this.me)
+    await this._hello(to); this.publishSheet()
+  }
+
+  // Without an id the letter was not made yet. The app may close in between, so this can also happen after a restart.
+  async _hello (to) {
+    const s = this.S.sent[to]; if (this.writing.has(s)) return
+    this.writing.add(s); const letter = c.sign({ k: 'hello', pk: this.me.id, to, m: s.text, ck: s.ck, t: this.now() }, this.me)
     const r = await c.work(this.rec({ k: 'h', to, box: c.seal(letter, this.keysFor(to)) }), R.BITS.h)
-    if (this.S.sent[to]) this.S.sent[to].id = c.idOf(r)
-    this.save(); this.put(r); this.publishSheet()
+    this.writing.delete(s); if (this.closed) return
+    s.id = c.idOf(r); this.put(r); this.saveRoom(); this.save(); this._readInbox()
+  }
+
+  _unsent () {
+    const there = (id) => this.get('p:' + id) && this.shown(id) && this.sure(id)
+    for (const to in this.S.sent) if (!this.S.sent[to].id && there(to)) this._hello(to)
+    for (const who in this.S.glances) if (this.S.glances[who].todo && there(who)) this._glance(who)
   }
 
   async look (who) {
@@ -646,15 +678,21 @@ class Room {
   // A like is a signed letter that only the other phone can open. That phone keeps it to itself until it is returned.
   async glance (who) {
     const p = this.get('p:' + who); if (this.S.chats[who] || !p || !this.sure(who)) return
-    const ck = c.hex(c.random(32)); const pre = c.hex(c.random(32)); delete this.S.no[who]; this.S.glances[who] = { t: this.now(), ck }; this.save(); this.changed()
-    const letter = c.sign({ k: 'like', pk: this.me.id, to: who, ck, pre, t: this.now() }, this.me)
-    this.put(await c.work(this.rec({ k: 'g', tag: R.tagOf(pre), hint: c.hint(who, nightOf(this.now())), box: c.seal(letter, this.keysFor(who)) }), R.BITS.g))
-    this._checkGlance(who)
+    delete this.S.no[who]; this.S.glances[who] = { t: this.now(), ck: c.hex(c.random(32)), todo: 1 }; this.save(); this.changed()
+    return this._glance(who)
+  }
+
+  async _glance (who) {
+    const g = this.S.glances[who]; if (this.writing.has(g)) return
+    this.writing.add(g); const pre = c.hex(c.random(32)); const letter = c.sign({ k: 'like', pk: this.me.id, to: who, ck: g.ck, pre, t: this.now() }, this.me)
+    const r = await c.work(this.rec({ k: 'g', tag: R.tagOf(pre), hint: c.hint(who, nightOf(this.now())), box: c.seal(letter, this.keysFor(who)) }), R.BITS.g)
+    this.writing.delete(g); if (this.closed) return
+    delete g.todo; this.put(r); this.saveRoom(); this.save(); this._checkGlance(who)
   }
 
   _checkGlance (who) {
     const a = this.S.glances[who]; const b = this.S.liked[who]
-    if (!a || !b || this.S.chats[who] || !this.shown(who)) return
+    if (!a || a.todo || !b || this.S.chats[who] || !this.shown(who)) return
     this._startChat(who, [{ s: 'n', m: 'You like each other.' }], [a.ck, b.ck]); this.note('glance', who)
   }
 
@@ -697,6 +735,7 @@ class Room {
         bad(); continue
       }
       if (!this.shown(a) || this.S.chats[a] || this.S.no[a]) { this._closeHello(id, 'n'); continue }
+      if (this.S.sent[a] && !this.S.sent[a].id) continue // mine is still being made, and they need it too
       if (this.S.sent[a]) { // you both said hello
         const mine = this.S.sent[a]; delete this.S.sent[a]
         this._closeHello(id, 'a'); this._startChat(a, [{ s: 'n', m: 'You both wrote first.' }, { s: 't', m: m.m.slice(0, 1000), t: r.t }, { s: 'm', m: mine.text, t: mine.t }], [m.ck, mine.ck]); this.note('answered', a); continue
@@ -721,7 +760,7 @@ class Room {
     if (text) this.say(h.a, text)
   }
 
-  pass (id) { if (!this.S.inbox[id]) return; const h = this.S.inbox[id]; this.S.passed[h.a] = this.S.no[h.a] = this.now(); this._closeInbox(h, 'n'); this.save(); this.changed() }
+  pass (id) { if (!this.S.inbox[id]) return; const h = this.S.inbox[id]; this._skipped(h.a); this.S.no[h.a] = this.now(); this._closeInbox(h, 'n'); this.save(); this.changed() }
   _expireSent () { for (const w in this.S.glances) if (this.S.glances[w].t < this.now() - 60 * DAY) delete this.S.glances[w]
     for (const w in this.S.liked) if (this.S.liked[w].t < this.now() - 60 * DAY) delete this.S.liked[w]
     for (const to in this.S.sent) if (this.S.sent[to].t < this.now() - 14 * DAY) { delete this.S.sent[to]; this.S.passed[to] = this.now(); this.note('expired', to); this.save() } }
@@ -729,7 +768,7 @@ class Room {
   /* ---------- chats: end-to-end encrypted, direct when both are online ---------- */
   _startChat (who, m, ks, fr) {
     this.S.chats[who] = { fr: fr ? 1 : 0, ks: [...ks].sort(), m, out: 0, in: 0, un: 1, t: this.now(), end: 0, box: {}, p: slim(this.get('p:' + who) || this.S.sent[who]?.p || this.get('f:' + who)) }
-    delete this.S.sent[who]; delete this.S.glances[who]; delete this.S.liked[who]
+    delete this.S.sent[who]; delete this.S.glances[who]; delete this.S.liked[who]; delete this.S.skipped?.[who]
     for (const id in this.S.inbox) if (this.S.inbox[id].a === who) this._closeInbox(this.S.inbox[id], 'a')
     this.save(); this._expect(who); this._meet(who); this.publishSheet(); this.changed()
     this._mails()
@@ -835,8 +874,10 @@ class Room {
     ch.m.push({ s: 't', p: this._keepPhoto(b.p), t: this.now() }); ch.un = (ch.un || 0) + 1; this.save(); this.note('photo', m.who); this.changed()
   }
 
-  skip (who) { this.S.passed[who] = this.now(); this.save(); this.changed() }
-  unskip (who) { delete this.S.passed[who]; this.save(); this.changed() }
+  // My own no stays until I take it back, so the same people do not return to be passed again. It never leaves this phone.
+  _skipped (who) { (this.S.skipped = this.S.skipped || {})[who] = this.now() }
+  skip (who) { this._skipped(who); this.save(); this.changed() }
+  unskip (who) { delete this.S.skipped?.[who]; delete this.S.passed[who]; delete this.S.no[who]; this.save(); this.changed() }
   more (who) { this._pages = this._pages || {}; this._pages[who] = (this._pages[who] || PAGE) + PAGE; this.changed() } // older messages
   hide (who) { this.S.hidden[who] = 1; this.save(); this.changed() }
   unhide (who) { delete this.S.hidden[who]; this.save(); this.changed() }
@@ -845,7 +886,7 @@ class Room {
 
   // Takes back a block, and the warning if there was one: friends get a new list without it. A chat that ended stays ended.
   unblock (who) {
-    this.S.blocked = this.S.blocked.filter(x => x !== who); for (const x of [this.S.names, this.S.warn, this.S.no, this.S.passed]) if (x) delete x[who]
+    this.S.blocked = this.S.blocked.filter(x => x !== who); for (const x of [this.S.names, this.S.warn, this.S.no, this.S.passed, this.S.skipped]) if (x) delete x[who]
     this._shade = null; this.save(); this._knocks(); this.publishWarnings(); this.changed()
   }
 
@@ -886,12 +927,13 @@ class Room {
     return rest
   }
 
-  img (h) { // from this phone, or from whichever phone nearby has it
+  // From this phone, or from whichever phone nearby has it. con: the line of the phone that wants it, when it is not for me.
+  img (h, con) {
     if (!c.isHex(h, 32)) return null
     const d = this._pic(h); if (d) return d
     return new Promise(resolve => {
-      const all = [...this.conns].filter(x => x.hi); push(this.asked, h, resolve)
-      const next = () => { if (!this.asked.has(h)) return; const some = all.splice(0, 3); if (!some.length) { this.later(15000, () => { for (const done of this.asked.get(h) || []) done(null); this.asked.delete(h) }); return } for (const con of some) this._send(con, { a: 'want', h }); this.later(4000, next) }
+      const all = [...this.conns].filter(x => x.hi && x !== con); push(this.asked, h, resolve)
+      const next = () => { if (!this.asked.has(h)) return; const some = all.splice(0, 3); if (!some.length) { this.later(15000, () => { for (const done of this.asked.get(h) || []) done(null); this.asked.delete(h) }); return } for (const x of some) this._send(x, con ? { a: 'want', h, on: 1 } : { a: 'want', h }); this.later(4000, next) }
       next()
     })
   }
@@ -932,7 +974,7 @@ class Room {
     if (this._draws?.n !== night) this._draws = { n: night, m: new Map() }
     for (const k of this.of('p')) {
       const r = this.get(k); if (r.pk === this.me.id) continue
-      if (!this.shown(r.pk) || this.S.hidden[r.pk] || this.S.chats[r.pk] || this.S.sent[r.pk] || this.S.friends[r.pk] || wrote.has(r.pk) || this.S.glances[r.pk] || (this.S.passed[r.pk] || 0) > this.now() - 14 * DAY || this.S.chats[r.pk]?.end) continue
+      if (!this.shown(r.pk) || this.S.hidden[r.pk] || this.S.chats[r.pk] || this.S.sent[r.pk] || this.S.friends[r.pk] || wrote.has(r.pk) || this.S.glances[r.pk] || this.S.skipped?.[r.pk] || (this.S.passed[r.pk] || 0) > this.now() - 14 * DAY || this.S.chats[r.pk]?.end) continue
       if (!wants(me.sk, r.g) || !wants(r.sk, me.g) || r.age < this.S.prefs.min || r.age > this.S.prefs.max) continue
       const steps = this.steps(r.pk); if (steps > r.rd && r.rd < 7) continue // they are looking closer to home
       for (let i = Math.min(steps, 7); i <= 7; i++) within[i - 1]++
@@ -986,6 +1028,7 @@ class Room {
     return {
       net,
       me: { id: this.me.id, ...this.S.profile, prefs: this.S.prefs },
+      passed: Object.keys(this.S.skipped || {}).filter(id => this.get('p:' + id) && this.shown(id) && !this.S.chats[id]).sort((a, b) => this.S.skipped[b] - this.S.skipped[a]).slice(0, 200).map(id => { const p = this.get('p:' + id); return { id, n: p.n, age: p.age, ph: p.ph } }),
       night: nightOf(this.now()), blocked: this.S.blocked.map(id => ({ id, n: this.S.names?.[id] || this.name(id), warned: this.S.warn[id] ? 1 : 0 })), people: P.tonight, eligible: P.eligible, within: P.within, others: [...this.of('p')].filter(k => k.slice(2) !== this.me.id && this.linked(k.slice(2))).length, circle: this.circleState(),
       inbox: Object.values(this.S.inbox).map(h => ({ ...h, p: card(h.a) })),
       sent: Object.keys(this.S.sent).map(id => ({ id, p: this.S.sent[id].p })),
