@@ -80,5 +80,6 @@ public class MainActivity extends Activity {
     @JavascriptInterface public void stay(boolean on) {
       runOnUiThread(() -> { if (on && Build.VERSION.SDK_INT >= 33) requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 0); StayService.set(MainActivity.this, on); });
     }
+    @JavascriptInterface public void icon(String name) { runOnUiThread(() -> StayService.icon(MainActivity.this, name)); }
   }
 }
