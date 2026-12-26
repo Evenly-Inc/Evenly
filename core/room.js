@@ -338,6 +338,7 @@ class Room {
     if (r.k === 'd') { const tag = R.tagOf(r.pre); for (const k of [...(this.tagged.get(tag) || [])]) this._drop(k); if (this.me) this._acked(r.pre) }
     if (r.k === 'x') for (const k of ['p:', 's:']) this._drop(k + r.pk)
     if (!quiet) this.sync.announce(key, e, from)
+    if (this.me && r.pk === this.me.id && (r.k === 'f' || r.k === 'v')) this._mine(r, from)
     if (this.me) this._react(r, id, quiet)
     if (r.k === 'f' && this.orphans.has(r.pk)) { const o = this.orphans.get(r.pk); this.orphans.delete(r.pk); for (const k of ['p', 's']) if (o[k]) this.put(o[k], from, quiet, how) }
     if (!quiet) this.changed(!!from)
@@ -484,6 +485,7 @@ class Room {
     const i = this.S.invites.find(x => !x.who && x.asks?.some(a => a.who === who)); if (!i) return
     const q = i.asks.find(a => a.who === who)
     if (q.nw && !i.v) { // new here: costs an invitation
+      if (this.unsure()) { q.yes = 1; if (!q.told) { q.told = 1; this.note('restoring', who) } this.save(); this.changed(); return } // see _mine
       const a = this.allowance(); const used = new Set(this.S.invites.filter(x => x.v).map(x => x.v.n)); let n = 0; while (used.has(n)) n++
       if (this.now() < a.from || n >= a.total) { q.yes = 1; if (!q.told) { q.told = 1; this.note('noroom', who, { days: Math.ceil((a.from - this.now()) / DAY) }) } this.save(); this.changed(); return }
       i.v = c.sign({ k: 'v', rm: '*', t: this.now(), pk: this.me.id, keys: this.me.keys, by: this.me.by, who, kh: q.kh, n }, this.me)
@@ -542,7 +544,8 @@ class Room {
 
   // My name and friends, signed. Friendships shorten the distance between people.
   publishCard () {
-    const fr = Object.keys(this.S.friends).filter(f => !this.S.blocked.includes(f)).slice(0, FRIENDS).sort(); const cur = this._last('f:')
+    if (this._holding()) return // first read what my last card says, see _mine
+    const fr = [...new Set([...Object.keys(this.S.friends), ...(this.S.lost || [])])].filter(f => !this.S.blocked.includes(f)).slice(0, FRIENDS).sort(); const cur = this._last('f:') // friends from before a backup stay on it until I decide about them
     if (cur && cur.t > this.now() - 7 * DAY && cur.n === this.S.profile.n && cur.fr.join() === fr.join()) return
     const f = c.sign({ k: 'f', rm: '*', t: Math.max(this.now(), (cur?.t || 0) + 1), pk: this.me.id, keys: this.me.keys, by: this.me.by, n: this.S.profile.n, fr }, this.me); this.put(f)
   }
@@ -578,7 +581,7 @@ class Room {
   _restarted (m) {
     const who = m.pk; const ch = this.S.chats[who]; if (!ch || ch.end || !(m.t > (ch.re || 0)) || !(m.t <= this.now() + R.SKEW)) return // an old letter must not turn a chat back, also not one from before this chat began. And a date that still has to come would keep every later one out
     const wait = Object.keys(ch.box).map(Number).sort((a, b) => a - b).map(i => [i, ch.box[i].body])
-    ch.old = [...(ch.old || []), ...ch.ks]; ch.ks = [m.ck]; ch.in = 0; ch.out = 0; ch.box = {}; ch.re = m.t; delete ch.got; delete ch.again
+    ch.old = [...(ch.old || []), ...ch.ks]; ch.ks = [m.ck]; ch.in = 0; ch.out = 0; ch.box = {}; ch.re = m.t; ch.rs = 1; delete ch.got; delete ch.again
     for (const [t, w] of this.tagWanted) if (w.who === who) this.tagWanted.delete(t)
     this._upto = null // make them again, see _expect
     const f = this.S.friends[who]; const sure = f?.sure; if (f) delete f.sure
@@ -587,6 +590,37 @@ class Room {
     this.save(true); this._expect(who); this._meet(who); for (const [, body] of wait) this._mailOut(who, body)
     this._mails(); this.changed()
   }
+
+  /* ---------- after a backup: what happened since it was made ---------- */
+  // A backup is from an earlier moment. Friends made after it and invitations given after it are not in it, but other
+  // phones still hold my last card and my invitations, both signed by me. Until those are read:
+  // - my card is not published again, because the new one would wipe out the list of friends in the old one
+  // - nobody new is let in, because an invitation number used twice counts as cheating, and that ends an account
+  // If my card does not come within three days, nobody near me has it, and the phone goes on with what it has.
+  _holding () { const S = this.S; return !!S.restored && !S.mine && this.now() - S.restored < 3 * DAY }
+  unsure () { const S = this.S; if (!S.restored || S.found) return false; this._found(); return !S.found }
+  _mine (r, from) {
+    const S = this.S; if (!S) return
+    if (r.k === 'v') { if (!S.invites.some(i => i.v?.n === r.n)) { S.invites.push({ s: c.hex(c.random(16)), t: r.t, who: r.who, at: r.t, v: r }); this.save() } return } // an invitation I gave after the backup
+    if (!from || !S.restored || S.mine) return
+    S.mine = this.now(); S.lost = r.fr.filter(id => !S.friends[id] && !S.blocked.includes(id)); this.save(true)
+    this.later(0, () => { this.publishCard(); this._found(); this.changed() })
+  }
+  // Sure once I know of every friend on my last card who let them in, and hold my invitation for each one that I let in.
+  _found () {
+    const S = this.S; if (!S.restored || S.found) return
+    const all = [...new Set([...(S.lost || []), ...Object.keys(S.friends)])]
+    const sure = S.mine ? all.every(id => { const f = this.get('f:' + id); return f && (f.by !== this.me.id || S.invites.some(i => i.v && i.who === id)) }) : this.now() - S.restored >= 3 * DAY
+    if (sure) { S.found = this.now(); this.save(); this.later(0, () => this._knocks()); this.changed() }
+  }
+  // Friends again with someone from my last card. The chat starts anew, like every chat after a backup.
+  refriend (id) {
+    const S = this.S; if (!S.lost?.includes(id)) return
+    S.lost = S.lost.filter(x => x !== id); const ck = c.hex(c.random(32)); S.friends[id] = { t: this.now(), ck, ok: 1, n: this.name(id) }
+    this._startChat(id, [{ s: 'n', m: 'You’re friends again.' }], [ck], 1); Object.assign(S.chats[id], { rs: 1, again: {} })
+    this.sync.again(true); this.publishCard(); this._friendLetters(); this.save(); this.changed()
+  }
+  notfriend (id) { const S = this.S; if (!S.lost?.includes(id)) return; S.lost = S.lost.filter(x => x !== id); this.sync.old = true; this._shade = null; this.publishCard(); this.save(); this.changed() }
 
   // What I hand to every phone I meet, also in another area.
   _hand () { return [...this.S.adds.map(a => a.q), this.S.claim?.q, ...Object.values(this.S.friends).filter(f => f.g && !f.done).map(f => f.g), ...Object.values(this.S.chats).filter(x => x.again?.g && !x.again.done).map(x => x.again.g)].filter(Boolean) }
@@ -821,7 +855,7 @@ class Room {
   }
 
   // Both people may have opened the chat at the same moment, each with a key of their own. Either key works.
-  _addKey (who, ck) { const ch = this.S.chats[who]; if (ch.ks.includes(ck) || ch.old?.includes(ck)) return; ch.ks.push(ck); this.save(); this._expect(who); this._meet(who); this._mails() }
+  _addKey (who, ck) { const ch = this.S.chats[who]; if (ch.ks.includes(ck) || ch.old?.includes(ck) || ch.rs) return; ch.ks.push(ck); this.save(); this._expect(who); this._meet(who); this._mails() }
   _mails () { for (const k of [...this.of('m')]) { const r = this.get(k); if (r) this._mail(r, null) } }
   keysOf (who) { return this.S.chats[who].ks.map(ck => c.hash('pair', c.unhex(ck), ...[this.me.id, who].sort())) }
   _pre (key, from, i) { return c.hash('mail', key, from, String(i)) }
@@ -1085,6 +1119,7 @@ class Room {
     return {
       net,
       me: { id: this.me.id, ...this.S.profile, prefs: this.S.prefs },
+      back: this.S.restored ? { lost: (this.S.lost || []).map(id => ({ id, n: this.name(id), ph: this.get('p:' + id)?.ph || [] })), wait: this.unsure() ? 1 : 0 } : null, // after a backup: friends to add again, and whether letting new people in still has to wait
       passed: Object.keys(this.S.skipped || {}).filter(id => this.get('p:' + id) && this.shown(id) && !this.S.chats[id]).sort((a, b) => this.S.skipped[b] - this.S.skipped[a]).slice(0, 200).map(id => { const p = this.get('p:' + id); return { id, n: p.n, age: p.age, ph: p.ph } }),
       night: nightOf(this.now()), blocked: this.S.blocked.map(id => ({ id, n: this.S.names?.[id] || this.name(id), warned: this.S.warn[id] ? 1 : 0 })), people: P.tonight, eligible: P.eligible, within: P.within, others: [...this.of('p')].filter(k => k.slice(2) !== this.me.id && this.linked(k.slice(2))).length, circle: this.circleState(),
       inbox: Object.values(this.S.inbox).map(h => ({ ...h, p: card(h.a) })),

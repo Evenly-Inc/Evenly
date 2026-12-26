@@ -3,6 +3,7 @@ const fs = require('fs'); const os = require('os'); const path = require('path')
 const createTestnet = require('hyperdht/testnet'); const Room = require('../core/room'); const B = require('../core/backup'); const ok = (m) => console.log('  ok ', m)
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'backup-')); const now = Date.now()
 const make = (dir) => new Room({ dir, now: () => now, swarm: { bootstrap: [] } })
+const DAY = 864e5; const rest = (ms) => new Promise(resolve => setTimeout(resolve, ms))
 const until = async (what, f, ms = 30000) => { const t = Date.now(); for (;;) { const v = f(); if (v) return v; if (Date.now() - t > ms) throw Error('timed out: ' + what); await new Promise(resolve => setTimeout(resolve, 50)) } }
 const PIC = 'data:image/jpeg;base64,' + Buffer.from('a photo of Nora').toString('base64')
 
@@ -32,7 +33,8 @@ async function main () {
 
   /* with real phones: chats go on after a backup was put back */
   const net = await createTestnet(10); const root = tmp(); const all = []
-  const live = (n, d = n) => { const r = new Room({ dir: path.join(root, d), fast: 6, swarm: { bootstrap: net.bootstrap }, onevent: (e, x) => { if (e === 'note' && x.kind === 'knock') r.accept(x.who) } }); all.push(r); return r }
+  let skew = 0; const clock = () => Date.now() + skew
+  const live = (n, d = n) => { const r = new Room({ dir: path.join(root, d), now: clock, fast: 6, swarm: { bootstrap: net.bootstrap }, onevent: (e, x) => { if (e === 'note' && x.kind === 'knock') r.accept(x.who) } }); all.push(r); return r }
   const prof = (n, g, sk) => ({ n, age: 30, g, sk, want: 0, tags: [1], job: '', q: 'What do you cook?', bio: '', photos: [] }); const has = (r, who, text) => r.S.chats[who]?.m.some(x => x.m === text)
   const Max = live('Max'); await Max.signup(prof('Max', 'm', 'x'), 'x1'); const join = async (n, g, sk) => { const r = live(n); await r.signup(prof(n, g, sk), 'x1', Max.invite()); await until(n, () => r.inside()); return r }
   const Anna = await join('Anna', 'w', 'm'); const Ben = await join('Ben', 'm', 'w'); const A = Anna.me.id; const Bn = Ben.me.id; const M = Max.me.id
@@ -40,14 +42,20 @@ async function main () {
   await until('friends', () => Max.S.chats[A] && Anna.S.chats[M]); await Max.say(A, 'Welcome'); await until('welcome', () => has(Anna, M, 'Welcome')); Max.checked(A, true); assert(Max.S.friends[A].sure)
   const text = B.make(Anna, 'correct horse battery')
   await Ben.say(A, 'After one'); await Anna.say(Bn, 'After two'); await Ben.say(A, 'After three'); await until('after', () => has(Anna, Bn, 'After three') && has(Ben, A, 'After two') && !Object.keys(Ben.S.chats[A].box).length) // the backup is now behind
-  await Anna.close(); await until('gone', () => !Ben.direct(A) && !Max.direct(A)); await Ben.say(A, 'While you were away'); await Max.say(A, 'Lost your phone?')
-  B.restore(path.join(root, 'new'), text, 'correct horse battery'); const Anna2 = live('Anna', 'new'); await Anna2.open(); assert.strictEqual(Anna2.me.id, A)
+  skew += 2 * DAY; const Carl = live('Carl'); await Carl.signup(prof('Carl', 'm', 'w'), 'x1', Anna.invite()); const C = Carl.me.id; await until('Carl in', () => Carl.inside() && Anna.S.friends[C]?.ok && Carl.S.friends[A]?.ok, 60000) // a friend and an invitation the backup does not know
+  await Anna.close(); await until('gone', () => !Ben.direct(A) && !Max.direct(A) && !Carl.direct(A)); await Ben.say(A, 'While you were away'); await Max.say(A, 'Lost your phone?')
+  B.restore(path.join(root, 'new'), text, 'correct horse battery', clock()); const Anna2 = live('Anna', 'new'); await Anna2.open(); assert.strictEqual(Anna2.me.id, A); assert(Anna2.unsure() && !Anna2.S.friends[C] && !Anna2.store.has('f:' + A))
   await until('Ben hears', () => Ben.S.chats[A].m.some(x => /put back a backup/.test(x.m))); await until('waiting ones', () => has(Anna2, Bn, 'While you were away') && has(Anna2, M, 'Lost your phone?')); ok('after a backup is put back, what was still waiting arrives')
   await Anna2.say(Bn, 'I am back'); await Ben.say(A, 'Good to see you'); await until('both ways', () => has(Ben, A, 'I am back') && has(Anna2, Bn, 'Good to see you')); assert.strictEqual(Ben.S.chats[A].m.filter(x => x.m === 'While you were away').length, 1); ok('and the chat goes on in both directions')
   await until('Max hears', () => Max.S.chats[A].m.some(x => /Compare your numbers again/.test(x.m))); assert(!Max.S.friends[A].sure); assert(Max.S.friends[A]); ok('a friend hears it, and has to compare numbers again')
   await until('letters done', () => Object.values(Anna2.S.chats).every(x => !x.again || x.again.done)); const old = Ben.S.chats[A].re; Ben._restarted({ pk: A, ck: 'ee'.repeat(32), t: old - 1 }); assert.notStrictEqual(Ben.S.chats[A].ks[0], 'ee'.repeat(32)); ok('an old letter can not turn a chat back')
   Ben.wrap(A); Ben._startChat(A, [{ s: 'n', m: 'Again.' }], ['aa'.repeat(32)]); Ben._restarted({ pk: A, ck: 'ee'.repeat(32), t: old }); assert.deepStrictEqual(Ben.S.chats[A].ks, ['aa'.repeat(32)]); ok('also not a chat that began after that letter')
-  Ben._restarted({ pk: A, ck: 'ee'.repeat(32), t: Date.now() + 864e5 }); assert.deepStrictEqual(Ben.S.chats[A].ks, ['aa'.repeat(32)]); Ben._restarted({ pk: A, ck: 'dd'.repeat(32), t: Date.now() }); assert.deepStrictEqual(Ben.S.chats[A].ks, ['dd'.repeat(32)]); ok('a letter with a date that still has to come is ignored, and a real one after it still counts')
+  Ben._restarted({ pk: A, ck: 'ee'.repeat(32), t: clock() + 864e5 }); assert.deepStrictEqual(Ben.S.chats[A].ks, ['aa'.repeat(32)]); Ben._restarted({ pk: A, ck: 'dd'.repeat(32), t: clock() }); assert.deepStrictEqual(Ben.S.chats[A].ks, ['dd'.repeat(32)]); ok('a letter with a date that still has to come is ignored, and a real one after it still counts')
+  await until('lost friend', () => Anna2.state().back.lost.some(p => p.id === C && p.n === 'Carl')); await until('own invitation', () => Anna2.S.invites.some(i => i.v && i.who === C)); await until('sure', () => !Anna2.unsure())
+  assert(Anna2.get('f:' + A).fr.includes(C) && Carl.get('f:' + A).fr.includes(C)); ok('a friend from after the backup is proposed again, and stays on the card until then')
+  Anna2.refriend(C); await until('Carl hears', () => Carl.S.chats[A].m.some(x => /put back a backup/.test(x.m))); await Anna2.say(C, 'Hi again'); await Carl.say(A, 'There you are'); await until('again both ways', () => has(Carl, A, 'Hi again') && has(Anna2, C, 'There you are')); assert.deepStrictEqual(Anna2.state().back.lost, []); ok('and after a yes they chat again')
+  const Dee = live('Dee'); await Dee.signup(prof('Dee', 'w', 'm'), 'x1', Anna2.invite()); await until('Dee in', () => Dee.inside(), 60000); const nrs = Anna2.S.invites.filter(i => i.v).map(i => i.v.n).sort(); assert.deepStrictEqual(nrs, [0, 1]); await rest(1500); assert(all.every(r => r.closed || !r.store.has('x:' + A)))
+  ok('an invitation given after the backup is found, so the next one gets a new number')
   for (const r of all) await r.close(); await net.destroy(); fs.rmSync(root, { recursive: true, force: true }); console.log('backup: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })
