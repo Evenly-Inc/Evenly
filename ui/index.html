@@ -462,6 +462,7 @@ window.shared = (t) => {
   U.solo = 0;
   U.step = 0;
   U.code = t;
+  if ($("code")) $("code").value = t;
   render();
   look();
 };
