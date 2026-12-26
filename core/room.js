@@ -760,7 +760,7 @@ class Room {
     if (text) this.say(h.a, text)
   }
 
-  pass (id) { if (!this.S.inbox[id]) return; const h = this.S.inbox[id]; this.S.passed[h.a] = this.S.no[h.a] = this.now(); this._closeInbox(h, 'n'); this.save(); this.changed() }
+  pass (id) { if (!this.S.inbox[id]) return; const h = this.S.inbox[id]; this._skipped(h.a); this.S.no[h.a] = this.now(); this._closeInbox(h, 'n'); this.save(); this.changed() }
   _expireSent () { for (const w in this.S.glances) if (this.S.glances[w].t < this.now() - 60 * DAY) delete this.S.glances[w]
     for (const w in this.S.liked) if (this.S.liked[w].t < this.now() - 60 * DAY) delete this.S.liked[w]
     for (const to in this.S.sent) if (this.S.sent[to].t < this.now() - 14 * DAY) { delete this.S.sent[to]; this.S.passed[to] = this.now(); this.note('expired', to); this.save() } }
@@ -768,7 +768,7 @@ class Room {
   /* ---------- chats: end-to-end encrypted, direct when both are online ---------- */
   _startChat (who, m, ks, fr) {
     this.S.chats[who] = { fr: fr ? 1 : 0, ks: [...ks].sort(), m, out: 0, in: 0, un: 1, t: this.now(), end: 0, box: {}, p: slim(this.get('p:' + who) || this.S.sent[who]?.p || this.get('f:' + who)) }
-    delete this.S.sent[who]; delete this.S.glances[who]; delete this.S.liked[who]
+    delete this.S.sent[who]; delete this.S.glances[who]; delete this.S.liked[who]; delete this.S.skipped?.[who]
     for (const id in this.S.inbox) if (this.S.inbox[id].a === who) this._closeInbox(this.S.inbox[id], 'a')
     this.save(); this._expect(who); this._meet(who); this.publishSheet(); this.changed()
     this._mails()
@@ -874,8 +874,10 @@ class Room {
     ch.m.push({ s: 't', p: this._keepPhoto(b.p), t: this.now() }); ch.un = (ch.un || 0) + 1; this.save(); this.note('photo', m.who); this.changed()
   }
 
-  skip (who) { this.S.passed[who] = this.now(); this.save(); this.changed() }
-  unskip (who) { delete this.S.passed[who]; this.save(); this.changed() }
+  // My own no stays until I take it back, so the same people do not return to be passed again. It never leaves this phone.
+  _skipped (who) { (this.S.skipped = this.S.skipped || {})[who] = this.now() }
+  skip (who) { this._skipped(who); this.save(); this.changed() }
+  unskip (who) { delete this.S.skipped?.[who]; delete this.S.passed[who]; delete this.S.no[who]; this.save(); this.changed() }
   more (who) { this._pages = this._pages || {}; this._pages[who] = (this._pages[who] || PAGE) + PAGE; this.changed() } // older messages
   hide (who) { this.S.hidden[who] = 1; this.save(); this.changed() }
   unhide (who) { delete this.S.hidden[who]; this.save(); this.changed() }
@@ -884,7 +886,7 @@ class Room {
 
   // Takes back a block, and the warning if there was one: friends get a new list without it. A chat that ended stays ended.
   unblock (who) {
-    this.S.blocked = this.S.blocked.filter(x => x !== who); for (const x of [this.S.names, this.S.warn, this.S.no, this.S.passed]) if (x) delete x[who]
+    this.S.blocked = this.S.blocked.filter(x => x !== who); for (const x of [this.S.names, this.S.warn, this.S.no, this.S.passed, this.S.skipped]) if (x) delete x[who]
     this._shade = null; this.save(); this._knocks(); this.publishWarnings(); this.changed()
   }
 
@@ -972,7 +974,7 @@ class Room {
     if (this._draws?.n !== night) this._draws = { n: night, m: new Map() }
     for (const k of this.of('p')) {
       const r = this.get(k); if (r.pk === this.me.id) continue
-      if (!this.shown(r.pk) || this.S.hidden[r.pk] || this.S.chats[r.pk] || this.S.sent[r.pk] || this.S.friends[r.pk] || wrote.has(r.pk) || this.S.glances[r.pk] || (this.S.passed[r.pk] || 0) > this.now() - 14 * DAY || this.S.chats[r.pk]?.end) continue
+      if (!this.shown(r.pk) || this.S.hidden[r.pk] || this.S.chats[r.pk] || this.S.sent[r.pk] || this.S.friends[r.pk] || wrote.has(r.pk) || this.S.glances[r.pk] || this.S.skipped?.[r.pk] || (this.S.passed[r.pk] || 0) > this.now() - 14 * DAY || this.S.chats[r.pk]?.end) continue
       if (!wants(me.sk, r.g) || !wants(r.sk, me.g) || r.age < this.S.prefs.min || r.age > this.S.prefs.max) continue
       const steps = this.steps(r.pk); if (steps > r.rd && r.rd < 7) continue // they are looking closer to home
       for (let i = Math.min(steps, 7); i <= 7; i++) within[i - 1]++
@@ -1026,6 +1028,7 @@ class Room {
     return {
       net,
       me: { id: this.me.id, ...this.S.profile, prefs: this.S.prefs },
+      passed: Object.keys(this.S.skipped || {}).filter(id => this.get('p:' + id) && this.shown(id) && !this.S.chats[id]).sort((a, b) => this.S.skipped[b] - this.S.skipped[a]).slice(0, 200).map(id => { const p = this.get('p:' + id); return { id, n: p.n, age: p.age, ph: p.ph } }),
       night: nightOf(this.now()), blocked: this.S.blocked.map(id => ({ id, n: this.S.names?.[id] || this.name(id), warned: this.S.warn[id] ? 1 : 0 })), people: P.tonight, eligible: P.eligible, within: P.within, others: [...this.of('p')].filter(k => k.slice(2) !== this.me.id && this.linked(k.slice(2))).length, circle: this.circleState(),
       inbox: Object.values(this.S.inbox).map(h => ({ ...h, p: card(h.a) })),
       sent: Object.keys(this.S.sent).map(id => ({ id, p: this.S.sent[id].p })),
