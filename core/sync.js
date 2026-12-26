@@ -200,14 +200,19 @@ class Sync {
     R._send(con, { a: 'ask', p, o })
   }
 
-  // A new phone may need everything I hold, and several can share one address. Whoever asks for many times more than that
-  // only wants my phone to be busy, or to use up my data. They get nothing more today, the rest go on.
+  // A new phone may need everything I hold. Whoever asks for many times more than that only wants to keep my phone busy, or
+  // to use up my data. Behind one address can be many people, all customers of one mobile provider for example, so an
+  // address may have a lot more than one line. Friends are never counted. A keeper is there to give.
   tooMuch (con, n) {
-    const day = Math.floor(Date.now() / 864e5); if (this.gaveDay !== day) { this.gaveDay = day; this.gave = new Map() }
-    const host = con.host || con.pk || ''; const all = (this.gave.get(host) || 0) + n; this.gave.set(host, all)
-    if (all <= 5 * this.room.store.size + 2000) return false
+    if (con.chats.size) return false
+    const R = this.room; const day = Math.floor(R.now() / 864e5); if (this.gaveDay !== day) { this.gaveDay = day; this.gave = new Map() }
+    const host = con.host || con.pk || ''; const all = (this.gave.get(host) || 0) + n; this.gave.set(host, all); con.given = (con.given || 0) + n
+    const mine = 5 * R.store.size + 2000
+    if (con.given <= mine && all <= mine * (R.keeper ? 200 : 20)) return false
     con.budget -= 200; return true
   }
+  // What someone needs from me to get in: who I am, and how I got in myself. They always get that.
+  way (r) { const me = this.room.me?.id; return !!me && (r.pk === me || r.who === me || (r.k === 'v' && this.room.S.chain.some(v => v.who === r.who))) }
 
   give (con, m) {
     const R = this.room; const out = []; const ok = (r) => r && (con.hi || r.rm === '*')
@@ -216,7 +221,7 @@ class Sync {
       for (const i of String(x).slice(12, 16)) { const k = PART[i]; const r = k === 'v' ? R.get([...(R.who.get(id) || [])][0]) : R.get(k + ':' + id); if (ok(r)) out.push(r) }
     }
     for (const x of (Array.isArray(m.o) ? m.o : []).slice(0, 100)) { const r = R.get(this.id.get(x)); if (ok(r)) out.push(r) }
-    R._send(con, { a: 'r', r: this.tooMuch(con, out.length) ? [] : this.pack(con, out), e: 1 })
+    R._send(con, { a: 'r', r: this.pack(con, this.tooMuch(con, out.length) ? out.filter(r => this.way(r)) : out), e: 1 })
   }
 
   // Someone's keys occur in several records. Over one line they travel once.

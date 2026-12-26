@@ -16,9 +16,13 @@ async function main () {
   // A new phone gets all of it. Several behind one address too.
   for (let n = 0; n < 5; n++) { const k = con({ host: '10.0.0.1' }); out = 0; for (let i = 0; i < 300; i += 30) a._message(k, { a: 'ask', p: ids.slice(i, i + 30).map(x => x.slice(0, 12) + '1'), o: [] }); assert.strictEqual(out, 300); assert(k.budget > 11000) }
   ok('phones that need everything get everything')
-  out = 0; let k = con({ host: '10.0.0.2' }); let asks = 0; while (k.budget > 0 && asks < 5000) { a._message(k, { a: 'ask', p: ids.slice(0, 30).map(x => x.slice(0, 12) + '1'), o: [] }); asks++ }
-  assert(k.budget < 0); assert(out <= 5 * 300 + 2000, String(out)); const first = out
-  k = con({ host: '10.0.0.2' }); for (let i = 0; i < 40; i++) a._message(k, { a: 'ask', p: ids.slice(0, 30).map(x => x.slice(0, 12) + '1'), o: [] }); assert.strictEqual(out, first); ok('who asks for the same again and again gets nothing more, also over a new line')
+  for (let n = 0; n < 15; n++) { const k = con({ host: '10.0.0.3' }); out = 0; for (let i = 0; i < 300; i += 30) a._message(k, { a: 'ask', p: ids.slice(i, i + 30).map(x => x.slice(0, 12) + '1'), o: [] }); assert.strictEqual(out, 300) }
+  ok('also fifteen on one day, all customers of one mobile provider')
+  const again = (k) => { let n = 0; while (k.budget > 0 && n++ < 5000) a._message(k, { a: 'ask', p: ids.slice(0, 30).map(x => x.slice(0, 12) + '1'), o: [] }) }
+  out = 0; again(con({ host: '10.0.0.2' })); assert(out <= 5 * 300 + 2000, String(out)); for (let n = 0; n < 60; n++) again(con({ host: '10.0.0.2' })); const most = out; assert(most <= 20 * (5 * 300 + 2000) + 30, String(most))
+  again(con({ host: '10.0.0.2' })); assert.strictEqual(out, most); ok('who asks for the same again and again gets nothing more, and new lines do not help for ever')
+  out = 0; const friend = con({ host: '10.0.0.2', chats: new Set([ids[0]]) }); again(friend); assert(out > 5 * 300 + 2000); ok('a friend is never counted')
+  a.me = { id: ids[5] }; a.S = { chain: [] }; const late = con({ host: '10.0.0.2' }); out = 0; a._message(late, { a: 'ask', p: ids.slice(0, 30).map(x => x.slice(0, 12) + '1'), o: [] }); assert.strictEqual(out, 1); a.me = a.S = null; ok('and whoever is on the way in always gets who let them in')
 
   const line = () => c.hex(c.random(6)) + '1111222233334444'; k = con(); a.conns.add(k); a._message(k, { a: 'sum', p: Array.from({ length: 50000 }, line).join(''), o: '' })
   const t = ms(() => { for (let i = 0; i < 1000; i++) a._message(k, { a: 'sum', p: line(), o: '' }) }); const e = ms(() => { for (let i = 0; i < 1000; i++) a._message(k, { a: 'r', r: [], e: 1 }) }); await rest(20)
