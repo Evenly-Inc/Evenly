@@ -1,10 +1,10 @@
 // Small faults that a review found. Each of these went wrong before.
 const fs = require('fs'); const os = require('os'); const path = require('path'); const assert = require('assert')
 const Room = require('../core/room'); const Code = require('../core/code'); const c = require('../core/crypto'); const R = require('../core/records'); const { nightOf } = R
-const ok = (m) => console.log('  ok ', m); const DAY = 864e5; let now = Date.now(); const dirs = []
+const ok = (m) => console.log('  ok ', m); const DAY = 864e5; let now = Date.now(); const dirs = []; const all = []
 const rest = (ms) => new Promise(resolve => setTimeout(resolve, ms))
 const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'faults-')); dirs.push(d); return d }
-const make = (dir, notes = []) => { const r = new Room({ dir, now: () => now, fast: 50, swarm: { bootstrap: [] }, onevent: (e, x) => notes.push([e, x]) }); r.open = async () => {}; return r }
+const make = (dir, notes = []) => { const r = new Room({ dir, now: () => now, fast: 50, swarm: { bootstrap: [] }, onevent: (e, x) => notes.push([e, x]) }); r.open = async () => {}; all.push(r); return r }
 const prof = (n) => ({ n, age: 30, g: 'w', sk: 'm', want: 0, tags: [], job: '', q: 'Tea?', bio: '', photos: [] })
 const id = (x) => x.repeat(32); const chat = (over) => ({ fr: 1, ks: [id('aa')], m: [], out: 0, in: 0, un: 0, t: now, end: 0, box: {}, p: {}, ...over })
 
@@ -48,6 +48,16 @@ async function main () {
   const b2 = make(dir2); l = got(b2); for (const w in b2.S.chats) b2._expect(w); assert.strictEqual(b2.S.chats[who].in, 70)
   b2._mail(mail(40, 'Nr 40'), con); assert.deepStrictEqual(l, ['got']); assert.strictEqual(b2.S.chats[who].m.length, 70); ok('a message that comes again after a restart gets its receipt, and is not shown twice')
 
-  for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); await rest(50); console.log('faults: all passed'); process.exit(0)
+  // A phone that passes messages on keeps one back.
+  now += DAY; b2._mail(mail(71, 'Nr 71'), con); const chatOf = (r) => r.state().chats.find(x => x.id === who); assert(!chatOf(b2).gap); now += 4 * 60e3; assert.strictEqual(chatOf(b2).gap, 1); assert.strictEqual(chatOf(b2).m.at(-1).m, 'Nr 69'); b2.save(true)
+  const b3 = make(dir2); got(b3); b3._expect(who); assert.strictEqual(chatOf(b3).gap, 1); b3._mail(mail(70, 'Nr 70'), con); assert.strictEqual(chatOf(b3).gap, 0); assert.strictEqual(chatOf(b3).m.at(-1).m, 'Nr 71'); ok('the reader hears that an earlier message is still on its way, until it is there')
+
+  // Someone kept a first message, and sends it again after it expired.
+  const cy = make(tmp()); await cy.signup(prof('Cy'), 'x1', null); cy.rm = 'x1'; cy.publishCard(); cy.linked = cy.sure = cy.shown = () => true; R.BITS.h = R.BITS.p = 0; const w1 = c.identity(c.random(32), '')
+  cy.put(c.sign({ k: 'f', rm: '*', t: now, pk: w1.id, keys: w1.keys, by: '', n: 'Wim', fr: [] }, w1), null, true); cy.put(c.sign(cy.rec({ k: 'p', w: 0, pk: w1.id, n: 'Wim', age: 30, g: 'm', sk: 'w', want: 0, tags: [], job: '', q: 'Tea?', bio: '', ph: [], rd: 6 }), w1)); assert(cy.get('p:' + w1.id))
+  const hi = (t, text) => cy.put({ k: 'h', rm: 'x1', t: now, w: 0, to: cy.me.id, box: c.seal(c.sign({ k: 'hello', pk: w1.id, to: cy.me.id, m: text, ck: c.hex(c.random(32)), t }, w1), cy.me.keys) })
+  hi(now - 20 * DAY, 'Long ago'); cy._readInbox(); assert.strictEqual(Object.keys(cy.S.inbox).length, 0); hi(now - 10 * DAY, 'Last week'); cy._readInbox(); assert.deepStrictEqual(Object.values(cy.S.inbox).map(h => h.m), ['Last week']); ok('a first message that expired does not come back as a new one')
+
+  for (const r of all) r.closed = true; await rest(50); for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); console.log('faults: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })

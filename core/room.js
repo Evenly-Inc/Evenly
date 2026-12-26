@@ -21,6 +21,7 @@ const FRAME = 4 * 1024 * 1024
 const PHOTO = 400 * 1024 // in a chat
 const PIC = 170 * 1024 // on a profile
 const PIECE = 1024 * 1024 // read and write the storage in parts of this size
+const GAP = 3 * 60e3 // messages often arrive in another order for a moment. After this I say that one is missing
 const PIC_SPACE = 80 * 1024 * 1024 // most that other people's photos may take up here
 const JPEG = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/
 
@@ -590,7 +591,7 @@ class Room {
   _restarted (m) {
     const who = m.pk; const ch = this.S.chats[who]; if (!ch || ch.end || !(m.t > (ch.re || 0)) || !(m.t <= this.now() + R.SKEW)) return // an old letter must not turn a chat back, also not one from before this chat began. And a date that still has to come would keep every later one out
     const wait = Object.keys(ch.box).map(Number).sort((a, b) => a - b).map(i => [i, ch.box[i].body])
-    ch.old = [...(ch.old || []), ...ch.ks]; ch.ks = [m.ck]; ch.in = 0; ch.out = 0; ch.box = {}; ch.re = m.t; ch.rs = 1; delete ch.got; delete ch.again
+    ch.old = [...(ch.old || []), ...ch.ks]; ch.ks = [m.ck]; ch.in = 0; ch.out = 0; ch.box = {}; ch.re = m.t; ch.rs = 1; delete ch.got; delete ch.gap; delete ch.again
     for (const [t, w] of this.tagWanted) if (w.who === who) this.tagWanted.delete(t)
     this._upto = null // make them again, see _expect
     const f = this.S.friends[who]; const sure = f?.sure; if (f) delete f.sure
@@ -834,6 +835,7 @@ class Room {
       const r = this.get('h:' + id); const m = opened.get(id) || c.unseal(r.box, this.me)
       const bad = () => this._closeHello(id, 'v')
       if (!m || m.k !== 'hello' || m.to !== me || !c.isHex(m.pk, 32) || !c.isHex(m.ck, 32) || typeof m.m !== 'string' || m.pk === me || this.store.has('x:' + m.pk)) { bad(); continue }
+      if (!(m.t > this.now() - R.TTL.h - DAY && m.t <= this.now() + R.SKEW)) { bad(); continue } // expired long ago, and someone sends it on again as if it were new
       const a = m.pk; const keys = this.keysFor(a)
       if (!keys || !this.linked(a) || !this.get('p:' + a)) { if (r.t < this.now() - 3 * DAY) bad(); else { this.waiting++; this._opened.set(id, m) } continue } // their profile or their chain has not reached us yet
       if (!c.verify(m, keys) || !this.sure(a)) { bad(); continue }
@@ -952,6 +954,7 @@ class Room {
     if (w.i >= ch.in && !ch.got[w.i]) {
       ch.got[w.i] = it
       while (ch.got[ch.in]) { const { b, t } = ch.got[ch.in]; delete ch.got[ch.in]; ch.in++; if (b) this._incoming(w.who, b, Number.isInteger(t) && t > 0 ? Math.min(t, this.now()) : this.now()) } // in order, once each, with the time that is inside
+      if (Object.keys(ch.got).length) ch.gap = ch.gap || this.now(); else delete ch.gap // one before it is missing
       this._expect(w.who); this.save(true) // before I say that it arrived
       if (!this._remail) this._remail = this.later(20, () => { this._remail = null; this._mails() })
     }
@@ -1159,7 +1162,7 @@ class Room {
       night: nightOf(this.now()), blocked: this.S.blocked.map(id => ({ id, n: this.S.names?.[id] || this.name(id), warned: this.S.warn[id] ? 1 : 0 })), people: P.tonight, eligible: P.eligible, within: P.within, others: [...this.of('p')].filter(k => k.slice(2) !== this.me.id && this.linked(k.slice(2))).length, circle: this.circleState(),
       inbox: Object.values(this.S.inbox).map(h => ({ ...h, p: card(h.a) })),
       sent: Object.keys(this.S.sent).map(id => ({ id, p: this.S.sent[id].p })),
-      chats: Object.entries(this.S.chats).map(([id, x]) => ({ id, p: card(id), more: Math.max(0, x.m.length - (this._pages?.[id] || PAGE)), m: x.m.slice(-(this._pages?.[id] || PAGE)).map(m => m.i !== undefined && x.box[m.i] ? { ...m, wait: 1 } : m), un: x.un, end: x.end, fr: x.fr, sure: this.S.friends[id]?.sure ? 1 : 0, via: this.S.friends[id]?.via && this.name(this.S.friends[id].via), mut: x.fr && !x.end ? this.knownBy(id) : 0, live: !!this.direct(id), t: x.m.at(-1)?.t || x.t })).sort((a, b) => b.t - a.t),
+      chats: Object.entries(this.S.chats).map(([id, x]) => ({ id, p: card(id), more: Math.max(0, x.m.length - (this._pages?.[id] || PAGE)), m: x.m.slice(-(this._pages?.[id] || PAGE)).map(m => m.i !== undefined && x.box[m.i] ? { ...m, wait: 1 } : m), un: x.un, end: x.end, fr: x.fr, sure: this.S.friends[id]?.sure ? 1 : 0, via: this.S.friends[id]?.via && this.name(this.S.friends[id].via), mut: x.fr && !x.end ? this.knownBy(id) : 0, gap: x.gap && !x.end && this.now() - x.gap > GAP ? 1 : 0, live: !!this.direct(id), t: x.m.at(-1)?.t || x.t })).sort((a, b) => b.t - a.t),
       facts: { ...f, w: Object.keys(this.S.inbox).length, o: this.openChats(), st: this.startedWeek() }, looks: this.S.looks.filter(x => x[0] > this.now() - 7 * DAY).length, ranks: this.ranks()
     }
   }
