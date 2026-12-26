@@ -89,7 +89,16 @@ Needs Node 22, Java 17 and the Android SDK.
     npm install && tools/fetch-android-runtime.sh
     cd android && ./gradlew assembleRelease
 
-Without a key of your own, the app is signed with a test key. For real releases, make one key and keep it safe, because updates only install over an app signed with the same key:
+Without a key of your own, the app is signed with a test key, which differs on every computer.
+
+**While developing**, GitHub signs all builds, also those of branches, with one development key, so that a new build installs over the last one and keeps the account and chats. It is a repository secret called `ANDROID_DEV_KEYSTORE_BASE64`. To make another one:
+
+    keytool -genkeypair -keystore dev.jks -storetype PKCS12 -storepass evenly-dev -alias evenly -keyalg RSA -keysize 2048 -validity 10000 -dname CN=Evenly-development
+    base64 -w0 dev.jks
+
+Everyone who can push a branch can use this key, so do not give builds signed with it to other people. Changing to the permanent key below means installing the app again once.
+
+For real releases, make one key and keep it safe, because updates only install over an app signed with the same key:
 
     keytool -genkeypair -v -keystore evenly.jks -alias evenly -keyalg RSA -keysize 4096 -validity 10000
 

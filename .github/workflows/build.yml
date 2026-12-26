@@ -30,9 +30,13 @@ jobs:
       - run: npm ci
       - run: tools/fetch-android-runtime.sh
       - run: |
-          if [ -n "$KEY" ]; then echo "$KEY" | base64 -d > /tmp/key.jks; export EVENLY_KEYSTORE=/tmp/key.jks; fi
+          # The permanent key if there is one, else the development key. Without either, every build gets another key.
+          if [ -n "$KEY" ]; then echo "$KEY" | base64 -d > /tmp/key.jks; export EVENLY_KEYSTORE=/tmp/key.jks; echo "::notice::Signed with the permanent key"
+          elif [ -n "$DEV_KEY" ]; then echo "$DEV_KEY" | tr -d '[:space:]' | base64 -d > /tmp/key.jks; export EVENLY_KEYSTORE=/tmp/key.jks EVENLY_KEYSTORE_PASSWORD=evenly-dev; echo "::notice::Signed with the development key"
+          else echo "::warning::No key set. This app does not install over another build."; fi
           cd android && ./gradlew assembleRelease
         env:
+          DEV_KEY: ${{ secrets.ANDROID_DEV_KEYSTORE_BASE64 }}
           KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           EVENLY_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
