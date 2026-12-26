@@ -222,7 +222,7 @@ class Room {
 
   _connection (stream) {
     if (this.closed) { stream.on('error', () => {}); return stream.destroy() } // someone found us while we were leaving
-    const con = { stream, buf: [], len: 0, bad: 0, budget: 12000, pics: 0, photos: new Set(), chats: new Set(), pk: c.hex(stream.remotePublicKey), known: new Set() }
+    const con = { stream, host: stream.rawStream?.remoteHost, buf: [], len: 0, bad: 0, budget: 12000, pics: 0, photos: new Set(), chats: new Set(), pk: c.hex(stream.remotePublicKey), known: new Set() }
     this.conns.add(con)
     stream.setKeepAlive?.(15000)
     stream.on('error', () => {})
@@ -258,6 +258,7 @@ class Room {
   }
 
   _message (con, m) {
+    con.budget-- // every message costs a little, so nobody can keep my phone busy with empty ones
     if (m.a === 'hi') {
       if (con.alive) return
       con.alive = true; con.hi = m.rm === this.rm; this.sync.hello(con); if (con.hi) this.changed()
@@ -270,7 +271,7 @@ class Room {
         if (p && !this.sync.wants(String(p).slice(0, 12))) continue
         if (this.put(r, con) === 'bad') con.bad++
       }
-      if (m.e) this.sync.got(con)
+      if (m.e && con.busy) this.sync.got(con) // only an answer to what I asked
     } else if (m.a === 'want' && c.isHex(m.h, 32)) { // a photo that some profile names
       if (con.pics > 200 || con.photos.has(m.h)) return
       const give = (d) => { con.photos.delete(m.h); if (d && this.conns.has(con) && con.pics <= 200) { con.pics++; this._send(con, { a: 'pic', h: m.h, d }) } }
@@ -827,13 +828,14 @@ class Room {
 
   _readInbox () {
     const me = this.me.id; this.waiting = 0; this._readAgain = false
+    const done = new Set(this.S.closes.map(x => x[0])); const opened = this._opened || new Map(); this._opened = new Map() // opening one takes work, so those that have to wait stay open
     for (const id of this.byTo.get(me) || []) {
-      if (this.S.inbox[id] || this.S.closes.some(x => x[0] === id)) continue
-      const r = this.get('h:' + id); const m = c.unseal(r.box, this.me)
+      if (this.S.inbox[id] || done.has(id)) continue
+      const r = this.get('h:' + id); const m = opened.get(id) || c.unseal(r.box, this.me)
       const bad = () => this._closeHello(id, 'v')
       if (!m || m.k !== 'hello' || m.to !== me || !c.isHex(m.pk, 32) || !c.isHex(m.ck, 32) || typeof m.m !== 'string' || m.pk === me || this.store.has('x:' + m.pk)) { bad(); continue }
       const a = m.pk; const keys = this.keysFor(a)
-      if (!keys || !this.linked(a) || !this.get('p:' + a)) { if (r.t < this.now() - 3 * DAY) bad(); else this.waiting++; continue } // their profile or their chain has not reached us yet
+      if (!keys || !this.linked(a) || !this.get('p:' + a)) { if (r.t < this.now() - 3 * DAY) bad(); else { this.waiting++; this._opened.set(id, m) } continue } // their profile or their chain has not reached us yet
       if (!c.verify(m, keys) || !this.sure(a)) { bad(); continue }
       if (this.S.chats[a] && !this.S.chats[a].end) { this._addKey(a, m.ck); this._closeHello(id, 'a'); continue }
       const had = Object.values(this.S.inbox).find(h => h.a === a)
@@ -1068,10 +1070,13 @@ class Room {
       for (const k of this.of('p')) for (const h of this.get(k).ph) used.add(h)
       let size = 0; let have = []; try { have = fs.readdirSync(path.join(this.dir, 'pics')) } catch {}
       const files = have.map(h => { const s = fs.statSync(this._pp(h)); return { h, s: s.size, t: s.mtimeMs } }).sort((a, b) => b.t - a.t)
-      for (const f of files) { size += f.s; if (!mine.has(f.h) && (!used.has(f.h) || size > PIC_SPACE)) fs.unlinkSync(this._pp(f.h)) }
+      const space = PIC_SPACE * (this.keeper ? 5 : 1); let kb = 0
+      for (const f of files) { size += f.s; if (!mine.has(f.h) && (!used.has(f.h) || size > space)) fs.unlinkSync(this._pp(f.h)); else kb += f.s }
       const list = this.me ? this.people().tonight : [...this.of('p')].map(k => this.get(k))
       const kept = new Set(have)
-      for (const p of list) for (const h of p.ph) { if (this.closed) return; if (!kept.has(h)) await this.img(h) }
+      for (const p of list) for (const h of p.ph) { if (this.closed) return; if (kept.has(h)) continue
+        if (this.keeper && kb >= space) return // full. Another one would only push out one of these, and that one would come back the next time
+        await this.img(h); try { kb += fs.statSync(this._pp(h)).size } catch {} }
     } catch {} finally { this._carrying = false }
   }
 

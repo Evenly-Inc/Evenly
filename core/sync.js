@@ -164,17 +164,19 @@ class Sync {
   heard (con, m) {
     if (this.old && Date.now() - (this.last || 0) > 3000 / this.room.fast) this.scope()
     con.want = con.want || new Map(); con.theirs = con.theirs || new Map()
-    if (typeof m.p === 'string' && m.p.length <= LINE * 60000) for (let i = 0; i + LINE <= m.p.length && con.theirs.size < 60000; i += LINE) { const l = m.p.slice(i, i + LINE); con.theirs.set(l.slice(0, 12), l) }
-    if (this.old) this.settle(); this.look(con)
+    const fresh = new Map() // only what is new needs a look. What was said before was looked at then, and again when I got an answer
+    if (typeof m.p === 'string' && m.p.length <= LINE * 60000) for (let i = 0; i + LINE <= m.p.length && con.theirs.size < 60000; i += LINE) { const l = m.p.slice(i, i + LINE); const s = l.slice(0, 12); if (con.theirs.get(s) !== l) fresh.set(s, l); con.theirs.set(s, l) }
+    con.budget -= (fresh.size + (typeof m.o === 'string' ? m.o.length / 25 : 0)) / 200
+    if (this.old) this.settle(); this.look(con, fresh)
     if (typeof m.o === 'string' && m.o.length <= 25 * 60000) for (let i = 0; i + 25 <= m.o.length; i += 25) { const l = m.o.slice(i, i + 25); if (this.missO(l)) con.want.set(l.slice(1, 13), l) }
     this.pump(con)
   }
 
   // Go through what someone holds. People near me first; strangers only when it is certain that nobody nearer is missing.
-  look (con) {
+  look (con, lines = con.theirs) {
     const near = []; const rest = []
-    for (const [s, l] of con.theirs) if (this.miss(l, con)) { const id = this.pk.get(s); const n = this.ring.get(s) ?? (id && this.room.store.has('f:' + id) ? 1 : this.names().has(s) ? 0 : 99); (n < 99 ? near : rest).push([n, s, l]) }
-    near.sort((a, b) => a[0] - b[0]); con.rest = near.length ? rest.length : 0
+    for (const [s, l] of lines) if (this.miss(l, con)) { const id = this.pk.get(s); const n = this.ring.get(s) ?? (id && this.room.store.has('f:' + id) ? 1 : this.names().has(s) ? 0 : 99); (n < 99 ? near : rest).push([n, s, l]) }
+    near.sort((a, b) => a[0] - b[0])
     for (const [, s, l] of near.length ? near : this.old ? [] : rest.slice(0, 3 * ASK)) con.want.set(s, l)
   }
 
@@ -198,6 +200,15 @@ class Sync {
     R._send(con, { a: 'ask', p, o })
   }
 
+  // A new phone may need everything I hold, and several can share one address. Whoever asks for many times more than that
+  // only wants my phone to be busy, or to use up my data. They get nothing more today, the rest go on.
+  tooMuch (con, n) {
+    const day = Math.floor(Date.now() / 864e5); if (this.gaveDay !== day) { this.gaveDay = day; this.gave = new Map() }
+    const host = con.host || con.pk || ''; const all = (this.gave.get(host) || 0) + n; this.gave.set(host, all)
+    if (all <= 5 * this.room.store.size + 2000) return false
+    con.budget -= 200; return true
+  }
+
   give (con, m) {
     const R = this.room; const out = []; const ok = (r) => r && (con.hi || r.rm === '*')
     for (const x of (Array.isArray(m.p) ? m.p : []).slice(0, ASK)) {
@@ -205,7 +216,7 @@ class Sync {
       for (const i of String(x).slice(12, 16)) { const k = PART[i]; const r = k === 'v' ? R.get([...(R.who.get(id) || [])][0]) : R.get(k + ':' + id); if (ok(r)) out.push(r) }
     }
     for (const x of (Array.isArray(m.o) ? m.o : []).slice(0, 100)) { const r = R.get(this.id.get(x)); if (ok(r)) out.push(r) }
-    R._send(con, { a: 'r', r: this.pack(con, out), e: 1 })
+    R._send(con, { a: 'r', r: this.tooMuch(con, out.length) ? [] : this.pack(con, out), e: 1 })
   }
 
   // Someone's keys occur in several records. Over one line they travel once.
