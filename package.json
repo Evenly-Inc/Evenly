@@ -30,7 +30,7 @@
     "@fontsource-variable/gabarito": "^6.0.0",
     "@noble/post-quantum": "^0.8.1",
     "all-the-cities": "^3.1.0",
-    "bare-link": "^3.3.2",
+    "bare-link": "^5.0.0",
     "bare-link-android": "npm:bare-link@^1.5.9",
     "bare-pack": "^2.2.5",
     "esbuild": "^0.28.2",
