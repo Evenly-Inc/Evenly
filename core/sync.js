@@ -16,7 +16,7 @@ const short = (s) => s.slice(0, 12)
 
 class Sync {
   constructor (room, people) {
-    this.room = room; this.fixed = people; this.close = 0
+    this.room = room; this.salt = parseInt(c.hex(c.random(4)), 16); this.bar = Infinity; this.fixed = people; this.close = 0
     this.pk = new Map(); this.id = new Map() // short -> full
     this.asking = new Map(); this.far = new Map(); this.ring = new Map(); this.edge = Infinity; this.count = 0; this.old = true; this.top = (people || PEOPLE.first) * 1.1 + 5
     this.stats = { in: 0, out: 0 }
@@ -75,9 +75,22 @@ class Sync {
 
   names () { const S = this.room.S; if (!S) return new Set(); const asks = S.invites.flatMap(i => i.asks || []).map(a => a.who); const int = Object.keys(S.intros || {}); const n = int.length + Object.keys(S.friends).length + Object.keys(S.chats).length + S.adds.length + asks.length; if (this._n !== n || !this._names) { this._n = n; this._names = new Set([S.by, ...Object.keys(S.friends), ...Object.keys(S.chats), ...S.adds.map(a => a.to), ...asks, ...int].filter(Boolean).map(short)) } return this._names }
 
+  // Waiting messages for others. A full phone keeps its own random choice of them: if every phone kept the same ones, the
+  // rest would be nowhere. Letters to me and from me always stay. Everything else: the oldest goes first.
+  lot (id) { const n = Math.imul(parseInt(id.slice(0, 8), 16) ^ this.salt, 0x9e3779b1); return Math.imul(n ^ (n >>> 15), 0x85ebca6b) >>> 0 }
+  space (k) { return CAP[k] * (this.room.keeper ? 5 : 1) }
+  own () { const l = new Set(); for (const ch of Object.values(this.room.S?.chats || {})) for (const o of Object.values(ch.box || {})) if (o.r) l.add(c.idOf(o.r)); return l }
+
   tidy () {
     const R = this.room
-    for (const k in CAP) { const s = R.of(k); if (s.size > CAP[k] * (R.keeper ? 5 : 1)) [...s].map(x => [x, R.store.get(x).at]).sort((a, b) => a[1] - b[1]).slice(0, s.size - CAP[k]).forEach(([x]) => R._drop(x)) }
+    for (const k in CAP) {
+      const s = R.of(k); const over = s.size - this.space(k); if (over <= 0) continue
+      const own = k === 'm' ? this.own() : null
+      const rank = ({ r, id, at }) => !own ? at : R.tagShort.has(short(r.tag)) || own.has(id) ? 1 : -this.lot(id)
+      const l = [...s].map(x => [x, rank(R.store.get(x))]).sort((a, b) => a[1] - b[1])
+      for (const [x] of l.slice(0, over)) R._drop(x)
+      if (own) this.bar = -l[over][1]
+    }
     if (this.old || this.count > this.max) { this.scope(); this.scan() }
   }
 
@@ -121,10 +134,10 @@ class Sync {
 
   missO (l) {
     const R = this.room; const k = l[0]; const id = l.slice(1, 13); const aux = l.slice(13); if (this.id.has(id) || !CAP[k]) return false
-    const full = R.of(k).size >= CAP[k] * (R.keeper ? 5 : 1); const me = R.me ? short(R.me.id) : ''
+    const full = R.of(k).size >= this.space(k); const me = R.me ? short(R.me.id) : ''
     if (k === 'h' || k === 'q') return aux === me || (!full && (k === 'q' || this.pk.has(aux)))
     if (k === 'x') return this.pk.has(aux)
-    if (k === 'm' && full) return R.tagShort.has(aux)
+    if (k === 'm') return !full || R.tagShort.has(aux) || (this.lot(id) < this.bar && R.of(k).size < 1.5 * this.space(k))
     return !full || k === 'd' || k === 'g' || k === 'l' // letters for me look like any other
   }
 
