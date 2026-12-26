@@ -9,6 +9,7 @@ const Code = require('./code')
 const R = require('./records')
 const T = require('./trust')
 const { Sync } = require('./sync')
+const { search } = require('./chat-search')
 
 const { DAY, PHOTOS, FRIENDS, nightOf } = R
 const WINDOW = 30  // cards handed to the screen at a time, more follow while you swipe
@@ -911,6 +912,8 @@ class Room {
   _skipped (who) { (this.S.skipped = this.S.skipped || {})[who] = this.now() }
   skip (who) { this._skipped(who); this.save(); this.changed() }
   unskip (who) { delete this.S.skipped?.[who]; delete this.S.passed[who]; delete this.S.no[who]; this.save(); this.changed() }
+  // Only the already-retained history of the requested chat is searched.
+  searchMessages (who, query, before, limit) { return search(this.S, who, query, before, limit) }
   more (who) { this._pages = this._pages || {}; this._pages[who] = (this._pages[who] || PAGE) + PAGE; this.changed() } // older messages
   hide (who) { this.S.hidden[who] = 1; this.save(); this.changed() }
   unhide (who) { delete this.S.hidden[who]; this.save(); this.changed() }
