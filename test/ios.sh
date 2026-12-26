@@ -29,5 +29,9 @@ node test/apps.js mia "$W" > mia.log 2>&1 &
 run '{"id":0,"cmd":"state"}'; sleep 6; shot 1-welcome
 export SIMCTL_CHILD_EVENLY_KEYBOARD=1; run '{"id":0,"cmd":"state"}'; sleep 8; shot 1b-keyboard; unset SIMCTL_CHILD_EVENLY_KEYBOARD
 grep -a "^page" ios.out | awk '{ exit !($2 > 100 && $2 + 336 <= $4 + 1) }' && echo "ok  the page makes room for the keyboard: $(grep -a '^page' ios.out)" || { echo "FAILED  the page does not make room for the keyboard: $(grep -a '^page' ios.out)"; crash; exit 1; }
+
+# iPhone can stop the part that draws the page. In a simulator that is a process of the Mac itself.
+run '{"id":0,"cmd":"state"}'; N=$(grep -ac "^loaded" ios.out || true); pkill -9 -f WebKit.WebContent && echo "stopped the page"; for _ in $(seq 1 20); do [ "$(grep -ac "^loaded" ios.out || true)" -gt "$N" ] && break; sleep 1; done; sleep 3; shot 1c-page-back
+[ "$N" -ge 1 ] && [ "$(grep -ac "^loaded" ios.out || true)" -gt "$N" ] && echo "ok  the page comes back after iPhone stopped it" || { echo "FAILED  the page did not come back (loaded $N times before)"; crash; exit 1; }
 run "$(node test/apps.js signup "$W")"; mia "the app received the welcome" 240; sleep 3; shot 2-friends
 run "$(node test/apps.js say "$W")"; mia "the app wrote back" 90; sleep 3; shot 3-opened-again; mia "ALL OK" 60
