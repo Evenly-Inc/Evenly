@@ -32,4 +32,15 @@ ok('two full phones keep different waiting messages, and always their own')
 const line = (m) => 'm' + c.idOf(m).slice(0, 12) + m.tag.slice(0, 12); const more = mail(1000).filter(m => p1.sync.missO(line(m))).length; assert(more > 550 && more < 850, String(more)) // it refuses what it would throw away again
 ok('a full phone still takes new ones, but not what it would throw away again')
 const k = new Room({ dir, keeper: true, now: () => now, swarm: { bootstrap: [] } }); k.rm = '5'; assert.strictEqual(fill(k, mail(3600)).size, 3500); ok('a full keeper only throws away what is too much')
+// One friend lets in thousands of fakes. Everyone here has 7 friends of their own further out.
+const net = new Map(); const add = (n) => { const id = c.hex(c.random(32)); net.set(id, { n, fr: new Set() }); return id }; const link = (x, y) => { net.get(x).fr.add(y); net.get(y).fr.add(x) }
+const me = add('me'); let layer = [me]; const first = []; for (let i = 0; i < 4; i++) { const l = []; for (const x of layer) for (let j = 0; j < (i ? 7 : 8); j++) { const y = add('real'); link(x, y); l.push(y); if (!i) first.push(y) } layer = l }
+const bad = first[0]; const fakes = Array.from({ length: 3000 }, () => add('fake')); for (let i = 0; i < 130; i++) link(bad, fakes[i]); for (let i = 130; i < 3000; i++) for (let j = 0; j < 4; j++) link(fakes[i], fakes[(i * 7 + j * 31) % 130])
+const z = new Room({ dir, people: 1000, now: () => now, swarm: { bootstrap: [] } }); z.rm = '5'; z.me = { id: me }; z.S = { friends: {}, chats: {}, intros: {}, sent: {}, glances: {}, liked: {}, adds: [], invites: [], chain: [], by: '' }; z._react = () => {}
+let nr = 0; for (const [id, p] of net) assert.strictEqual(z.put({ k: 'f', rm: '*', t: now, pk: id, keys: String(nr++).padStart(c.KEYLEN, 'A'), by: '', n: p.n, fr: [...p.fr].slice(0, 150), sig: 'x' }, null, true, R.TRUST), 'new')
+for (const x of first) z.S.friends[x] = { t: 1 }
+z.sync.scope(); const left = [...z.of('f')].map(x => z.get(x)); const nf = left.filter(x => x.n === 'fake').length; const near = [...z.dist()].filter(([, n]) => n <= 2).length
+assert.strictEqual(left.length, 1000); assert(nf >= 130 && nf < 300, 'fakes: ' + nf); assert(first.every(x => z.store.has('f:' + x))); assert(near >= 1 + 8 + 56 + 124)
+ok('a friend who lets in 3,000 fakes gets ' + nf + ' of 1,000 places, and nobody close is pushed out')
+const gone = fakes.filter(x => !z.store.has('f:' + x)); z.sync.scope(); assert(gone.every(x => !z.sync.wants(x.slice(0, 12)))); z.sync.again(); assert(gone.every(x => !z.sync.wants(x.slice(0, 12)))); ok('who lost their place is not downloaded again right away')
 fs.rmSync(dir, { recursive: true, force: true }); console.log('keep: all passed'); process.exit(0)

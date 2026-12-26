@@ -1,8 +1,9 @@
 // One person lets in thousands of fake accounts. How many places on other phones do they take, and what does that cost real people?
 //   gcc -O3 -march=native -fopenmp sim/branches.c -o /tmp/branches -lm && /tmp/branches 20000 5000 1500   (real people, fakes, places on a phone)
 // Three ways to choose whom a phone keeps. Friends and their friends always stay, in every way.
-//   nearest      as in the app now: fewest handshakes first, among equals the newest
-//   fair share   everyone passes their place on in equal parts to the people behind them, a little less at every step
+//   nearest      as it was in 0.2: fewest handshakes first, among equals the newest
+//   fair share   as in the app (steps in core/sync.js): everyone divides one part over the people behind them, and whoever
+//                gets less than an eighth of what is usual at that distance counts as further away
 //   and speed    the same, but people who came in this week, in a branch that more than doubled, count together as one doubling
 #include <math.h>
 #include <stdint.h>
@@ -12,7 +13,7 @@
 typedef struct{uint64_t s;}Rng;
 static inline uint64_t nx(Rng*r){uint64_t z=(r->s+=0x9E3779B97F4A7C15ull);z=(z^(z>>30))*0xBF58476D1CE4E5B9ull;z=(z^(z>>27))*0x94D049BB133111EBull;return z^(z>>31);}
 static inline double u(Rng*r){return(nx(r)>>11)*0x1p-53;}
-enum{MAXF=150};
+enum{MAXF=150};static double TOL=8,STEPB=2;static int REF=1;
 typedef struct{int n,cap;int*up,*deg,**adj;float*day;}Net; // day: how long ago someone came in, in days, as this phone sees it
 static void edge(Net*g,int a,int b){if(a==b||g->deg[a]>=MAXF||g->deg[b]>=MAXF)return;for(int k=0;k<g->deg[a];k++)if(g->adj[a][k]==b)return;
   int p[2]={a,b};for(int q=0;q<2;q++){int x=p[q];if(!(g->deg[x]&7))g->adj[x]=realloc(g->adj[x],4*(g->deg[x]+8));g->adj[x][g->deg[x]++]=p[1-q];}}
@@ -31,12 +32,14 @@ static void keep(Net*g,int me,int*d,int mode,int K,uint8_t*in,Rng*r){int n=g->n;
     if(mode==2){int*old=calloc(n,4),*neu=calloc(n,4);uint8_t*mine=calloc(n,1);for(int x=me;x>=0;x=g->up[x])mine[x]=1;
       for(int i=0;i<n;i++)for(int x=i,h=0;x>=0&&h<500;x=g->up[x],h++){if(g->day[i]<7)neu[x]++;else old[x]++;}
       for(int i=0;i<n;i++)if(g->day[i]<7){double w=1;for(int x=i,h=0;x>=0&&!mine[x]&&h<500;x=g->up[x],h++){double a=old[x]>20?old[x]:20;if(neu[x]>a&&a/neu[x]<w)w=a/neu[x];}s[i]*=w;}free(old);free(neu);free(mine);}
-    for(int i=0;i<n;i++)p[i]=(P){s[i]*(1+1e-6*u(r)),i};free(s);free(o);}
+    double med[100];{int c2[102]={0};for(int i=0;i<n;i++)c2[d[i]]++;for(int l=0;l<100;l++){med[l]=0;if(!c2[l]||l==99)continue;double*t=malloc(8*c2[l]);int w=0;for(int i=0;i<n;i++)if(d[i]==l)t[w++]=s[i];
+      double tot=0;for(int k=0;k<w;k++)tot+=t[k];if(REF){P*y=malloc(sizeof(P)*w);for(int k=0;k<w;k++)y[k]=(P){t[k],k};qsort(y,w,sizeof(P),cmp);double acc=0;for(int k=0;k<w;k++){acc+=y[k].s;if(acc>=tot/2){med[l]=y[k].s;break;}}free(y);}else med[l]=tot/w;free(t);}}
+    for(int i=0;i<n;i++){double x=d[i]<99&&s[i]>0?med[d[i]]/s[i]/TOL:1e9;p[i]=(P){-d[i]-(x>1?log(x)/log(STEPB):0)+1e-3*u(r),i};}free(s);free(o);}
   for(int i=0;i<n;i++)if(d[p[i].i]<=2)p[i].s=1e9-d[p[i].i]; // friends and their friends
   qsort(p,n,sizeof(P),cmp);memset(in,0,n);for(int k=0;k<K&&k<n;k++)if(d[p[k].i]<99)in[p[k].i]=1;free(p);}
 // Cards of a day: 30 random people whom the phone keeps, no branch more than a third while others wait. All fakes hang under one person.
 static double cards(Net*g,int me,uint8_t*in,int from,int n,int*d,Rng*r){int f=0,t=0;for(int i=0;i<n;i++)if(in[i]&&d[i]>1){t++;f+=i>=from;}if(!t)return 0;double e=30.*f/t;if(e>10&&t-f>=20)e=10;return e;}
-int main(int c,char**v){int N=c>1?atoi(v[1]):20000,F=c>2?atoi(v[2]):5000,K=c>3?atoi(v[3]):1500,T=48;const char*W[]={"nearest, as now","fair share","fair share and speed"};
+int main(int c,char**v){int N=c>1?atoi(v[1]):20000,F=c>2?atoi(v[2]):5000,K=c>3?atoi(v[3]):1500,T=24;if(c>4)TOL=atof(v[4]);if(c>5)STEPB=atof(v[5]);if(c>6)REF=atoi(v[6]);const char*W[]={"nearest, as in 0.2","fair share","fair share and speed"};
   struct{const char*n;int how;}A[]={{"all fakes came this week, and the phone saw that",0},{"the same, but dates made up and the phone is new",1},{"grew slowly on purpose, just under a doubling a week",2}};
   Rng r0={7};Net base=real(N,0,&r0);printf("%d real people, %d fakes under one person, a phone keeps %d\n",N,F,K);
   for(int a=0;a<3;a++){printf("\n%s\n%-24s| fakes on the phone, if that person is my friend / 2 / 3 / 4 steps away | cards of 30 | real people it would have kept, and now lost\n",A[a].n,"");
