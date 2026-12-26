@@ -11,6 +11,7 @@ const c = require('./crypto')
 // More makes the phone heavy: a person takes about 23 KB. Measure with sim/phone.js before raising it.
 const PEOPLE = { first: 1500, daily: 500, most: 5000 }
 const CAP = { h: 3000, m: 700, g: 700, l: 300, d: 3000, q: 300, x: 500 }
+const LOT = new Set(['m', 'h', 'g', 'l']) // of these, a full phone keeps a random choice
 const PART = ['v', 'f', 'p', 's']   // what there is to know about one person
 const ASK = 30                      // people per request; the next request waits for the answer
 const FRESH = 5 * 864e5             // so old may a profile or sheet of someone further away be. They live 14 days
@@ -19,7 +20,7 @@ const short = (s) => s.slice(0, 12)
 
 class Sync {
   constructor (room, people) {
-    this.room = room; this.any = parseInt(c.hex(c.random(4)), 16); this.bar = Infinity; this.fixed = people; this.close = 0; this.limit = Infinity // how far away the last one is who still gets a place
+    this.room = room; this.any = parseInt(c.hex(c.random(4)), 16); this.bar = {}; this.seen = new Set(); this.fixed = people; this.close = 0; this.limit = Infinity // how far away the last one is who still gets a place
     this.pk = new Map(); this.id = new Map() // short -> full
     this.asking = new Map(); this.far = new Map(); this.ring = new Map(); this.edge = Infinity; this.count = 0; this.old = true; this.top = (people || PEOPLE.first) * 1.1 + 5
     this.stats = { in: 0, out: 0 }
@@ -92,22 +93,41 @@ class Sync {
 
   names () { const S = this.room.S; if (!S) return new Set(); const asks = S.invites.flatMap(i => i.asks || []).map(a => a.who); const int = Object.keys(S.intros || {}); const n = int.length + Object.keys(S.friends).length + Object.keys(S.chats).length + S.adds.length + asks.length; if (this._n !== n || !this._names) { this._n = n; this._names = new Set([S.by, ...Object.keys(S.friends), ...Object.keys(S.chats), ...S.adds.map(a => a.to), ...asks, ...int].filter(Boolean).map(short)) } return this._names }
 
-  // Waiting messages for others. A full phone keeps its own random choice of them: if every phone kept the same ones, the
-  // rest would be nowhere. Letters to me and from me always stay. Everything else: the oldest goes first.
+  // Waiting letters and messages for others. A full phone keeps its own random choice of them: if every phone kept the same
+  // ones, the rest would be nowhere. What I sent stays until it arrived, and so does what is for me. Of the rest that is not
+  // chosen by lot, the oldest goes first.
   get salt () { const S = this.room.S; if (!S) return this.any; if (S.salt === undefined) { S.salt = this.any; this.room.save() } return S.salt } // the same after a restart, so the choice does not change
   lot (id) { const n = Math.imul(parseInt(id.slice(0, 8), 16) ^ this.salt, 0x9e3779b1); return Math.imul(n ^ (n >>> 15), 0x85ebca6b) >>> 0 }
   space (k) { return CAP[k] * (this.room.keeper ? 5 : 1) }
-  own () { const l = new Set(); for (const ch of Object.values(this.room.S?.chats || {})) for (const o of Object.values(ch.box || {})) if (o.r) l.add(c.idOf(o.r)); return l }
+  own () { // what I sent and nobody received yet
+    const S = this.room.S; const l = new Set(); if (!S) return l
+    for (const ch of Object.values(S.chats || {})) { for (const o of Object.values(ch.box || {})) if (o.r) l.add(c.idOf(o.r)); if (ch.again?.g) l.add(c.idOf(ch.again.g)) }
+    for (const f of Object.values(S.friends || {})) if (f.g && !f.done) l.add(c.idOf(f.g))
+    for (const g of Object.values(S.glances || {})) if (g.id && !g.done) l.add(g.id)
+    for (const h of Object.values(S.sent || {})) if (h.id) l.add(h.id)
+    return l
+  }
+  // 3: never goes. 1 to 2: a letter for me whose sender I do not know yet. 0 or less: by lot.
+  rank ({ r, id }, own) {
+    if (own.has(id) || (r.k === 'm' && this.room.tagShort.has(short(r.tag))) || (r.k === 'h' && this.room.S?.inbox?.[id])) return 3
+    return ((r.k === 'h' && r.to === this.room.me?.id) || this.room.letters.has(id) ? 2 : 0) - this.lot(id) / 2 ** 32
+  }
+  fits (k, id) { return this.room.of(k).size < this.space(k) || (this.lot(id) < (this.bar[k] ?? Infinity) && this.room.of(k).size < 1.5 * this.space(k)) }
+  // Someone can make a thousand fake first messages for one person. Then every phone keeps a different thousand of all that
+  // wait for them, so a real one is still somewhere. Returns which one has to go, if any.
+  crowd (to, id) {
+    const R = this.room; const l = (R.byTo.get(to) || []).filter(h => !R.closeOf(to, h)); if (l.length < 1000) return null
+    const own = new Set(Object.values(R.S?.sent || {}).map(h => h.id)); return l.concat(id).filter(x => !own.has(x)).reduce((a, b) => this.lot(b) > this.lot(a) ? b : a)
+  }
 
   tidy () {
     const R = this.room
     for (const k in CAP) {
       const s = R.of(k); const over = s.size - this.space(k); if (over <= 0) continue
-      const own = k === 'm' ? this.own() : null
-      const rank = ({ r, id, at }) => !own ? at : R.tagShort.has(short(r.tag)) || own.has(id) ? 1 : -this.lot(id)
-      const l = [...s].map(x => [x, rank(R.store.get(x))]).sort((a, b) => a[1] - b[1])
-      for (const [x] of l.slice(0, over)) R._drop(x)
-      if (own) this.bar = -l[over][1]
+      const own = LOT.has(k) ? this.own() : null
+      const l = [...s].map(x => { const e = R.store.get(x); return [x, own ? this.rank(e, own) : e.at] }).sort((a, b) => a[1] - b[1])
+      for (const [x] of l.slice(0, over)) { const e = R.store.get(x); if (k === 'g' || k === 'l') { if (this.seen.size > 20000) this.seen.clear(); this.seen.add(short(e.id)) } R._drop(x) }
+      if (own) this.bar[k] = l[over] ? Math.max(0, -l[over][1]) * 2 ** 32 : 0
     }
     // Other people on my cards, or an hour went by: what was left alone before may be wanted now.
     const day = [...(R._today || [])].sort().join(); if (day !== this._day || R.now() - (this._hour || 0) > 36e5) { this._day = day; this._hour = R.now(); this.scan() }
@@ -155,10 +175,11 @@ class Sync {
   missO (l) {
     const R = this.room; const k = l[0]; const id = l.slice(1, 13); const aux = l.slice(13); if (this.id.has(id) || !CAP[k]) return false
     const full = R.of(k).size >= this.space(k); const me = R.me ? short(R.me.id) : ''
-    if (k === 'h' || k === 'q') return aux === me || (!full && (k === 'q' || this.pk.has(aux)))
+    if (k === 'h') return aux === me || (this.pk.has(aux) && this.fits(k, id))
+    if (k === 'q') return aux === me || !full
     if (k === 'x') return this.pk.has(aux)
-    if (k === 'm') return !full || R.tagShort.has(aux) || (this.lot(id) < this.bar && R.of(k).size < 1.5 * this.space(k))
-    return !full || k === 'd' || k === 'g' || k === 'l' // letters for me look like any other
+    if (k === 'm') return R.tagShort.has(aux) || this.fits(k, id)
+    return !this.seen.has(id) // letters for me look like any other, so I look at each of them once
   }
 
   heard (con, m) {

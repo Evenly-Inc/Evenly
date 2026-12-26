@@ -1,6 +1,7 @@
 // Run with node test/preview.test.js after building the browser UI.
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
+const http = require('node:http')
 const os = require('node:os')
 const path = require('node:path')
 const { setTimeout: delay } = require('node:timers/promises')
@@ -59,6 +60,12 @@ async function main () {
   const [host, guest] = apis
   try {
     assert(net.bootstrap.every(node => node.host === '127.0.0.1'))
+    // Another website in the same browser may not give commands, also not under a name of its own.
+    const post = (headers) => new Promise((resolve, reject) => { const q = http.request({ host: '127.0.0.1', port: 4100, path: '/cmd', method: 'POST', headers }, s => { s.resume(); resolve(s.statusCode) }); q.on('error', reject); q.end('{"id":0,"cmd":"state"}') })
+    assert.equal(await post({ host: 'localhost:4100', origin: 'http://localhost:4100' }), 200)
+    assert.equal(await post({ host: 'localhost:4100', origin: 'https://example.com' }), 403)
+    assert.equal(await post({ host: 'localhost:4100', origin: 'null' }), 403)
+    assert.equal(await post({ host: 'example.com:4100' }), 403)
     await call(host, 'signup', profile('Preview Host'), area)
     await join(host, guest)
     await Promise.all(apis.map(checkLoopback))

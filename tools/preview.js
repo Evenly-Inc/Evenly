@@ -13,6 +13,8 @@ module.exports = (async () => {
     const swarm = { get dht () { return new DHT({ bootstrap: net.bootstrap, host: '127.0.0.1', ephemeral: true }) } }
     const api = start({ dir: path.join(root, 'p' + i), swarm }, out); apis.push(api)
     http.createServer((q, s) => {
+      // Another website in the same browser can also reach this address. Only the preview itself may give commands.
+      const mine = ['localhost', '127.0.0.1'].map(h => h + ':' + (4100 + i)); if (!mine.includes(q.headers.host) || (q.headers.origin && !mine.includes(q.headers.origin.replace('http://', '')))) { s.writeHead(403); return s.end() }
       if (q.url === '/events') { s.writeHead(200, { 'content-type': 'text/event-stream' }); subs.add(s); q.on('close', () => subs.delete(s)); s.write(': hi\n\n'); return }
       if (q.url === '/cmd' && q.method === 'POST') { let b = ''; q.on('data', d => { b += d }); q.on('end', () => { api.handle(JSON.parse(b)); s.end() }); return }
       const f = q.url === '/cities.js' ? 'cities.js' : 'index.html'
