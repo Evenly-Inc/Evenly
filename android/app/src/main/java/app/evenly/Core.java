@@ -91,19 +91,19 @@ final class Core {
     if (line.startsWith("{\"ev\":\"asleep\"")) { main.removeCallbacks(freeze); freeze.run(); return; }
     if (screen != null) screen.line(line);
     if (line.startsWith("{\"ev\":\"note\"") && !visible) try {
-      JSONObject d = new JSONObject(line).getJSONObject("data"); String n = d.optString("name"), t = null;
+      JSONObject d = new JSONObject(line).getJSONObject("data"); String n = d.optString("name"), t = null, to = "friends";
       switch (d.optString("kind")) {
-        case "hello": t = n + " wrote to you first"; break;
-        case "answered": t = n + " answered you"; break;
-        case "glance": t = "You and " + n + " like each other"; break;
-        case "message": t = n + " wrote to you"; break;
-        case "photo": t = n + " sent you a photo"; break;
+        case "hello": to = "matches"; t = n + " wrote to you first"; break;
+        case "answered": to = "matches"; t = n + " answered you"; break;
+        case "glance": to = "matches"; t = "You and " + n + " like each other"; break;
+        case "message": to = "people"; t = n + " wrote to you"; break;
+        case "photo": to = "people"; t = n + " sent you a photo"; break;
         case "knock": t = n + " used your code. Is it who you think?"; break;
         case "intro": t = n + " wants you to meet " + d.optString("other"); break;
         case "friend": t = "You and " + n + " are friends now"; break;
         case "in": t = "You’re in"; break;
       }
-      if (t != null) StayService.notice(app, t);
+      if (t != null) StayService.notice(app, to, t);
     } catch (Exception ignored) {}
     else if (line.startsWith("{\"ev\":\"error\"")) android.util.Log.e("Evenly", line);
   }

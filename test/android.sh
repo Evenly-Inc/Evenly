@@ -35,10 +35,16 @@ send "$(node test/apps.js signup "$W")"; mia "the app received the welcome" 240
 send "$(node test/apps.js say "$W")"; mia "the app wrote back" 90
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 12; shot 2-opened-again
 
+# Someone chose other icons, one for matches and one for messages. They have to be remembered after the restart below.
+adb shell am broadcast -n $P/.TestReceiver --es icon dot --ez match true > /dev/null; sleep 1
+adb shell am broadcast -n $P/.TestReceiver --es icon bell > /dev/null; sleep 2
+ICON=$(adb logcat -d -s EvenlyTest | grep -oE 'icon 0x[0-9a-f]+' | tail -1 | cut -d' ' -f2); [ -n "$ICON" ] || fail "no icon"
+
 # "Stay connected" is on, and the phone really restarts. Nobody opens the app after that.
 adb shell "run-as $P sh -c 'mkdir -p shared_prefs && echo \"<map><boolean name=\\\"on\\\" value=\\\"true\\\" /></map>\" > shared_prefs/stay.xml'"
 adb reboot; sleep 10; adb wait-for-device; for _ in $(seq 1 180); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 1; done; sleep 45
 adb shell dumpsys activity services $P | grep -q "isForeground=true" && echo "ok  connected again after the phone restarted" || fail "not connected after the phone restarted"
 touch again; mia "the app received it" 200; sleep 3
 adb shell dumpsys notification --noredact | grep -q "Mia wrote to you" && echo "ok  a notification in the background" || fail "no notification"
+SEEN=$(adb shell dumpsys notification --noredact | grep -oE "pkg=$P id=0x[0-9a-f]+" | sort -u); [ "$SEEN" = "pkg=$P id=$ICON" ] && echo "ok  with the chosen icon" || fail "another icon than $ICON: $SEEN"
 adb shell cmd statusbar expand-notifications || true; sleep 3; shot 3-notification; mia "ALL OK" 60
