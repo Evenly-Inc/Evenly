@@ -73,11 +73,17 @@ async function main () {
   await until('both', () => Ivy.S.chats[D] && Dov.S.chats[I]); await Ivy.say(D, 'one'); await Dov.say(I, 'two'); await until('cross', () => Ivy.S.chats[D].m.some(x => x.m === 'two') && Dov.S.chats[I].m.some(x => x.m === 'one')); ok('two people writing at the same moment end up in one chat')
 
   /* offline */
-  const dir = Anna.dir; await Anna.close(); await until('gone', () => !Ben.direct(A)); await Ben.say(A, 'Still on?'); await until('carried', () => [...Carl.store.keys()].some(k => k[0] === 'm'))
+  const dir = Anna.dir; await Anna.close(); await until('gone', () => !Ben.direct(A)); await Ben.say(A, 'Still on?')
+  const mail = () => Object.values(Ben.S.chats[A].box).map(o => o.r && c.idOf(o.r)).filter(Boolean) // this message, and not one that somebody else happens to send now
+  await until('carried', () => mail().length && mail().every(id => Carl.ids.has(id))); const sent = mail(); const tags = sent.map(id => 'd:' + Carl.store.get(Carl.sync.id.get(id.slice(0, 12))).r.tag)
   assert(!JSON.stringify([...Carl.store.values()]).includes('Still on')); await Ben.close(); ok('for someone offline, others carry the message encrypted')
   const Hal = make('Hal'); await Hal.signup(prof('Hal', 'm', 'w'), 'test-city', Carl.invite()); await rest(1500); assert(!Hal.inside()); await Hal.close() // Carl has used his three
   await until('Soon sees', () => see(Soon, A)); fs.rmSync(path.join(Soon.dir, 'pics', A0.S.profile.ph[0]), { force: true }); assert.strictEqual(await Soon.img(see(Soon, A).ph[0]), pic('Anna')); ok('her profile and photo stay visible while she is offline')
-  const Anna2 = make('Anna'); assert.strictEqual(Anna2.dir, dir); await Anna2.open(); await until('late mail', () => last(Anna2, B) === 'Still on?'); ok('it arrives later, even though the sender is now offline')
+  const Anna2 = make('Anna'); assert.strictEqual(Anna2.dir, dir); await Anna2.open()
+  await until('late mail', () => last(Anna2, B) === 'Still on?').catch(e => { // say where it got stuck
+    const has = (r) => sent.filter(id => r.ids.has(id)).length + '/' + sent.length; const on = all.filter(r => !r.closed && r.swarm)
+    console.error('late mail: Anna is connected to', [...Anna2.conns].filter(x => x.hi).length, 'phones, waits for number', Anna2.S.chats[B].in, 'and holds', Object.keys(Anna2.S.chats[B].got || {}).length, 'later ones'); for (const r of on) console.error(' ', r.S?.profile.n, 'carries', has(r), 'with', [...r.conns].filter(x => x.hi).length, 'connections, receipt:', tags.some(t => r.store.has(t))); throw e
+  }); ok('it arrives later, even though the sender is now offline')
   await until('deleted', () => ![...Carl.store.keys()].some(k => k[0] === 'm')); ok('and then every phone deletes it')
 
   /* long conversations */
