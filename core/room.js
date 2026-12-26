@@ -1035,6 +1035,12 @@ class Room {
     // Photos only travel directly between the two phones. When the other one is away, it waits here and goes when they are back.
     ch.m.push({ s: 'm', p: this._keepPhoto(data), t: this.now(), w: 1 }); this._photosOut(who); this.save(); this.changed()
   }
+  // A photo that has not left yet can be taken back.
+  unphoto (who, id) {
+    const ch = this.S.chats[who]; const i = ch ? ch.m.findIndex(m => m.w && m.p === id) : -1; if (i < 0) return false
+    ch.m.splice(i, 1); try { fs.unlinkSync(path.join(this.dir, 'photos', id)) } catch {}
+    this.save(); this.changed(); return true
+  }
   _photosOut (who) {
     const con = this.direct(who); const ch = this.S.chats[who]; if (!con || !ch || ch.end) return
     for (const m of ch.m) {
