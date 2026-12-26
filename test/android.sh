@@ -13,11 +13,18 @@ why() {
   echo "-- on the screen"; adb exec-out cat /sdcard/u.xml | grep -oE 'text="[^"]+"' | head -20 || true
   echo "-- memory of the computer and the phone"; free -m || true; adb shell cat /proc/meminfo | head -3 || true
 }
-mia() { for _ in $(seq 1 "$2"); do grep -q "$1" mia.log && { echo "ok  $1"; return; }; grep -q FAILED mia.log && break; sleep 1; done; echo "MISSING  $1"; cat mia.log; shot failed; why; adb logcat -d | grep -E "evenly|AndroidRuntime|DEBUG" | tail -60; exit 1; }
-fail() { echo "FAILED  $1"; shot failed; why; adb logcat -d -b crash | tail -40; adb logcat -d --pid="$(adb shell pidof $P || echo 1)" | tail -60; exit 1; }
+mia() { for _ in $(seq 1 "$2"); do grep -q "$1" mia.log && { echo "ok  $1"; return; }; grep -q FAILED mia.log && break; sleep 1; done; echo "MISSING  $1"; cat mia.log; shot failed; seen; why; adb logcat -d | grep -E "evenly|AndroidRuntime|DEBUG" | tail -60; exit 1; }
+# Pictures of a failed run are not always kept, so say in words what the test phone shows.
+seen() { echo "On the screen now: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"; adb shell "rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml" 2>&1 | tail -1; adb exec-out "cat /sdcard/u.xml 2>/dev/null" | python3 -c '
+import re,sys
+for n in re.findall(r"<node[^>]*>",sys.stdin.read()):
+  a=dict(re.findall(r"([\w-]+)=\"([^\"]*)\"",n)); t=a.get("text") or a.get("content-desc")
+  if t or a.get("class","").endswith("EditText"): print("  ",a.get("package",""),a.get("class","").split(".")[-1],repr(t)[:80],a.get("bounds",""))' || true; }
+fail() { echo "FAILED  $1"; shot failed; seen; why; adb logcat -d -b crash | tail -40; adb logcat -d --pid="$(adb shell pidof $P || echo 1)" | tail -60; exit 1; }
 
-# What is on the screen, and where: tap a text, or print the bottom of it.
-look() { adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1 || true; adb exec-out cat /sdcard/u.xml | python3 -c '
+# What is on the screen, and where: tap a text, or print the bottom of it. An old answer is thrown away first,
+# so that a look that fails is not taken for the screen before.
+look() { adb shell "rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml" > /dev/null 2>&1 || true; adb exec-out "cat /sdcard/u.xml 2>/dev/null" | python3 -c '
 import re,sys
 want=sys.argv[1]
 for n in re.findall(r"<node[^>]*>",sys.stdin.read()):
