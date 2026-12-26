@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -87,6 +88,7 @@ public class MainActivity extends Activity {
   @Override public void onBackPressed() { back(); }
 
   @Override protected void onActivityResult(int q, int r, Intent d) { if (picking != null) { picking.onReceiveValue(r == RESULT_OK && d != null && d.getData() != null ? new Uri[] { d.getData() } : null); picking = null; } }
+  @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) { core.send("{\"id\":0,\"cmd\":\"state\"}"); }
   @Override protected void onStart() { super.onStart(); core.visible(true); StayService.again(this); }
   @Override protected void onStop() { super.onStop(); core.visible(false); }
   @Override protected void onDestroy() { core.screen(null); frame.removeAllViews(); web.destroy(); super.onDestroy(); }
@@ -97,6 +99,9 @@ public class MainActivity extends Activity {
       ClipData c = getSystemService(ClipboardManager.class).getPrimaryClip(); CharSequence t = c == null || c.getItemCount() == 0 ? null : c.getItemAt(0).getText(); return t == null ? "" : t.toString();
     }
     @JavascriptInterface public void share(String t) { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), null)); }
+    // From Android 17, reaching phones on the same Wi-Fi needs permission. True when there is nothing to ask.
+    @JavascriptInterface public boolean near() { return Build.VERSION.SDK_INT < 37 || checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED; }
+    @JavascriptInterface public void askNear() { runOnUiThread(() -> requestPermissions(new String[] { Manifest.permission.ACCESS_LOCAL_NETWORK }, 0)); }
     @JavascriptInterface public void stay(boolean on) {
       runOnUiThread(() -> { if (on && Build.VERSION.SDK_INT >= 33) requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 0); StayService.set(MainActivity.this, on); });
     }

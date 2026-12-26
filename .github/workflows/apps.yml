@@ -1,15 +1,15 @@
 name: Real apps
-# Android on pull requests, iPhone after a merge to main because Macs are scarce. By hand: both.
+# Pull requests: the newest Android. After a merge to main: also the oldest Android we support, and iPhone, because Macs are scarce.
+# By hand: everything.
 on: { push: { branches: [main] }, pull_request: {}, workflow_dispatch: {} }
 permissions: { contents: read }
 concurrency: { group: "apps-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
 jobs:
   android:
-    # 14 makes the window smaller for the keyboard by itself, 15 leaves that to the app
-    strategy: { fail-fast: false, matrix: { api: [34, 35] } }
+    # 37.0 is Android 17, 29 is Android 10. Raise the first when a new Android is out, together with targetSdk.
+    strategy: { fail-fast: false, matrix: { api: "${{ fromJSON(github.event_name == 'pull_request' && '[\"37.0\"]' || '[\"37.0\",\"29\"]') }}" } }
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    if: github.event_name != 'push'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

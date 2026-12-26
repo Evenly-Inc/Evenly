@@ -2,11 +2,11 @@ plugins { id "com.android.application" }
 
 android {
   namespace = "app.evenly"
-  compileSdk = 35
+  compileSdk = 37
   defaultConfig {
     applicationId = "app.evenly"
     minSdk = 29
-    targetSdk = 35
+    targetSdk = 37
     versionCode = 3
     versionName = "0.2.0"
     // Phones only by default. For an emulator: -Pabi=x86_64
