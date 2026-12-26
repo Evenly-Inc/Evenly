@@ -17,8 +17,8 @@ const str = (s, max, min = 0) => typeof s === 'string' && s.length >= min && s.l
 const int = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi
 const GENDER = ['w', 'm', 'n']; const SEEK = ['w', 'm', 'a', 'x'] // x: not dating, only here for friends
 const by = (s) => s === '' || c.isHex(s, 32)
-const self = (r) => c.isB64(r.keys, c.KEYLEN) && by(r.by) && c.idFrom(c.keyHash(r.keys), r.by) === r.pk
 const FULL = 0; const QUICK = 1; const TRUST = 2 // how thoroughly to check: both signatures, the old one only, or my own disk
+const self = (r, how) => by(r.by) && (how === TRUST ? typeof r.keys === 'string' && r.keys.length === c.KEYLEN : c.isB64(r.keys, c.KEYLEN) && c.idFrom(c.keyHash(r.keys), r.by) === r.pk)
 const signed = (r, keys, how) => how === TRUST || c.verify(r, keys, how === QUICK)
 const sealed = (r, max) => c.isHex(r.hint, 1) && str(r.box, max, 1500)
 
@@ -32,9 +32,9 @@ const RULES = {
     Array.isArray(r.cl) && r.cl.length <= 500 && r.cl.every(x => Array.isArray(x) && x.length === 2 && c.isHex(x[0], 16) && ['a', 'n', 'f', 'v'].includes(x[1])) &&
     (keys ? signed(r, keys, how) : 'wait'),
   // invitation: "pk let who in". It carries the inviter's keys, so a chain can be checked without meeting everyone in it
-  v: (r, _, how) => c.isHex(r.kh, 32) && c.idFrom(r.kh, r.pk) === r.who && int(r.n, 0, 9999) && self(r) && signed(r, r.keys, how),
+  v: (r, _, how) => c.isHex(r.kh, 32) && (how === TRUST || c.idFrom(r.kh, r.pk) === r.who) && int(r.n, 0, 9999) && self(r, how) && signed(r, r.keys, how),
   // card: keys, name and friends. A friendship counts when both cards name the other
-  f: (r, _, how) => str(r.n, 24, 1) && Array.isArray(r.fr) && r.fr.length <= FRIENDS && new Set(r.fr).size === r.fr.length && r.fr.every(x => c.isHex(x, 32)) && self(r) && signed(r, r.keys, how),
+  f: (r, _, how) => str(r.n, 24, 1) && Array.isArray(r.fr) && r.fr.length <= FRIENDS && new Set(r.fr).size === r.fr.length && r.fr.every(x => c.isHex(x, 32)) && self(r, how) && signed(r, r.keys, how),
   // someone uses a code: to be let in, or to become friends
   q: r => c.isHex(r.to, 32) && c.isHex(r.kh, 32) && by(r.by) && c.isHex(r.tag, 32) && c.checkWork(r, BITS.q),
   // first message: everyone sees whom it is for (that is the crowd), nobody else sees whom it is from

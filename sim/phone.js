@@ -1,8 +1,8 @@
 // What one phone goes through when a large network is offered to it. Real app code, real signatures.
-// node sim/phone.js 12000   (add --jitless --no-expose-wasm before it for an engine without fast compilation, like on iOS)
+// node sim/phone.js 12000 5000   (people on offer, people this phone may keep; the first run makes the people. Add --jitless --no-expose-wasm before it for an engine without fast compilation, like on iOS)
 const fs = require('fs'); const os = require('os'); const path = require('path')
 const Room = require('../core/room'); const c = require('../core/crypto'); const R = require('../core/records'); const T = require('../core/trust')
-const M = +process.argv[2] || 12000; const file = path.join(os.tmpdir(), 'evenly-people-' + M + '.jsonl')
+const M = +process.argv[2] || 12000; const KEEP = +process.argv[3] || 5000; const file = path.join(os.tmpdir(), 'evenly-people-' + M + '.jsonl')
 const t0 = Date.now() - 60 * R.DAY
 async function make () { // a network that grew by invitation, with friendships in groups
   const out = fs.createWriteStream(file); const ids = []; const kids = []; const fr = []
@@ -27,13 +27,16 @@ async function make () { // a network that grew by invitation, with friendships 
 async function main () {
   if (!fs.existsSync(file)) { await make(); console.log('made', M, 'people'); return }
   R.BITS.p = 0; T.Circle.prototype.allowed = () => true
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-')); const room = new Room({ dir, swarm: { bootstrap: [] } })
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-')); const room = new Room({ dir, people: KEEP, swarm: { bootstrap: [] } })
   // stand in for other phones that hold everything
   await room.signup({ n: 'Me', age: 30, g: 'm', sk: 'w', want: 0, tags: [1, 2], q: 'Hello you?', bio: '', ph: [] }, '5'); clearInterval(room.beat)
   const people = new Map(); for await (const l of require('readline').createInterface({ input: fs.createReadStream(file) })) { const r = JSON.parse(l); const w = r.k === 'v' ? r.who : r.pk; const p = people.get(w) || {}; p[r.k] = { r, id: c.idOf(r) }; people.set(w, p) }
   const ids = [...people.keys()]; const start = ids[0]; const me = ids[500]
+  const all = new Map([[me, 0]]); for (let l = [me]; l.length;) { const n = []; for (const i of l) { const p = people.get(i); for (const x of [...p.f.r.fr, p.v?.r.pk]) if (x && !all.has(x)) { all.set(x, all.get(i) + 1); n.push(x) } } l = n }
   // take the place of person 500: same friends, same chain
   room.me = { ...room.me, id: me, by: people.get(me).v.r.pk }; room.S.by = room.me.by; for (const f of people.get(me).f.r.fr) room.S.friends[f] = { t: 1, busy: 1 }; room.put(people.get(me).f.r, null, true, R.TRUST)
+  // the friend who let me in hands over the whole chain, as in the app
+  for (let x = me; people.get(x).v; x = people.get(x).v.r.pk) { room.S.chain.push(people.get(x).v.r); room.put(people.get(x).v.r, null, true, R.TRUST) }
   const short = new Map(ids.map(i => [i.slice(0, 12), i])); const z = '0000'; const line = (i) => { const p = people.get(i); return i.slice(0, 12) + ['v', 'f', 'p', 's'].map(k => p[k]?.id.slice(0, 4) || z).join('') }
   const peer = {}; let sent = 0; let busy = 0; let worst = 0; const con = { alive: true, hi: true, budget: 1e9, chats: new Set(), stream: {} }; const queue = []
   room._send = (_, m) => queue.push(m)
@@ -56,7 +59,8 @@ async function main () {
   global.gc?.(); const total = busy; let s; for (let i = 0; i < 40; i++) { s = time(() => room.state()) } const p1 = process.hrtime.bigint(); for (let i = 0; i < 10; i++) room.state(); const st = Number(process.hrtime.bigint() - p1) / 1e7
   const d = room.dist(); const inside = [...room.sync.held()].filter(i => d.has(i))
   people.clear(); short.clear(); ids.length = 0; const p2 = process.hrtime.bigint(); for (let i = 0; i < 5; i++) { room._circle = null; room.dist() } const dist = Number(process.hrtime.bigint() - p2) / 5e6
-  console.log(JSON.stringify({ offered: M, kept: room.sync.count, placed: inside.length, certs: room.who.size, furthest: room.sync.edge, canMeet: s.eligible, shown: s.people.length, downloadMB: +(sent / 1e6).toFixed(1), diskMB: +(fs.statSync(path.join(dir, 'room.log')).size / 1e6).toFixed(1), cpuSeconds: +(total / 1000).toFixed(1), worstPauseMs: Math.round(worst), screenUpdateMs: +st.toFixed(1), recalcDistancesMs: +dist.toFixed(1), memoryMB: Math.round(mem()) }))
+  const near = [1, 2, 3, 4, 5].map(n => { let a = 0; let b = 0; for (const [i, x] of all) if (x === n) { a++; if (room.store.has('f:' + i)) b++ } return b + '/' + a }).join(' '); const heap = Math.round(mem()); const again = new Room({ dir, people: KEEP, swarm: { bootstrap: [] } }); again.rm = '5'; const p3 = process.hrtime.bigint(); again._loadRoom(); if (again.sync.count !== room.sync.count) throw Error('not everyone came back'); const start_ = Number(process.hrtime.bigint() - p3) / 1e6
+  console.log(JSON.stringify({ offered: M, kept: room.sync.count, placed: inside.length, certs: room.who.size, furthest: room.sync.edge, canMeet: s.eligible, shown: s.people.length, downloadMB: +(sent / 1e6).toFixed(1), diskMB: +(fs.statSync(path.join(dir, 'room.log')).size / 1e6).toFixed(1), cpuSeconds: +(total / 1000).toFixed(1), worstPauseMs: Math.round(worst), screenUpdateMs: +st.toFixed(1), recalcDistancesMs: +dist.toFixed(1), startMs: Math.round(start_), memoryMB: heap, perDistance: near }))
   process.exit(0)
 }
 main()
