@@ -57,6 +57,20 @@ class Circle {
     return d
   }
 
+  // Which part of the attention everyone gets, seen from one person. Each passes on half of their part, divided equally over
+  // the people one step further. So someone who lets in thousands of fakes divides one part over all of them, and the
+  // people of everyone else lose nothing. Also returns what people get whom nobody here holds a card of yet.
+  shares (from, cards, d) {
+    const s = new Map([[from, 1]]); const next = new Map(); const order = [...d.keys()] // distances() already goes outwards
+    for (const id of order) {
+      const f = cards.get(id); const l = new Set(this.down.get(id)); if (this.up.has(id)) l.add(this.up.get(id))
+      if (f) for (const x of f) if (!cards.has(x) || cards.get(x).has(id)) l.add(x)
+      const n = d.get(id) + 1; const to = [...l].filter(x => (d.get(x) ?? n) === n); const part = (s.get(id) || 0) / 2 / to.length
+      for (const x of to) { const m = d.has(x) ? s : next; m.set(x, (m.get(x) || 0) + part) }
+    }
+    return { s, next }
+  }
+
   // How far a set of bad experiences reaches. base: person -> 0..1
   reach (base) {
     const sum = new Map(); const add = (id, w) => sum.set(id, (sum.get(id) || 0) + w)

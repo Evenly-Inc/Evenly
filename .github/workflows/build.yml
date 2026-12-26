@@ -1,7 +1,7 @@
 name: Build
-on: { workflow_dispatch: {} }
+on: { push: { branches: [main] }, pull_request: {}, workflow_dispatch: {} }
 permissions: { contents: read }
-concurrency: { group: "build-${{ github.ref }}", cancel-in-progress: true }
+concurrency: { group: "build-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" } # a newer push makes the older build pointless
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -13,7 +13,7 @@ jobs:
       - name: Install Chromium for browser tests
         timeout-minutes: 8
         run: ./node_modules/.bin/playwright-core install --with-deps --only-shell chromium
-      - name: Run the local validation suite
+      - name: Run core, preview and browser regression tests
         timeout-minutes: 15
         run: npm run check:local
   android:

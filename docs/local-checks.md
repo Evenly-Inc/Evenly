@@ -1,6 +1,6 @@
 # Local validation
 
-Run on a trusted developer machine (Linux, macOS or WSL with the required browser and peer networking support). Do not register an unrestricted self-hosted GitHub Actions runner for this public repository.
+Use this optional, complementary check on a trusted developer machine (Windows, Linux, macOS or WSL with the required browser and peer networking support). Do not register an unrestricted self-hosted GitHub Actions runner for this public repository.
 
 ## Before opening or updating a pull request
 
@@ -18,6 +18,6 @@ On Linux, if the browser's system libraries are missing, install the Playwright 
 
 ## Native builds and network tests
 
-Follow the Android and iPhone build instructions in the README on machines with the relevant SDKs. iPhone builds require macOS and Xcode. Use separate synthetic test peers for network/device checks, not real profiles. The Real internet and Real apps workflows remain available for intentional manual runs when local machines cannot provide the needed independent environments. The Build workflow also remains available for intentional manual builds, preserving release signing isolation and running the local suite first. Do not routinely dispatch hosted workflows for every pull request.
+Follow the Android and iPhone build instructions in the README on machines with the relevant SDKs. iPhone builds require macOS and Xcode. Use separate synthetic test peers for network/device checks, not real profiles. The Build, Real internet and Real apps GitHub workflows keep their existing automatic triggers and manual dispatch options. The Build workflow runs the core, preview and browser regression suite before its native builds, preserving isolation of release signing secrets. Local checks are useful for fast feedback, but do not replace independent hosted checks.
 
 Record the exact tested commit, platform/toolchain, results, and limitations in the pull request. A manual hosted run, if needed, should be coordinated rather than duplicated. Do not merge until independent review and required checks pass.
