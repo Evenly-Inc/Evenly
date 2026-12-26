@@ -3,7 +3,7 @@ name: Nightly
 #   iPhone: the build, and the real app in a simulator. Macs are scarce, so one job does both.
 #   The oldest Android we support.
 #   Three computers that meet over the real internet.
-# A night without a change to main is skipped. When something fails, an issue says so.
+# A night is skipped only when an earlier night passed on this same commit. When something fails or is stopped, an issue says so.
 # By hand, on any branch: everything, or one part. Do this before you ask to merge a change for iPhone.
 on:
   schedule: [{ cron: "17 3 * * *" }]
@@ -16,15 +16,20 @@ jobs:
   changed:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions: { actions: read }
     outputs: { go: "${{ steps.look.outputs.go }}" }
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: look
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          GO=true; AGE=$(( $(date +%s) - $(git log -1 --format=%ct) ))
-          # A little more than a day, because the nightly run does not start on the minute
-          [ "$GITHUB_EVENT_NAME" != schedule ] || [ "$AGE" -lt 93600 ] || GO=false
-          echo "go=$GO" >> "$GITHUB_OUTPUT"; echo "Last change $(( AGE / 3600 )) hours ago. Run: $GO"
+          # A night that failed, was stopped or never started does not count, so this commit is tried again.
+          # In doubt, run.
+          GO=true
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            PASSED=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/nightly.yml/runs?head_sha=$GITHUB_SHA&event=schedule&status=success&per_page=1" --jq .total_count || echo 0)
+            [ "$PASSED" = 0 ] || GO=false; echo "Nights that passed on ${GITHUB_SHA:0:7}: $PASSED"
+          fi
+          echo "go=$GO" >> "$GITHUB_OUTPUT"; echo "Run: $GO"
   iphone:
     needs: changed
     if: needs.changed.outputs.go == 'true' && contains(fromJSON('["everything", "iphone"]'), inputs.what || 'everything')
@@ -74,7 +79,7 @@ jobs:
   report:
     # Nobody watches a run in the night, so a failure becomes an issue, or a comment on the one that is open
     needs: [iphone, android, internet]
-    if: failure() && github.event_name == 'schedule'
+    if: always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: { issues: write }
@@ -86,7 +91,7 @@ jobs:
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           RESULTS: ${{ toJSON(needs) }}
         run: |
-          FAILED=$(echo "$RESULTS" | jq -r '[to_entries[] | select(.value.result == "failure") | .key] | join(", ")')
-          TEXT="Failed tonight on \`${GITHUB_SHA:0:7}\`: $FAILED. [See the run]($RUN). If it is iPhone, fixing it comes first."
+          FAILED=$(echo "$RESULTS" | jq -r '[to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | "\(.key) (\(.value.result | if . == "cancelled" then "stopped" else "failed" end))"] | join(", ")')
+          TEXT="Not passed tonight on \`${GITHUB_SHA:0:7}\`: $FAILED. [See the run]($RUN). If it is iPhone, fixing it comes first."
           N=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title --jq "[.[] | select(.title == \"$TITLE\")][0].number // empty")
           if [ -n "$N" ]; then gh issue comment "$N" --body "$TEXT"; else gh issue create --title "$TITLE" --body "$TEXT"; fi
