@@ -1,8 +1,9 @@
 // A friend for the real Android and iPhone apps, over the real internet. Used by test/android.sh and test/ios.sh.
 //   node test/apps.js mia some-word           Mia waits for Anna's app, welcomes her, and writes again once the file "again" exists
-//   node test/apps.js signup|say some-word    the line that makes the app join, or write to Mia
+//   node test/apps.js signup|say|code some-word    the line that makes the app join, or write to Mia
 const [what, word] = process.argv.slice(2); const { fs, os, path, Room, area, mia, secret, code, say, until, asMia } = require('./word')(word)
 if (what === 'signup') { console.log(JSON.stringify({ id: 1, cmd: 'signup', args: [{ n: 'Anna', age: 31, g: 'w', sk: 'm', want: 0, tags: [0, 1], job: 'Baker', q: 'What would you cook first?', bio: '', photos: [] }, area, code('anna')] })); process.exit() }
+if (what === 'code') { console.log(code('anna')); process.exit() }
 if (what === 'say') { console.log(JSON.stringify({ id: 2, cmd: 'say', args: [mia.id, 'Hello from the app'] })); process.exit() }
 async function main () {
   const room = new Room({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'evenly-')), swarm: process.env.EVENLY_BOOTSTRAP ? { bootstrap: JSON.parse(process.env.EVENLY_BOOTSTRAP) } : {}, onevent: (e, d) => { if (e === 'note') { say('note: ' + d.kind + ' ' + d.name); if (d.kind === 'knock') room.accept(d.who) } } })
