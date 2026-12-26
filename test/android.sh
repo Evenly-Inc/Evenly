@@ -16,10 +16,10 @@ want=sys.argv[1]
 for n in re.findall(r"<node[^>]*>",sys.stdin.read()):
   a=dict(re.findall(r"([\w-]+)=\"([^\"]*)\"",n)); b=list(map(int,re.findall(r"\d+",a.get("bounds","0 0 0 0"))))
   if want in (a.get("text"),a.get("content-desc")) or a.get("class","").endswith(want): print((b[0]+b[2])//2,(b[1]+b[3])//2,b[3]); break' "$1"; }
-find_() { for _ in $(seq 1 15); do F=$(look "$1"); [ -n "$F" ] && return; sleep 1; done; fail "not on the screen: $1"; }
+# The test phone is slow, and sometimes says that its own start screen does not respond. Then tap Wait.
+find_() { for _ in $(seq 1 15); do F=$(look "$1"); [ -n "$F" ] && return; W_=$(look Wait); [ -z "$W_" ] || adb shell input tap $(echo "$W_" | cut -d" " -f1,2); sleep 1; done; fail "not on the screen: $1"; }
 tap() { find_ "$1"; adb shell input tap $(echo "$F" | cut -d' ' -f1,2); sleep 2; }
 
-adb shell settings put global hide_error_dialogs 1 # the test phone is slow, and its own start screen complains about that
 adb install -r -g -t android/app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 12; shot 1-welcome; find_ "Create your profile"; echo "ok  the first screen is there"
 
