@@ -136,7 +136,7 @@ class Room {
   async signup (profile, city, code) {
     if (this.S) return this.edit(profile)
     const inv = code ? Code.read(code) : null
-    if (code && !inv) throw Error('That invitation is not complete. Copy the whole message.')
+    if (code && !inv) throw Error(Code.why(code, 'That invitation is not complete. Copy the whole message.'))
     profile = this._ownPhotos(profile)
     this.S = { v: 2, seed: c.hex(c.random(32)), by: inv ? inv.id : '', byName: inv?.name, claim: inv ? { s: inv.s, name: inv.name, t: this.now() } : null, city, profile, chats: {}, glances: {}, liked: {}, looked: {}, sent: {}, inbox: {}, closes: [], looks: [], blocked: [], warn: {}, heard: {}, friends: {}, nk: c.hex(c.random(16)), adds: [], hidden: {}, no: {}, started: [], passed: {}, invites: [], chain: [], prefs: { min: 18, max: 120, steps: 6 } }
     this.me = c.identity(c.unhex(this.S.seed), this.S.by)
@@ -146,7 +146,7 @@ class Room {
 
   // Someone who started alone and then gets an invitation starts again with the same profile.
   async rejoin (code) {
-    if (!Code.read(code)) throw Error('That invitation is not complete. Copy the whole message.')
+    if (!Code.read(code)) throw Error(Code.why(code, 'That invitation is not complete. Copy the whole message.'))
     if (!this.alone()) throw Error('You already belong to a circle.')
   }
 
@@ -437,12 +437,12 @@ class Room {
 
   code (i) { return Code.write(this.me.id, i.s, this.S.profile.n) }
   // Whose code is in this text? The screen asks this while someone pastes.
-  whose (text) { const i = Code.read(text); if (!i) throw Error('There is no complete code in this text. Copy the whole message.'); if (i.id === this.me?.id) throw Error('That is your own code.'); return i.name || 'your friend' }
+  whose (text) { const i = Code.read(text); if (!i) throw Error(Code.why(text, 'There is no complete code in this text. Copy the whole message.')); if (i.id === this.me?.id) throw Error('That is your own code.'); return i.name || 'your friend' }
   inviteCode (k) { const i = this.S.invites.find(x => x.s.startsWith(k) && !x.who); if (!i) throw Error('That code was already used.'); return this.code(i) }
   uninvite (k) { this.S.invites = this.S.invites.filter(x => !x.s.startsWith(k) || x.who); this.save(); this._doors(); this.changed() }
 
   addFriend (code) {
-    const i = Code.read(code); if (!i) throw Error('That code is not complete. Copy the whole message.')
+    const i = Code.read(code); if (!i) throw Error(Code.why(code, 'That code is not complete. Copy the whole message.'))
     if (i.id === this.me.id) throw Error('That is your own code.')
     if (this.S.friends[i.id]?.ok) throw Error('You’re already friends.')
     this.S.adds = this.S.adds.filter(a => a.to !== i.id).concat({ to: i.id, s: i.s, name: i.name, t: this.now() }); this.save(); this._doors(); this.changed(); return this._ask()
