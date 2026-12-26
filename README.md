@@ -121,4 +121,4 @@ Records only exist while some phone holds them. Anyone can leave a spare compute
 
 ## Licences
 
-Evenly: AGPL-3.0-or-later. Hyperswarm: MIT. Bare and Bare Kit: Apache-2.0. Figtree: SIL Open Font License. Town names: GeoNames, CC BY 4.0.
+Evenly: AGPL-3.0-or-later. noble-post-quantum and noble-hashes: MIT. Hyperswarm: MIT. Bare and Bare Kit: Apache-2.0. Figtree: SIL Open Font License. Town names: GeoNames, CC BY 4.0.
