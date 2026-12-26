@@ -23,7 +23,7 @@ const signed = (r, keys, how) => how === TRUST || c.verify(r, keys, how === QUIC
 const sealed = (r, max) => c.isHex(r.hint, 1) && str(r.box, max, 1500)
 
 // An invitation inside a proof: nothing else may be in it, or it could be made as large as someone likes
-const within = (v) => !!v && v.k === 'v' && v.rm === '*' && int(v.t, 1, 1e14) && Object.keys(v).every(f => FIELDS.v.has(f))
+const within = (v) => !!v && v.k === 'v' && int(v.t, 1, 1e14) && Object.keys(v).every(f => FIELDS.v.has(f))
 
 const RULES = {
   // profile, checked against the keys on this person's card
@@ -35,7 +35,7 @@ const RULES = {
     Array.isArray(r.cl) && r.cl.length <= 500 && r.cl.every(x => Array.isArray(x) && x.length === 2 && c.isHex(x[0], 16) && ['a', 'n', 'f', 'v'].includes(x[1])) &&
     (keys ? signed(r, keys, how) : 'wait'),
   // invitation: "pk let who in". It carries the inviter's keys, so a chain can be checked without meeting everyone in it
-  v: (r, _, how) => c.isHex(r.kh, 32) && (how === TRUST || c.idFrom(r.kh, r.pk) === r.who) && int(r.n, 0, 9999) && self(r, how) && signed(r, r.keys, how),
+  v: (r, _, how) => r.rm === '*' && c.isHex(r.kh, 32) && (how === TRUST || c.idFrom(r.kh, r.pk) === r.who) && int(r.n, 0, 9999) && self(r, how) && signed(r, r.keys, how),
   // card: keys, name and friends. A friendship counts when both cards name the other
   f: (r, _, how) => str(r.n, 24, 1) && Array.isArray(r.fr) && r.fr.length <= FRIENDS && new Set(r.fr).size === r.fr.length && r.fr.every(x => c.isHex(x, 32)) && self(r, how) && signed(r, r.keys, how),
   // someone uses a code: to be let in, or to become friends

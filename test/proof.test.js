@@ -22,6 +22,8 @@ async function main () {
   assert.strictEqual(R.valid(x, 'x1', now), true); assert.strictEqual(R.valid({ ...x, a: { ...x.a, extra: 'x'.repeat(1e6) } }, 'x1', now), false); assert.strictEqual(R.valid({ ...x, a: { ...x.a, t: 'x'.repeat(1e6) } }, 'x1', now), false); ok('nothing else fits in it')
   assert.strictEqual(R.valid({ ...x, a: x.b, b: x.a, t: now }, 'x1', now), true); ok('a proof made by an older version still counts')
 
+  assert.strictEqual(R.valid(c.sign({ k: 'v', rm: 'x1', t: old, pk: Mal.id, keys: Mal.keys, by: Mal.by, who: one.who, kh: one.kh, n: 4 }, Mal), 'x1', now), false); ok('an invitation counts everywhere or nowhere, so it always fits in a proof')
+
   // Hundreds of proofs about people who do not exist.
   for (let i = 0; i < 520; i++) { const m = make1(); Anna.put(card(m, 'N'), from, true, R.TRUST); const p = proof(m, now - 1000); const said = Anna.put(p, from); assert.strictEqual(said, i < 499 ? 'new' : 'old') }
   Anna.sync.tidy(); assert(Anna.store.has('x:' + Mal.id)); assert(Anna.of('x').size <= 500); const line = (p) => 'x' + c.idOf(p).slice(0, 12) + p.pk.slice(0, 12); const m = make1(); Anna.put(card(m, 'N'), from, true, R.TRUST); assert(!Anna.sync.missO(line(proof(m, now)))); assert(!Anna.sync.missO(line({ ...x, t: x.t + 1 })))
