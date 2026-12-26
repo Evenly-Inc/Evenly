@@ -6,6 +6,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -32,7 +33,7 @@ public class MainActivity extends Activity {
     web = new WebView(this);
     WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
-    s.setAllowFileAccess(false); s.setAllowContentAccess(true); s.setTextZoom(Math.round(100 * getResources().getConfiguration().fontScale));
+    s.setAllowFileAccess(false); s.setAllowContentAccess(true); textSize(getResources().getConfiguration());
     web.setBackgroundColor(getColor(R.color.ground));
     web.addJavascriptInterface(new Bridge(), "EvenlyNative");
     web.setWebViewClient(new WebViewClient() {
@@ -73,6 +74,10 @@ public class MainActivity extends Activity {
     web.loadUrl(PAGE);
     if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
   }
+
+  // Someone changed the size of the text while the app was open. The page stays where it is.
+  @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); textSize(c); }
+  private void textSize(Configuration c) { web.getSettings().setTextZoom(Math.round(100 * c.fontScale)); }
 
   private WindowInsets edgeConsumed(WindowInsets w) { return Build.VERSION.SDK_INT >= 35 ? WindowInsets.CONSUMED : frame.onApplyWindowInsets(w); }
 
