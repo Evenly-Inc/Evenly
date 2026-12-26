@@ -37,6 +37,12 @@ async function main () {
   const file = path.join(root, 'Gus', 'me.json'); const saved = JSON.parse(fs.readFileSync(file)); assert(saved.friends[Max.me.id] && !saved.friends[Max.me.id].g); assert(!('busy' in saved.friends[Max.me.id]))
   saved.friends[Max.me.id].busy = 1; fs.writeFileSync(file, JSON.stringify(saved)) // an earlier version left this behind
   const Gus2 = make('Gus'); await Gus2.open(); await until('friends after all', () => Max.S.friends[G]?.ok && Gus2.S.friends[Max.me.id]?.ok); ok('closing the app while you become friends does not leave it one-sided')
+
+  /* closing the app at the moment you write or like someone */
+  const Hal = await join('Hal', 'm', 'w'); const Ian = await join('Ian', 'm', 'w'); for (const r of [Hal, Ian]) await until('see', () => r.state().people.some(p => p.id === A) && Anna.store.has('p:' + r.me.id))
+  Hal.hello(A, 'Hi, I am Hal'); await Hal.close(); Ian.glance(A); await Ian.close(); assert(!Hal.S.sent[A].id && Ian.S.glances[A].todo)
+  const Hal2 = make('Hal'); await Hal2.open(); await until('the message', () => Object.values(Anna.S.inbox).some(h => h.a === Hal.me.id && h.m === 'Hi, I am Hal')); const Ian2 = make('Ian'); await Ian2.open(); await until('the like', () => Anna.S.liked[Ian.me.id])
+  await until('settled', () => Hal2.S.sent[A].id && !Ian2.S.glances[A].todo); const made = [...Hal2.of('h')].length; Hal2._tick(); Ian2._tick(); await new Promise(resolve => setTimeout(resolve, 1000)); assert.strictEqual([...Hal2.of('h')].length, made); ok('closing the app while you send does not lose a first message or a like')
   for (const r of all) await r.close(); await net.destroy(); console.log('copy: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })

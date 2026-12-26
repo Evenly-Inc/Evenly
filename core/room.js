@@ -45,7 +45,7 @@ class Room {
     this.orphans = new Map() // person -> records that arrived before their profile
     this.letters = new Map() // sealed records for me whose sender is not known yet
     this.asked = new Map() // photo hash -> waiting requests
-    this.writing = new WeakSet() // friends whose letter is being made now, never saved: after a restart it has to be made again
+    this.writing = new WeakSet() // what a letter is being made for now: a friend, a first message or a like. Never saved: after a restart it has to be made again
     this.dirty = false
     this.closed = false
     this.timers = new Set()
@@ -151,7 +151,7 @@ class Room {
       this.publishCard(); await this.publishProfile()
       this.newDay(); this.publishSheet(); this._doors(); await this._ask()
       this._readInbox()
-      this._friendLetters()
+      this._friendLetters(); this._unsent()
       this._resend(true)
     }
     if (this.asleep) this._power(true)
@@ -270,7 +270,7 @@ class Room {
     if (this.me && !this.closed) {
       const p = this.get('p:' + this.me.id)
       if (!p || p.t < now - 3 * DAY) this.publishProfile()
-      this.newDay(); this.publishSheet(); this.publishCard(); this._ask(); this._knocks(); this._doors(); this._letters(); this._friendLetters(); this._meets(); this._grown(); this.publishWarnings(); this._readInbox(); this._resend(false); this._expireSent()
+      this.newDay(); this.publishSheet(); this.publishCard(); this._ask(); this._knocks(); this._doors(); this._letters(); this._friendLetters(); this._unsent(); this._meets(); this._grown(); this.publishWarnings(); this._readInbox(); this._resend(false); this._expireSent()
     }
     if (now - (this._savedAt || 0) > 3e5 / this.fast) { this._savedAt = now; this.saveRoom() }
     this.changed(true); this._carryPhotos(); this._search()
@@ -632,10 +632,22 @@ class Room {
     if (this.S.sent[to]) throw Error('You already wrote to them.')
     this.S.started.push(this.now()); delete this.S.no[to]; const ck = c.hex(c.random(32)); this.S.sent[to] = { id: null, t: this.now(), text, p: slim(p), ck }
     this.save(true); this.changed()
-    const letter = c.sign({ k: 'hello', pk: this.me.id, to, m: text, ck, t: this.now() }, this.me)
+    await this._hello(to); this.publishSheet()
+  }
+
+  // Without an id the letter was not made yet. The app may close in between, so this can also happen after a restart.
+  async _hello (to) {
+    const s = this.S.sent[to]; if (this.writing.has(s)) return
+    this.writing.add(s); const letter = c.sign({ k: 'hello', pk: this.me.id, to, m: s.text, ck: s.ck, t: this.now() }, this.me)
     const r = await c.work(this.rec({ k: 'h', to, box: c.seal(letter, this.keysFor(to)) }), R.BITS.h)
-    if (this.S.sent[to]) this.S.sent[to].id = c.idOf(r)
-    this.save(); this.put(r); this.publishSheet()
+    this.writing.delete(s); if (this.closed) return
+    s.id = c.idOf(r); this.put(r); this.saveRoom(); this.save(); this._readInbox()
+  }
+
+  _unsent () {
+    const there = (id) => this.get('p:' + id) && this.shown(id) && this.sure(id)
+    for (const to in this.S.sent) if (!this.S.sent[to].id && there(to)) this._hello(to)
+    for (const who in this.S.glances) if (this.S.glances[who].todo && there(who)) this._glance(who)
   }
 
   async look (who) {
@@ -649,15 +661,21 @@ class Room {
   // A like is a signed letter that only the other phone can open. That phone keeps it to itself until it is returned.
   async glance (who) {
     const p = this.get('p:' + who); if (this.S.chats[who] || !p || !this.sure(who)) return
-    const ck = c.hex(c.random(32)); const pre = c.hex(c.random(32)); delete this.S.no[who]; this.S.glances[who] = { t: this.now(), ck }; this.save(); this.changed()
-    const letter = c.sign({ k: 'like', pk: this.me.id, to: who, ck, pre, t: this.now() }, this.me)
-    this.put(await c.work(this.rec({ k: 'g', tag: R.tagOf(pre), hint: c.hint(who, nightOf(this.now())), box: c.seal(letter, this.keysFor(who)) }), R.BITS.g))
-    this._checkGlance(who)
+    delete this.S.no[who]; this.S.glances[who] = { t: this.now(), ck: c.hex(c.random(32)), todo: 1 }; this.save(); this.changed()
+    return this._glance(who)
+  }
+
+  async _glance (who) {
+    const g = this.S.glances[who]; if (this.writing.has(g)) return
+    this.writing.add(g); const pre = c.hex(c.random(32)); const letter = c.sign({ k: 'like', pk: this.me.id, to: who, ck: g.ck, pre, t: this.now() }, this.me)
+    const r = await c.work(this.rec({ k: 'g', tag: R.tagOf(pre), hint: c.hint(who, nightOf(this.now())), box: c.seal(letter, this.keysFor(who)) }), R.BITS.g)
+    this.writing.delete(g); if (this.closed) return
+    delete g.todo; this.put(r); this.saveRoom(); this.save(); this._checkGlance(who)
   }
 
   _checkGlance (who) {
     const a = this.S.glances[who]; const b = this.S.liked[who]
-    if (!a || !b || this.S.chats[who] || !this.shown(who)) return
+    if (!a || a.todo || !b || this.S.chats[who] || !this.shown(who)) return
     this._startChat(who, [{ s: 'n', m: 'You like each other.' }], [a.ck, b.ck]); this.note('glance', who)
   }
 
@@ -700,6 +718,7 @@ class Room {
         bad(); continue
       }
       if (!this.shown(a) || this.S.chats[a] || this.S.no[a]) { this._closeHello(id, 'n'); continue }
+      if (this.S.sent[a] && !this.S.sent[a].id) continue // mine is still being made, and they need it too
       if (this.S.sent[a]) { // you both said hello
         const mine = this.S.sent[a]; delete this.S.sent[a]
         this._closeHello(id, 'a'); this._startChat(a, [{ s: 'n', m: 'You both wrote first.' }, { s: 't', m: m.m.slice(0, 1000), t: r.t }, { s: 'm', m: mine.text, t: mine.t }], [m.ck, mine.ck]); this.note('answered', a); continue
