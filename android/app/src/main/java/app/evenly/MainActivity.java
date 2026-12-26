@@ -2,6 +2,8 @@ package app.evenly;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.graphics.Insets;
 import android.net.Uri;
@@ -9,11 +11,14 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowInsets;
 import android.webkit.*;
+import android.widget.FrameLayout;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
   private static final String PAGE = "file:///android_asset/ui/index.html";
   private WebView web;
+  private FrameLayout frame;
+  private String shared = "";
   private Core core;
   private boolean ready;
   private static int restarts;
@@ -38,7 +43,7 @@ public class MainActivity extends Activity {
       }
       // Android may kill the drawing process to save memory. Start the screen again; the core keeps running.
       @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { ready = false; core.screen(null); if (restarts++ < 3) recreate(); else finish(); return true; }
-      @Override public void onPageFinished(WebView v, String u) { ready = true; js(insets); }
+      @Override public void onPageFinished(WebView v, String u) { ready = true; js(insets); js(shared); shared = ""; }
     });
     web.setWebChromeClient(new WebChromeClient() {
       @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
@@ -49,7 +54,10 @@ public class MainActivity extends Activity {
       }
       @Override public boolean onConsoleMessage(ConsoleMessage m) { android.util.Log.i("EvenlyUI", m.message() + " @" + m.lineNumber()); return true; }
     });
-    web.setOnApplyWindowInsetsListener((v, w) -> {
+    // Room for the keyboard goes around the page. Padding on a WebView itself does nothing, and from Android 15 the system
+    // no longer makes the window smaller.
+    frame = new FrameLayout(this); frame.setBackgroundColor(getColor(R.color.ground)); frame.addView(web);
+    frame.setOnApplyWindowInsetsListener((v, w) -> {
       if (Build.VERSION.SDK_INT >= 30) {
         Insets i = w.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()), k = w.getInsets(WindowInsets.Type.ime());
         float d = getResources().getDisplayMetrics().density; boolean edge = Build.VERSION.SDK_INT >= 35;
@@ -58,13 +66,21 @@ public class MainActivity extends Activity {
       }
       return edgeConsumed(w);
     });
-    setContentView(web);
+    setContentView(frame); take(getIntent());
     core.screen(line -> js("fromCore(" + JSONObject.quote(line) + ")"));
     web.loadUrl(PAGE);
     if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
   }
 
-  private WindowInsets edgeConsumed(WindowInsets w) { return Build.VERSION.SDK_INT >= 35 ? WindowInsets.CONSUMED : web.onApplyWindowInsets(w); }
+  private WindowInsets edgeConsumed(WindowInsets w) { return Build.VERSION.SDK_INT >= 35 ? WindowInsets.CONSUMED : frame.onApplyWindowInsets(w); }
+
+  // Someone chose Evenly in the share menu of another app, for a message with an invitation.
+  private void take(Intent i) {
+    if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return;
+    CharSequence t = i.getCharSequenceExtra(Intent.EXTRA_TEXT); i.setAction(Intent.ACTION_MAIN); if (t == null) return;
+    shared = "shared(" + JSONObject.quote(t.toString().substring(0, Math.min(t.length(), 20000))) + ")"; if (ready) { js(shared); shared = ""; }
+  }
+  @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); take(i); }
   private void js(String code) { if (ready && !code.isEmpty()) web.evaluateJavascript(code, null); }
   private void back() { web.evaluateJavascript("window.goBack?goBack():false", r -> { if (!"true".equals(r)) moveTaskToBack(true); }); }
   @Override public void onBackPressed() { back(); }
@@ -72,10 +88,13 @@ public class MainActivity extends Activity {
   @Override protected void onActivityResult(int q, int r, Intent d) { if (picking != null) { picking.onReceiveValue(r == RESULT_OK && d != null && d.getData() != null ? new Uri[] { d.getData() } : null); picking = null; } }
   @Override protected void onStart() { super.onStart(); core.visible(true); StayService.again(this); }
   @Override protected void onStop() { super.onStop(); core.visible(false); }
-  @Override protected void onDestroy() { core.screen(null); web.destroy(); super.onDestroy(); }
+  @Override protected void onDestroy() { core.screen(null); frame.removeAllViews(); web.destroy(); super.onDestroy(); }
 
   private final class Bridge {
     @JavascriptInterface public void post(String s) { core.send(s); }
+    @JavascriptInterface public String paste() {
+      ClipData c = getSystemService(ClipboardManager.class).getPrimaryClip(); CharSequence t = c == null || c.getItemCount() == 0 ? null : c.getItemAt(0).getText(); return t == null ? "" : t.toString();
+    }
     @JavascriptInterface public void share(String t) { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), null)); }
     @JavascriptInterface public void stay(boolean on) {
       runOnUiThread(() -> { if (on && Build.VERSION.SDK_INT >= 33) requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 0); StayService.set(MainActivity.this, on); });
