@@ -31,6 +31,12 @@ async function main () {
   const C = Carl.me.id; Max.warn(C); await until('Dan hears', () => Dan.S.heard[Max.me.id]?.it.some(x => x[0] === C)); assert(!Max.shown(C) && !Max.S.friends[C])
   Max.unblock(C); assert(Max.shown(C)); await until('taken back', () => !Dan.S.heard[Max.me.id].it.some(x => x[0] === C)); ok('unblocking takes a warning back, also at your friends')
   await Carl.addFriend(Max.invite()); await until('asks to be friends', () => Max.state().circle.knocks.some(k => k.id === C)); const left = Max.state().circle.left; assert.strictEqual(Max.state().circle.knocks.find(k => k.id === C).nw, 0); Max.accept(C); assert.strictEqual(Max.state().circle.left, left); await until('friends again', () => Max.S.friends[C]?.ok && Carl.S.friends[Max.me.id]?.ok); await Carl.say(Max.me.id, 'Hi again'); await until('chat again', () => Max.S.chats[C].m.at(-1).m === 'Hi again'); ok('and you can become friends again with a code')
+
+  /* closing the app at the moment you become friends */
+  Max.strict = 0; const Gus = make('Gus'); const G = await new Promise((resolve, reject) => { const make = Gus._friendLetters; Gus._friendLetters = function () { make.call(this); if (!this.S.friends[Max.me.id] || this.closed) return; this.close().then(() => resolve(this.me.id), reject) }; Gus.signup(prof('Gus', 'm', 'x'), 'x1', Max.invite()).catch(reject) })
+  const file = path.join(root, 'Gus', 'me.json'); const saved = JSON.parse(fs.readFileSync(file)); assert(saved.friends[Max.me.id] && !saved.friends[Max.me.id].g); assert(!('busy' in saved.friends[Max.me.id]))
+  saved.friends[Max.me.id].busy = 1; fs.writeFileSync(file, JSON.stringify(saved)) // an earlier version left this behind
+  const Gus2 = make('Gus'); await Gus2.open(); await until('friends after all', () => Max.S.friends[G]?.ok && Gus2.S.friends[Max.me.id]?.ok); ok('closing the app while you become friends does not leave it one-sided')
   for (const r of all) await r.close(); await net.destroy(); console.log('copy: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })

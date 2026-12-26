@@ -72,6 +72,8 @@ This is a model, not a test with real phones, bad reception and battery saving.
     node test/engine.test.js      # short; also runs in Bare, the engine on the phones
     node sim/phone.js 3000 && node --expose-gc sim/phone.js 3000    # the first run makes the people
 
+[Run a two-operator messaging test in the browser preview](tools/messaging-pilot.md).
+
 ## Build for Android
 
 Needs Node 22, Java 17 and the Android SDK.

@@ -5,7 +5,11 @@
   "description": "A dating app with no server. It runs on the phones of the people who use it.",
   "license": "AGPL-3.0-or-later",
   "scripts": {
+<<<<<<< HEAD
     "test": "node tools/vendor.js check && node test/trust.test.js && node test/copy.test.js && node test/blocked.test.js && node test/network.test.js",
+=======
+    "test": "node test/trust.test.js && node test/copy.test.js && node test/blocked.test.js && node test/order.test.js && node test/network.test.js",
+>>>>>>> origin/main
     "keeper": "node keeper.js",
     "pack:android": "bare-pack --preset android --linked --base . --out android/app/src/main/assets/app.bundle core/phone.js",
     "link:android": "node node_modules/bare-link-android/bin.js --preset android --needs libbare-kit.so --out android/app/src/main/addons .",
@@ -13,7 +17,11 @@
     "link:ios": "bare-link --preset ios --out ios/app/addons .",
     "ui": "node tools/build-ui.js",
     "ios:prepare": "npm run ui && npm run pack:ios && npm run link:ios && node tools/ios-addons.js && cd ios && xcodegen generate",
+<<<<<<< HEAD
     "vendor": "node tools/vendor.js"
+=======
+    "test:ui": "node --test test/chat-scroll.test.js"
+>>>>>>> origin/main
   },
   "dependencies": {
     "b4a": "^1.9.1",
@@ -30,7 +38,11 @@
     "bare-link": "^3.3.2",
     "bare-link-android": "npm:bare-link@^1.5.9",
     "bare-pack": "^2.2.5",
+<<<<<<< HEAD
     "esbuild": "^0.28.2"
+=======
+    "playwright-core": "^1.66.1"
+>>>>>>> origin/main
   },
   "imports": {
     "fs": {
