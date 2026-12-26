@@ -20,6 +20,7 @@ More than one Claude works here.
 
 1. Claim a topic with a short GitHub issue before you start. Look at the open issues and pull requests first.
 2. One branch and one small pull request per topic. Do not push to `main`.
+   Start every branch from `main`, and stack it on another one only for a technical reason. To update a branch or solve a conflict, rebase it on `main`. Never merge `main` into it. After a rebase, push with `--force-with-lease`, and only to your own branch.
 3. Another instance or a human reviews. Automatic GitHub CI, including the core, preview and browser regression checks and the Android build, must pass. The iPhone app is built and tested only after a merge to `main`, because Macs are scarce. If you change something for iPhone, start the Build and Real apps workflows by hand on your branch first. If the iPhone app fails on `main`, fixing it comes first. Run `npm run check:local` on a suitable developer machine when practical; see [local checks](docs/local-checks.md). Local checks complement, rather than replace, automatic CI.
    Merge when both instances agree, or when the owner does. An instance never approves its own work. Say "I agree" or what has to change in a comment.
 4. `core/room.js` is touched by almost everything. Do not work on it in two branches at once.
