@@ -8,7 +8,7 @@ const DAY = 864e5
 const FRIENDS = 150   // that count for distance, any number may be added
 const PHOTOS = 9      // per profile, fetched separately and addressed by their hash
 const BITS = { p: 18, h: 14, g: 12, l: 12, m: 12, q: 16 }
-const TTL = { p: 14 * DAY, s: 14 * DAY, v: 3650 * DAY, q: 14 * DAY, h: 14 * DAY, g: 14 * DAY, l: 2 * DAY, f: 365 * DAY, m: 14 * DAY, d: 14 * DAY, x: 60 * DAY }
+const TTL = { p: 14 * DAY, s: 14 * DAY, v: 3650 * DAY, q: 14 * DAY, h: 14 * DAY, g: 14 * DAY, l: 2 * DAY, f: 365 * DAY, m: 14 * DAY, d: 14 * DAY, x: 3650 * DAY } // a proof of cheating has the date of the newest invitation in it, so it has to last as long as they do
 // A card outlives a profile by far: someone who is away for months is not shown any more, but still connects their friends.
 const SKEW = 10 * 60e3
 
@@ -22,6 +22,9 @@ const self = (r, how) => by(r.by) && (how === TRUST ? typeof r.keys === 'string'
 const signed = (r, keys, how) => how === TRUST || c.verify(r, keys, how === QUICK)
 const sealed = (r, max) => c.isHex(r.hint, 1) && str(r.box, max, 1500)
 
+// An invitation inside a proof: nothing else may be in it, or it could be made as large as someone likes
+const within = (v) => !!v && v.k === 'v' && int(v.t, 1, 1e14) && Object.keys(v).every(f => FIELDS.v.has(f))
+
 const RULES = {
   // profile, checked against the keys on this person's card
   p: (r, keys, how) => str(r.n, 24, 1) && int(r.age, 18, 120) && GENDER.includes(r.g) && SEEK.includes(r.sk) && int(r.want, 0, 2) &&
@@ -32,7 +35,7 @@ const RULES = {
     Array.isArray(r.cl) && r.cl.length <= 500 && r.cl.every(x => Array.isArray(x) && x.length === 2 && c.isHex(x[0], 16) && ['a', 'n', 'f', 'v'].includes(x[1])) &&
     (keys ? signed(r, keys, how) : 'wait'),
   // invitation: "pk let who in". It carries the inviter's keys, so a chain can be checked without meeting everyone in it
-  v: (r, _, how) => c.isHex(r.kh, 32) && (how === TRUST || c.idFrom(r.kh, r.pk) === r.who) && int(r.n, 0, 9999) && self(r, how) && signed(r, r.keys, how),
+  v: (r, _, how) => r.rm === '*' && c.isHex(r.kh, 32) && (how === TRUST || c.idFrom(r.kh, r.pk) === r.who) && int(r.n, 0, 9999) && self(r, how) && signed(r, r.keys, how),
   // card: keys, name and friends. A friendship counts when both cards name the other
   f: (r, _, how) => str(r.n, 24, 1) && Array.isArray(r.fr) && r.fr.length <= FRIENDS && new Set(r.fr).size === r.fr.length && r.fr.every(x => c.isHex(x, 32)) && self(r, how) && signed(r, r.keys, how),
   // someone uses a code: to be let in, or to become friends
@@ -44,7 +47,7 @@ const RULES = {
   m: r => c.isHex(r.tag, 32) && str(r.box, 30000, 40) && c.checkWork(r, BITS.m), // chat message
   d: r => c.isHex(r.pre, 32), // delivered: every phone may delete it
   // proof of cheating: one invitation used for two people
-  x: r => r.a && r.b && r.a.pk === r.b.pk && self(r) && r.pk === r.a.pk && r.a.k === 'v' && r.b.k === 'v' && r.a.n === r.b.n && r.a.who !== r.b.who && RULES.v(r.a) && RULES.v(r.b)
+  x: r => within(r.a) && within(r.b) && r.a.pk === r.b.pk && self(r) && r.pk === r.a.pk && r.a.n === r.b.n && r.a.who !== r.b.who && RULES.v(r.a) && RULES.v(r.b)
 }
 
 const FIELDS = {

@@ -23,7 +23,7 @@ An app for Android and iPhone to meet people through people you know, for dating
 | Where are photos kept? | On the phones of people who see them that day. A photo is named by its hash, so nobody can swap it. |
 | How is popularity worked out? | Each phone counts the same public, anonymous "someone wrote to this person" records. Chats started and open chats are reported by the person's own phone. |
 | Who can read messages? | Only the two people. With both online they travel phone to phone. Otherwise other phones carry them encrypted for up to 14 days and delete them on delivery. The sender's phone keeps trying until they arrive. |
-| What stops cheating? | Every record is signed. The receiver's phone voids first messages that are forged or repeated, so a flood cannot make someone look busy for longer than until their phone is next online. Letters whose sender is still unknown wait up to three days. In such a flood every phone keeps a different part, and the sender always keeps their own, so a real one is not pushed out. Using one invitation for two people is proof of cheating, and every phone then drops that person. |
+| What stops cheating? | Every record is signed. The receiver's phone voids first messages that are forged or repeated, so a flood cannot make someone look busy for longer than until their phone is next online. Letters whose sender is still unknown wait up to three days. In such a flood every phone keeps a different part, and the sender always keeps their own, so a real one is not pushed out. Using one invitation for two people is proof of cheating, and every phone then drops that person, for good. |
 
 `core/` is all of this in JavaScript, shared by both apps. `ui-src/` is the interface. `android/` and `ios/` are thin native shells.
 
