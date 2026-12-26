@@ -17,6 +17,12 @@ module.exports = function start (opts, out) {
         if (m.cmd === 'erase') { await room.erase(); make(); out({ ev: 'state', data: room.state() }); return reply({ ok: null }) }
         if (m.cmd === 'rejoin') { const { profile, city } = room.S; await room.rejoin(m.args[0]); await room.erase(true); make(); await room.signup(profile, m.args[1] || city, m.args[0]); return reply({ ok: null }) }
         if (m.cmd === 'move') { if (await room.prepareMove(m.args[0])) { await room.close(); make(); await room.open() } return reply({ ok: null }) }
+        // One explicit structured read-only reply; leave existing string/null commands unchanged.
+        if (m.cmd === 'searchMessages') {
+          if (!Array.isArray(m.args) || m.args.length < 2 || m.args.length > 4) throw Error('Invalid search arguments.')
+          await ready
+          return reply({ ok: room.searchMessages(...m.args) })
+        }
         if (!CMDS.includes(m.cmd)) throw Error('Unknown command')
         const v = await room[m.cmd](...(m.args || []))
         reply({ ok: typeof v === 'string' ? v : null })
