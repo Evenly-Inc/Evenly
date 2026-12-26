@@ -561,7 +561,7 @@ class Room {
     for (const id in this.S.friends) {
       const f = this.S.friends[id]; const keys = this.keysFor(id); if (!keys || this.writing.has(f) || (f.g && f.g.t > this.now() - 7 * DAY)) continue
       if (++n > 5) { if (!this._more5) this._more5 = this.later(300, () => { this._more5 = null; this._friendLetters() }); break } // each takes some work, so a phone with many friends does not stand still
-      const nk = this.S.nk; this.writing.add(f); const pre = c.hex(c.random(32)); const letter = c.sign({ k: 'friend', pk: this.me.id, to: id, ck: f.ck, nk, pre, t: this.now() }, this.me)
+      const nk = this.S.nk; this.writing.add(f); const pre = c.hex(c.random(32)); const letter = c.sign({ k: 'friend', pk: this.me.id, to: id, ck: f.ck, nk, pre, t: this._keyTime() }, this.me)
       c.work({ k: 'g', rm: '*', t: this.now(), tag: R.tagOf(pre), hint: c.hint(id, nightOf(this.now())), box: c.seal(letter, keys) }, R.BITS.g).then(g => {
         this.writing.delete(f); if (this.closed || !this.S || this.S.friends[id] !== f) return
         if (nk !== this.S.nk) return this._friendLetters() // changed in the meantime
@@ -643,6 +643,9 @@ class Room {
 
   unfriend (id) { const was = this.S.friends[id]; delete this.S.friends[id]; if (was) this._newKey(); this.sync.old = true; this._shade = null; this.publishCard(); if (this.S.chats[id] && !this.S.chats[id].end) this.wrap(id); this.save(); this.changed() }
 
+  // Friends only take a newer key. So the time of a letter never goes back, also when the clock did. When it was so far ahead
+  // that nobody took the letter, it starts from now again.
+  _keyTime () { const now = this.now(); const last = this.S.nt || 0; return (this.S.nt = last > now + R.SKEW ? now : Math.max(now, last + 1)) }
   // Friends find my phone with a key they all know. Someone who is no friend any more would keep it, and could see when I am
   // online and where. So it changes, and everyone else gets the new one in a letter. Who is away gets it when they are back.
   _newKey () {

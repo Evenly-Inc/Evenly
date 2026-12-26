@@ -6,7 +6,7 @@ const ok = (s) => console.log('  ok  ' + s); const prof = (n) => ({ n, age: 30, 
 
 async function main () {
   const net = await createTestnet(10); const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apart-')); const all = []
-  const make = (n) => { const r = new Room({ dir: path.join(root, n), fast: 6, swarm: { bootstrap: net.bootstrap }, onevent: (e, d) => { if (e === 'note' && d.kind === 'knock') r.accept(d.who) } }); all.push(r); return r }
+  let back = 0; const make = (n) => { const r = new Room({ dir: path.join(root, n), now: () => Date.now() - (n === 'Max' ? back : 0), fast: 6, swarm: { bootstrap: net.bootstrap }, onevent: (e, d) => { if (e === 'note' && d.kind === 'knock') r.accept(d.who) } }); all.push(r); return r }
   const Max = make('Max'); await Max.signup(prof('Max'), 'x1'); const M = Max.me.id; const join = async (n) => { const r = make(n); await r.signup(prof(n), 'x1', Max.invite()); await until(n, () => r.inside() && r.S.friends[M]?.nk && Max.S.friends[r.me.id]?.nk); return r }
   const Anna = await join('Anna'); const Ben = await join('Ben'); const Cas = await join('Cas'); const Dee = await join('Dee'); const A = Anna.me.id; const B = Ben.me.id; const C = Cas.me.id
   const first = Max.S.nk; for (const r of [Anna, Ben, Cas, Dee]) assert.strictEqual(r.S.friends[M].nk, first); const early = Max.S.friends[B].g; const bens = Ben.S.nk
@@ -20,7 +20,8 @@ async function main () {
   await Max.say(B, 'Still here'); await until('chat', () => Ben.S.chats[M].m.some(x => x.m === 'Still here')); assert.strictEqual(Ben.S.chats[M].m.filter(x => x.m === 'You’re friends now.').length, 1); ok('the chats with others just go on')
   const Cas2 = make('Cas'); await Cas2.open(); await until('Cas is back', () => Cas2.S.friends[M].nk === now); ok('a friend who was away gets it when they are back')
 
-  Ben.unfriend(M); await until('Max hears', () => !Max.S.friends[B]); assert.notStrictEqual(Max.S.nk, now); assert.notStrictEqual(Ben.S.nk, bens); ok('it also changes when the other one ends it')
+  back = 5 * 60e3; Max.block(C); const later = Max.S.nk; await until('Ben and Dee hear again', () => Ben.S.friends[M].nk === later && Dee.S.friends[M].nk === later); ok('they also take it when the clock of my phone was set back')
+  Ben.unfriend(M); await until('Max hears', () => !Max.S.friends[B]); assert.notStrictEqual(Max.S.nk, later); assert.notStrictEqual(Ben.S.nk, bens); ok('it also changes when the other one ends it')
   for (const r of all) await r.close(); await net.destroy(); fs.rmSync(root, { recursive: true, force: true }); console.log('apart: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })

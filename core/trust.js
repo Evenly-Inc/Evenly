@@ -71,15 +71,16 @@ class Circle {
     return { s, next }
   }
 
-  // How far a set of bad experiences reaches. base: person -> 0..1
-  reach (base) {
+  // How far a set of bad experiences reaches. base: person -> 0..1. When base is what one of many friends said, total is
+  // what they all said: how far it goes depends on that, or the more friends warn, the less would be left of it.
+  reach (base, total = base) {
     const sum = new Map(); const add = (id, w) => sum.set(id, (sum.get(id) || 0) + w)
     for (const [bad, w] of base) {
-      add(bad, w)
+      add(bad, w); const part = w / total.get(bad)
       let layer = this.down.get(bad) || []
-      for (let f = w * DOWN; f >= 0.05 && layer.length; f *= DOWN) { const next = []; for (const id of layer) { add(id, f); next.push(...(this.down.get(id) || [])) } layer = next }
+      for (let f = w * DOWN; f >= 0.05 * part && layer.length; f *= DOWN) { const next = []; for (const id of layer) { add(id, f); next.push(...(this.down.get(id) || [])) } layer = next }
       let up = this.up.get(bad)
-      for (let f = w * UP; f >= 0.05 && up; f *= UP) { add(up, f); up = this.up.get(up) }
+      for (let f = w * UP; f >= 0.05 * part && up; f *= UP) { add(up, f); up = this.up.get(up) }
     }
     return sum
   }
@@ -87,8 +88,8 @@ class Circle {
   // The same, for my own experiences together with what friends told me. What one friend says about several people can reach
   // the same person along the invitations. All of that together counts for a half at most, so nobody disappears by one friend.
   reachAll (parts) {
-    const sum = new Map()
-    for (const [from, base] of parts) for (const [id, w] of this.reach(base)) sum.set(id, (sum.get(id) || 0) + (from === ME ? w : Math.min(HEARD, w)))
+    const sum = new Map(); const total = whole(parts)
+    for (const [from, base] of parts) for (const [id, w] of this.reach(base, total)) sum.set(id, (sum.get(id) || 0) + (from === ME ? w : Math.min(HEARD, w)))
     return sum
   }
 }
@@ -112,10 +113,8 @@ function parts (mine, heard) {
   }
   return out
 }
-function combine (mine, heard) {
-  const base = new Map(); for (const l of parts(mine, heard).values()) for (const [who, w] of l) base.set(who, (base.get(who) || 0) + w)
-  return base
-}
+function whole (parts) { const base = new Map(); for (const l of parts.values()) for (const [who, w] of l) base.set(who, (base.get(who) || 0) + w); return base }
+const combine = (mine, heard) => whole(parts(mine, heard))
 
 // What I tell one friend: my own experiences, and fading echoes of what others told me.
 function pass (mine, heard, to) {
