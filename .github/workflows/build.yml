@@ -11,6 +11,17 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
       - run: npm test
+      - name: Build browser UI
+        run: npm run ui
+      - name: Test private local preview
+        timeout-minutes: 2
+        run: node test/preview.test.js
+      - name: Install Chromium for browser tests
+        timeout-minutes: 8
+        run: ./node_modules/.bin/playwright-core install --with-deps --only-shell chromium
+      - name: Test browser UI
+        timeout-minutes: 3
+        run: npm run test:ui
   android:
     needs: test
     runs-on: ubuntu-latest
