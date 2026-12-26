@@ -5,6 +5,7 @@ const b4a = require('b4a')
 const fs = require('fs')
 const path = require('path')
 const c = require('./crypto')
+const Code = require('./code')
 const R = require('./records')
 const T = require('./trust')
 const { Sync } = require('./sync')
@@ -133,7 +134,7 @@ class Room {
   /* ---------- identity ---------- */
   async signup (profile, city, code) {
     if (this.S) return this.edit(profile)
-    const inv = code ? readCode(code) : null
+    const inv = code ? Code.read(code) : null
     if (code && !inv) throw Error('That invitation is not complete. Copy the whole message.')
     profile = this._ownPhotos(profile)
     this.S = { v: 2, seed: c.hex(c.random(32)), by: inv ? inv.id : '', byName: inv?.name, claim: inv ? { s: inv.s, name: inv.name, t: this.now() } : null, city, profile, chats: {}, glances: {}, liked: {}, looked: {}, sent: {}, inbox: {}, closes: [], looks: [], blocked: [], warn: {}, heard: {}, friends: {}, nk: c.hex(c.random(16)), adds: [], hidden: {}, no: {}, started: [], passed: {}, invites: [], chain: [], prefs: { min: 18, max: 120, steps: 6 } }
@@ -144,7 +145,7 @@ class Room {
 
   // Someone who started alone and then gets an invitation starts again with the same profile.
   async rejoin (code) {
-    if (!readCode(code)) throw Error('That invitation is not complete. Copy the whole message.')
+    if (!Code.read(code)) throw Error('That invitation is not complete. Copy the whole message.')
     if (!this.alone()) throw Error('You already belong to a circle.')
   }
 
@@ -433,12 +434,14 @@ class Room {
     return this.code(i)
   }
 
-  code (i) { return 'EVENLY-' + b4a.toString(b4a.from(JSON.stringify([2, this.me.id, i.s, this.S.city, this.S.profile.n])), 'base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') }
+  code (i) { return Code.write(this.me.id, i.s, this.S.profile.n) }
+  // Whose code is in this text? The screen asks this while someone pastes.
+  whose (text) { const i = Code.read(text); if (!i) throw Error('There is no complete code in this text. Copy the whole message.'); if (i.id === this.me?.id) throw Error('That is your own code.'); return i.name || 'your friend' }
   inviteCode (k) { const i = this.S.invites.find(x => x.s.startsWith(k) && !x.who); if (!i) throw Error('That code was already used.'); return this.code(i) }
   uninvite (k) { this.S.invites = this.S.invites.filter(x => !x.s.startsWith(k) || x.who); this.save(); this._doors(); this.changed() }
 
   addFriend (code) {
-    const i = readCode(code); if (!i) throw Error('That code is not complete. Copy the whole message.')
+    const i = Code.read(code); if (!i) throw Error('That code is not complete. Copy the whole message.')
     if (i.id === this.me.id) throw Error('That is your own code.')
     if (this.S.friends[i.id]?.ok) throw Error('You’re already friends.')
     this.S.adds = this.S.adds.filter(a => a.to !== i.id).concat({ to: i.id, s: i.s, name: i.name, t: this.now() }); this.save(); this._doors(); this.changed(); return this._ask()
@@ -1039,12 +1042,6 @@ class Room {
 }
 
 const slim = (p) => { if (!p) return p; const { keys, sig, w, fr, ...rest } = p; return rest }
-function readCode (text) {
-  try {
-    const m = String(text).match(/EVENLY-([\w-]{60,600})/); const [v, id, s, city, name] = JSON.parse(b4a.toString(b4a.from(m[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64')))
-    return v === 2 && c.isHex(id, 32) && c.isHex(s, 16) ? { id, s, city: String(city).slice(0, 20), name: String(name).slice(0, 24) } : null
-  } catch { return null }
-}
 const wants = (sk, g) => sk === 'a' || sk === g
 function push (map, k, v) { const a = map.get(k); if (a) { if (!a.includes(v)) a.push(v) } else map.set(k, [v]) }
 function pull (map, k, v) { const a = (map.get(k) || []).filter(x => x !== v); if (a.length) map.set(k, a); else map.delete(k) }

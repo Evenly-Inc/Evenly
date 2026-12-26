@@ -4,6 +4,8 @@ permissions: { contents: read }
 concurrency: { group: "apps-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   android:
+    # 14 makes the window smaller for the keyboard by itself, 15 leaves that to the app
+    strategy: { fail-fast: false, matrix: { api: [34, 35] } }
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -17,10 +19,10 @@ jobs:
       - name: Let the emulator use the processor directly
         run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, disable-animations: true, script: "test/android.sh android-${{ github.run_id }}-${{ github.run_attempt }}" }
+        with: { api-level: "${{ matrix.api }}", target: google_apis, arch: x86_64, profile: pixel_6, disable-animations: true, script: "test/android.sh android-${{ matrix.api }}-${{ github.run_id }}-${{ github.run_attempt }}" }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: screens-android, path: shots, retention-days: 3 }
+        with: { name: "screens-android-${{ matrix.api }}", path: shots, retention-days: 3 }
         continue-on-error: true
   ios:
     runs-on: macos-15

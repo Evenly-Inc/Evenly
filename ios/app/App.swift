@@ -32,14 +32,15 @@ final class Screen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
     let config = WKWebViewConfiguration()
     config.userContentController.add(self, name: "core")
     config.userContentController.add(self, name: "share")
+    config.userContentController.add(self, name: "paste")
     web = WKWebView(frame: view.bounds, configuration: config)
-    web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     web.isOpaque = false
     web.backgroundColor = .clear
     web.scrollView.contentInsetAdjustmentBehavior = .never
     web.navigationDelegate = self
     web.uiDelegate = self
     view.addSubview(web)
+    NotificationCenter.default.addObserver(self, selector: #selector(keyboardMoved(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
 
     do {
       let core = try Core()
@@ -48,6 +49,16 @@ final class Screen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
       #if DEBUG
         // Only in test builds: lets test/ios.sh use the app without tapping.
         if let line = ProcessInfo.processInfo.environment["EVENLY_TEST"] { core.send(line) }
+        if ProcessInfo.processInfo.environment["EVENLY_KEYBOARD"] != nil {
+          DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard let self, let window = self.view.window else { return }
+            let frame = CGRect(x: 0, y: window.bounds.height - 336, width: window.bounds.width, height: 336)
+            NotificationCenter.default.post(name: UIResponder.keyboardWillChangeFrameNotification, object: nil, userInfo: [UIResponder.keyboardFrameEndUserInfoKey: frame])
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+              self.web.evaluateJavaScript("innerHeight") { value, _ in print("page \(value ?? 0) of \(window.bounds.height)"); fflush(stdout) }
+            }
+          }
+        }
       #endif
     } catch {
       NSLog("Evenly core failed to start: \(error)")
@@ -65,6 +76,20 @@ final class Screen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
     web.evaluateJavaScript("\(function)(\(String(decoding: text, as: UTF8.self)))", completionHandler: nil)
   }
 
+  // The page ends where the keyboard begins, so what someone types in is never behind it.
+  private var keyboard: CGFloat = 0
+  @objc private func keyboardMoved(_ note: Notification) {
+    guard let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+    keyboard = max(0, view.bounds.maxY - view.convert(end, from: nil).minY)
+    view.setNeedsLayout()
+    updateInsets()
+  }
+
+  override func viewDidLayoutSubviews() {
+    super.viewDidLayoutSubviews()
+    web.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: view.bounds.height - keyboard)
+  }
+
   override func viewSafeAreaInsetsDidChange() {
     super.viewSafeAreaInsetsDidChange()
     updateInsets()
@@ -72,7 +97,7 @@ final class Screen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
 
   private func updateInsets() {
     guard ready else { return }
-    web.evaluateJavaScript("insets(\(view.safeAreaInsets.top),\(view.safeAreaInsets.bottom))")
+    web.evaluateJavaScript("insets(\(view.safeAreaInsets.top),\(keyboard > 0 ? 0 : view.safeAreaInsets.bottom))")
   }
 
   func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { ready = true }
@@ -91,6 +116,7 @@ final class Screen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
     guard let text = message.body as? String else { return }
     if message.name == "core" { core?.send(text) }
+    if message.name == "paste" { toPage("pasted", UIPasteboard.general.string ?? "") }
     if message.name == "share" {
       let sheet = UIActivityViewController(activityItems: [text], applicationActivities: nil)
       sheet.popoverPresentationController?.sourceView = view
