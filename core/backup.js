@@ -1,0 +1,54 @@
+// A backup: one file with the account in it, locked with a password. No server and no public keys are involved.
+// The key is made from the password with Argon2id, made slow on purpose, because whoever has the file can keep guessing.
+// Nobody can open the file without the password, and nobody can bring the password back.
+// In it: who you are, your profile and its photos, friends, chats without their photos, blocks and invitations.
+// Not in it: the people in the area. The phone finds those again.
+const sodium = require('sodium-universal')
+const b4a = require('b4a')
+const fs = require('fs')
+const path = require('path')
+const c = require('./crypto')
+
+const OPS = 3; const MEM = 64 * 1024 * 1024 // as much work as a phone can do in a second or two
+const HEX = /^[0-9a-f]+$/
+
+function key (password, salt, ops, mem) {
+  const out = b4a.alloc(sodium.crypto_secretbox_KEYBYTES)
+  sodium.crypto_pwhash(out, b4a.from(String(password).normalize('NFKC').trim()), salt, ops, mem, sodium.crypto_pwhash_ALG_ARGON2ID13)
+  return out
+}
+
+// The text of the file, made from a room that is in use.
+function make (room, password) {
+  if (!room.S) throw Error('There is no account to back up yet.')
+  if (String(password || '').trim().length < 8) throw Error('Choose a password of at least 8 characters.')
+  room.save(true)
+  const pics = {}; for (const h of room.S.profile.ph || []) try { pics[h] = fs.readFileSync(path.join(room.dir, 'pics', h), 'base64') } catch {}
+  const salt = c.random(sodium.crypto_pwhash_SALTBYTES)
+  return JSON.stringify({ evenly: 'backup', v: 1, t: room.now(), salt: c.hex(salt), ops: OPS, mem: MEM, box: c.lock(key(password, salt, OPS, MEM), { S: room.S, pics }) })
+}
+
+// What is in a file, or null when the password is wrong or the file is damaged.
+function read (text, password) {
+  let f; try { f = JSON.parse(text) } catch { return null }
+  if (!f || f.evenly !== 'backup' || f.v !== 1 || typeof f.box !== 'string' || !c.isHex(f.salt, sodium.crypto_pwhash_SALTBYTES)) return null
+  if (!Number.isInteger(f.ops) || f.ops < 1 || f.ops > 10 || !Number.isInteger(f.mem) || f.mem < 8 * 1024 * 1024 || f.mem > 256 * 1024 * 1024) return null // a made-up file must not be able to tire the phone
+  const d = c.unlock(key(password, c.unhex(f.salt), f.ops, f.mem), f.box)
+  return d && d.S && d.S.v === 2 && typeof d.S.seed === 'string' ? d : null
+}
+
+// Put a backup in an empty folder. After this the app starts as usual.
+function restore (dir, text, password, now = Date.now()) {
+  if (fs.existsSync(path.join(dir, 'me.json'))) throw Error('There is already an account on this phone.')
+  const d = read(text, password); if (!d) throw Error('That did not work. Check the password and the file.')
+  const { S, pics } = d; const chats = {}
+  // A code that was still open may have been used since. Drop them all, so that nobody can come in on one twice.
+  S.invites = (S.invites || []).filter(i => i.who)
+  S.restored = now
+  fs.mkdirSync(path.join(dir, 'chats'), { recursive: true }); fs.mkdirSync(path.join(dir, 'pics'), { recursive: true })
+  for (const id in S.chats || {}) { const { m, ...x } = S.chats[id]; chats[id] = x; if (HEX.test(id)) fs.writeFileSync(path.join(dir, 'chats', id), JSON.stringify(m || [])) }
+  for (const h in pics || {}) if (HEX.test(h)) fs.writeFileSync(path.join(dir, 'pics', h), b4a.from(pics[h], 'base64'))
+  fs.writeFileSync(path.join(dir, 'me.json'), JSON.stringify({ ...S, chats }))
+}
+
+module.exports = { make, read, restore }
