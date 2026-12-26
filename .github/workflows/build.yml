@@ -40,7 +40,6 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: npm ci
-      - run: tools/fetch-android-runtime.sh
       - run: |
           # The permanent key if there is one, else the development key. Without either, every build gets another key.
           if [ -n "$KEY" ]; then echo "$KEY" | base64 -d > /tmp/key.jks; export EVENLY_KEYSTORE=/tmp/key.jks; echo "::notice::Signed with the permanent key"

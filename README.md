@@ -84,9 +84,9 @@ This is a model, not a test with real phones, bad reception and battery saving.
 
 ## Build for Android
 
-Needs Node 22, Java 17 and the Android SDK.
+Needs Node 22, Java 17 and the Android SDK with NDK 30.0.16248370. Gradle downloads Bare, and refuses it when its checksum is not in `android/gradle/verification-metadata.xml`. After an update of Bare, run `./gradlew --write-verification-metadata sha256 assembleRelease` and check the change.
 
-    npm install && tools/fetch-android-runtime.sh
+    npm install
     cd android && ./gradlew assembleRelease
 
 Without a key of your own, the app is signed with a test key, which differs on every computer.

@@ -1,8 +1,7 @@
 # Once a month, pull requests with new versions of what we use. A new version waits a week first, so a bad one can be noticed.
 # Small updates come together in one pull request. A big step (a new major version) comes alone, because it can break something.
 #
-# Not covered, because Dependabot can not read them. Look at these by hand:
-#   Bare on Android    tools/fetch-android-runtime.sh
+# Not covered, because Dependabot can not read it. Look at this by hand:
 #   Bare on iPhone     ios/EvenlyCore/Package.swift (a download with a checksum, not a package)
 version: 2
 updates:

@@ -3,6 +3,7 @@ plugins { id "com.android.application" }
 android {
   namespace = "app.evenly"
   compileSdk = 37
+  ndkVersion = "30.0.16248370" // only for one file, see copyCpp
   defaultConfig {
     applicationId = "app.evenly"
     minSdk = 29
@@ -13,14 +14,14 @@ android {
     ndk { abiFilters(*(project.findProperty("abi") ?: "arm64-v8a").toString().split(",")) }
   }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
-  sourceSets { main { jniLibs.srcDirs "src/main/addons", "libs/bare-kit/jni"; assets.srcDirs "src/main/assets" } }
+  sourceSets { main { jniLibs.srcDirs "src/main/addons", "build/cpp"; assets.srcDirs "src/main/assets" } }
   signingConfigs {
     release {
       def f = System.getenv("EVENLY_KEYSTORE")
       if (f) { storeFile file(f); storePassword System.getenv("EVENLY_KEYSTORE_PASSWORD"); keyAlias "evenly"; keyPassword System.getenv("EVENLY_KEYSTORE_PASSWORD") }
     }
   }
-  buildTypes { release { minifyEnabled false; signingConfig = System.getenv("EVENLY_KEYSTORE") ? signingConfigs.release : signingConfigs.debug } }
+  buildTypes { release { minifyEnabled true; proguardFiles "keep.pro"; signingConfig = System.getenv("EVENLY_KEYSTORE") ? signingConfigs.release : signingConfigs.debug } }
   packagingOptions { jniLibs { useLegacyPackaging = true } } // compressed, so the download is smaller
   lint { abortOnError = false }
 }
@@ -30,6 +31,14 @@ def npm(name, script) {
 }
 npm("linkAddons", "link:android"); npm("packCore", "pack:android"); npm("buildUi", "ui")
 tasks.register("copyUi", Copy) { dependsOn "buildUi"; from("../../ui") { include "index.html", "cities.js" }; into "src/main/assets/ui" }
-preBuild.dependsOn "linkAddons", "packCore", "copyUi"
+// The network add-on needs the standard C++ library, and Bare no longer brings it
+tasks.register("copyCpp", Copy) {
+  from(fileTree("${androidComponents.sdkComponents.ndkDirectory.get()}/toolchains/llvm/prebuilt") { include "*/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so", "*/sysroot/usr/lib/x86_64-linux-android/libc++_shared.so" })
+  eachFile { it.path = (it.path.contains("aarch64") ? "arm64-v8a" : "x86_64") + "/libc++_shared.so" }
+  includeEmptyDirs = false; into "build/cpp"
+}
+preBuild.dependsOn "linkAddons", "packCore", "copyUi", "copyCpp"
 
-dependencies { implementation files("libs/bare-kit/classes.jar") }
+// The Bare runtime (Apache-2.0, by Holepunch). Its checksum is in gradle/verification-metadata.xml.
+def bare = project.findProperty("bare") ?: "bare-kit-kotlin" // to try the lighter engine: -Pbare=bare-kit-kotlin-quickjs
+dependencies { implementation "com.github.holepunchto.bare-kit-kotlin:$bare:v0.2.10" }

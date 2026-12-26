@@ -23,7 +23,7 @@ jobs:
           cache-jdk: false # already on the machine
           distribution: temurin
           java-version: 17
-      - run: npm ci && tools/fetch-android-runtime.sh
+      - run: npm ci
       - run: cd android && ./gradlew -q assembleDebug -Pabi=x86_64
       # The test phone wants 7.4 GB. The machines for private repositories have about 6 GB free, so large tools we do not use go first.
       - name: Make room for the test phone
