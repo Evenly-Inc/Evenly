@@ -85,7 +85,13 @@ Without a key of your own, the app is signed with a test key. For real releases,
 
     keytool -genkeypair -v -keystore evenly.jks -alias evenly -keyalg RSA -keysize 4096 -validity 10000
 
-Set `EVENLY_KEYSTORE` and `EVENLY_KEYSTORE_PASSWORD` when building, or add `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` as repository secrets.
+Set `EVENLY_KEYSTORE` and `EVENLY_KEYSTORE_PASSWORD` when building yourself. To let GitHub sign what is in `main`:
+
+1. In the repository, open Settings, Environments, New environment, and call it `release`.
+2. Under Deployment branches and tags, choose Selected branches and tags, and add `main`. Then no other branch can read the key.
+3. Add two environment secrets: `ANDROID_KEYSTORE_BASE64` (what `base64 -w0 evenly.jks` prints, on a Mac `base64 -i evenly.jks`) and `ANDROID_KEYSTORE_PASSWORD`.
+
+Never put the key or the password in the repository, in an issue or in a chat. If either is lost, nobody can update the app any more.
 
 ## Build for iPhone
 
