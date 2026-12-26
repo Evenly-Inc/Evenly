@@ -63,6 +63,8 @@ Measured with `sim/`, on a server processor. Phones are slower.
 
 With a friend who lets in 5,000 fake accounts, such a phone keeps 1,022 of them and 1,993 possible matches. If only distance counted, that would be 4,399 fakes and 299 matches. `sim/branches.c` compares this for other distances, and shows why the speed of growth is not used: whoever makes the fakes also writes the dates.
 
+Staying up to date with 5,000 people takes about 9 MB a day (`sim/updates.js`, without photos and messages). News of friends, chats and the people on today's cards comes at once. For everyone else a phone waits until what it has is five days old.
+
 One person takes about 23 KB, nearly all of it signatures and keys. So 150,000 people would take about 3.4 GB.
 
 `sim/scale.c` models the whole network: a million people, 8 friends each, a quarter of the phones on at any time, and each keeping only 500 people. After 36 rounds, starting from nothing, phones held 97.7% of everyone closer than their outer ring. With only random connections inside an area this hardly works, which is why phones look for friends of friends.
