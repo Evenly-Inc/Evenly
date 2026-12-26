@@ -43,6 +43,11 @@ async function main () {
   Hal.hello(A, 'Hi, I am Hal'); await Hal.close(); Ian.glance(A); await Ian.close(); assert(!Hal.S.sent[A].id && Ian.S.glances[A].todo)
   const Hal2 = make('Hal'); await Hal2.open(); await until('the message', () => Object.values(Anna.S.inbox).some(h => h.a === Hal.me.id && h.m === 'Hi, I am Hal')); const Ian2 = make('Ian'); await Ian2.open(); await until('the like', () => Anna.S.liked[Ian.me.id])
   await until('settled', () => Hal2.S.sent[A].id && !Ian2.S.glances[A].todo); const made = [...Hal2.of('h')].length; Hal2._tick(); Ian2._tick(); await new Promise(resolve => setTimeout(resolve, 1000)); assert.strictEqual([...Hal2.of('h')].length, made); ok('closing the app while you send does not lose a first message or a like')
+
+  /* my own no stays until I take it back */
+  const Jan = await join('Jan', 'm', 'w'); const J = Jan.me.id; const sees = (id) => Anna.state().people.some(p => p.id === id); await until('Anna sees Jan', () => sees(J)); Anna.skip(J); assert(!sees(J)); const list = () => Anna.state().passed.map(p => p.id); assert(list().includes(J))
+  Anna.S.skipped[J] -= 40 * 864e5; assert(!Anna.people().tonight.some(p => p.id === J), 'came back by itself')
+  assert(Jan.state().people.some(p => p.id === A)); Anna.unskip(J); assert(sees(J)); assert(!list().includes(J)); ok('someone you passed stays away until you choose to see them again, and never hears of it')
   for (const r of all) await r.close(); await net.destroy(); console.log('copy: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })
