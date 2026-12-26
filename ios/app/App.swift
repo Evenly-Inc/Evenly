@@ -22,10 +22,11 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 }
 
 /// Shows the shared screens and passes messages between them and the core.
-final class Screen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+final class Screen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, UIDocumentPickerDelegate {
   private(set) var core: Core?
   private var web: WKWebView!
   private var ready = false
+  private var saving: URL?
 
   override func viewDidLoad() {
     super.viewDidLoad()
@@ -35,6 +36,7 @@ final class Screen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
     config.userContentController.add(self, name: "core")
     config.userContentController.add(self, name: "share")
     config.userContentController.add(self, name: "paste")
+    config.userContentController.add(self, name: "save")
     web = WKWebView(frame: view.bounds, configuration: config)
     web.isOpaque = false
     web.backgroundColor = .clear
@@ -139,6 +141,7 @@ final class Screen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
     guard let text = message.body as? String else { return }
     if message.name == "core" { core?.send(text) }
     if message.name == "paste" { toPage("pasted", UIPasteboard.general.string ?? "") }
+    if message.name == "save" { saveFile(text) }
     if message.name == "share" {
       let sheet = UIActivityViewController(activityItems: [text], applicationActivities: nil)
       sheet.popoverPresentationController?.sourceView = view
@@ -146,4 +149,21 @@ final class Screen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
       present(sheet, animated: true)
     }
   }
+
+  // A backup: iOS asks where to keep the file, on the phone or in a storage app. The page hears whether it is really there.
+  private func saveFile(_ message: String) {
+    guard let data = message.data(using: .utf8), let parts = try? JSONSerialization.jsonObject(with: data) as? [String: String],
+      let name = parts["name"], let text = parts["text"]
+    else { return saved(false) }
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent((name as NSString).lastPathComponent)
+    do { try text.write(to: file, atomically: true, encoding: .utf8) } catch { return saved(false) }
+    saving = file
+    let picker = UIDocumentPickerViewController(forExporting: [file], asCopy: true)
+    picker.delegate = self
+    present(picker, animated: true)
+  }
+  private func saved(_ ok: Bool) { if ready { web.evaluateJavaScript("saved(\(ok))", completionHandler: nil) } }
+  func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { tidy(); saved(!urls.isEmpty) }
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { tidy(); saved(false) }
+  private func tidy() { if let file = saving { try? FileManager.default.removeItem(at: file); saving = nil } } // the copy that was only there to hand over
 }
