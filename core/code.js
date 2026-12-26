@@ -41,4 +41,9 @@ function read (text) {
   return at(text, 0)
 }
 
-module.exports = { write, read }
+// Why a text could not be read, in words for the person. A code from before this form began with EVENLY-WzIs, and no
+// version reads those any more: say so, instead of asking to copy the message once more.
+const OLD = 'This invitation is from an older version of Evenly. Ask your friend to update the app and send a new one.'
+const why = (text, other) => /EVENLY-WzIs[\w-]{20}/.test(String(text || '').slice(0, 20000)) ? OLD : other
+
+module.exports = { write, read, why }
