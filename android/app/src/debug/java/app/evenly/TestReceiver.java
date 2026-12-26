@@ -10,7 +10,8 @@ public class TestReceiver extends BroadcastReceiver {
     core.visible(!i.getBooleanExtra("hide", false));
     core.screen(line -> { for (int k = 0; k < line.length(); k += 3000) android.util.Log.i("EvenlyTest", line.substring(k, Math.min(line.length(), k + 3000))); });
     String icon = i.getStringExtra("icon");
-    if (icon != null) { StayService.icon(c, icon); android.util.Log.i("EvenlyTest", String.format("icon 0x%08x", StayService.icon(c))); }
+    boolean match = i.getBooleanExtra("match", false);
+    if (icon != null) { StayService.icon(c, match, icon); android.util.Log.i("EvenlyTest", String.format("icon 0x%08x", StayService.icon(c, match))); }
     String s = i.getStringExtra("b64");
     if (s != null) core.send(new String(Base64.decode(s, Base64.DEFAULT), java.nio.charset.StandardCharsets.UTF_8));
   }

@@ -80,6 +80,7 @@ public class MainActivity extends Activity {
     @JavascriptInterface public void stay(boolean on) {
       runOnUiThread(() -> { if (on && Build.VERSION.SDK_INT >= 33) requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 0); StayService.set(MainActivity.this, on); });
     }
-    @JavascriptInterface public void icon(String name) { runOnUiThread(() -> StayService.icon(MainActivity.this, name)); }
+    @JavascriptInterface public void icon(String what, String name) { runOnUiThread(() -> StayService.icon(MainActivity.this, what.equals("match"), name)); }
+    @JavascriptInterface public void notices() { startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName())); }
   }
 }

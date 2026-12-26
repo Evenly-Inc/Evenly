@@ -15,7 +15,8 @@ send "$(node test/apps.js signup "$W")"; mia "the app received the welcome" 240
 send "$(node test/apps.js say "$W")"; mia "the app wrote back" 90
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 12; shot 2-opened-again
 
-# Someone chose another icon for notifications. It has to be remembered after the restart below.
+# Someone chose other icons, one for matches and one for messages. They have to be remembered after the restart below.
+adb shell am broadcast -n $P/.TestReceiver --es icon dot --ez match true > /dev/null; sleep 1
 adb shell am broadcast -n $P/.TestReceiver --es icon bell > /dev/null; sleep 2
 ICON=$(adb logcat -d -s EvenlyTest | grep -oE 'icon 0x[0-9a-f]+' | tail -1 | cut -d' ' -f2); [ -n "$ICON" ] || fail "no icon"
 
