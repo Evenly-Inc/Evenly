@@ -68,3 +68,9 @@ touch again; mia "the app received it" 200; sleep 3
 adb shell dumpsys notification --noredact | grep -q "Mia wrote to you" && echo "ok  a notification in the background" || fail "no notification"
 SEEN=$(adb shell dumpsys notification --noredact | grep -oE "pkg=$P id=0x[0-9a-f]+" | sort -u); [ "$SEEN" = "pkg=$P id=$ICON" ] && echo "ok  with the chosen icon" || fail "another icon than $ICON: $SEEN"
 adb shell cmd statusbar expand-notifications || true; sleep 3; shot 3-notification; mia "ALL OK" 60
+
+# Opening the app shows what is new, so the notification goes. Being connected gives no dot on the icon.
+adb shell cmd statusbar collapse || true; adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 5
+LEFT=$(adb shell dumpsys notification --noredact | grep -oE "NotificationRecord\(.*pkg=$P user=[^ ]* id=-?[0-9]+" | grep -oE "id=-?[0-9]+$" | sort -u)
+[ "$LEFT" = "id=1" ] && echo "ok  opening the app clears what was new" || fail "still there after opening the app: $LEFT"
+adb shell dumpsys notification --noredact | grep "mId='connected'" | grep -q "mShowBadge=false" && echo "ok  being connected gives no dot" || fail "being connected gives a dot"
