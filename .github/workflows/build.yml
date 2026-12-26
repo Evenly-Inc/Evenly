@@ -43,6 +43,8 @@ jobs:
         with: { name: evenly-android, path: android/app/build/outputs/apk/release/*.apk, retention-days: 3 }
         continue-on-error: true
   ios:
+    # Macs are scarce: only after a merge to main, or by hand
+    if: github.event_name != 'pull_request'
     needs: test
     runs-on: macos-15
     steps:

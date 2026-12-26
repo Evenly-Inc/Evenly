@@ -27,5 +27,7 @@ mia() { for _ in $(seq 1 "$2"); do grep -q "$1" mia.log && { echo "ok  $1"; retu
 
 node test/apps.js mia "$W" > mia.log 2>&1 &
 run '{"id":0,"cmd":"state"}'; sleep 6; shot 1-welcome
+export SIMCTL_CHILD_EVENLY_KEYBOARD=1; run '{"id":0,"cmd":"state"}'; sleep 8; shot 1b-keyboard; unset SIMCTL_CHILD_EVENLY_KEYBOARD
+grep -a "^page" ios.out | awk '{ exit !($2 > 100 && $2 + 336 <= $4 + 1) }' && echo "ok  the page makes room for the keyboard: $(grep -a '^page' ios.out)" || { echo "FAILED  the page does not make room for the keyboard: $(grep -a '^page' ios.out)"; crash; exit 1; }
 run "$(node test/apps.js signup "$W")"; mia "the app received the welcome" 240; sleep 3; shot 2-friends
 run "$(node test/apps.js say "$W")"; mia "the app wrote back" 90; sleep 3; shot 3-opened-again; mia "ALL OK" 60
