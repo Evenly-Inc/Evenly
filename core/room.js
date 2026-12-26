@@ -488,7 +488,7 @@ class Room {
       if (this.now() < a.from || n >= a.total) { q.yes = 1; if (!q.told) { q.told = 1; this.note('noroom', who, { days: Math.ceil((a.from - this.now()) / DAY) }) } this.save(); this.changed(); return }
       i.v = c.sign({ k: 'v', rm: '*', t: this.now(), pk: this.me.id, keys: this.me.keys, by: this.me.by, who, kh: q.kh, n }, this.me)
     }
-    i.who = who; i.at = this.now(); delete i.asks; this.save()
+    i.who = who; i.at = this.now(); delete i.asks; this.save(true) // on disk before anyone gets it: a number that is forgotten would be used twice, and that counts as cheating
     if (i.v) this.put(i.v)
     this._befriend(who)
   }

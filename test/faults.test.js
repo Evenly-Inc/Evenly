@@ -13,6 +13,11 @@ async function main () {
 
   await assert.rejects(a.rejoin(Code.write(me, '11'.repeat(16), 'Nora')), /your own code/); ok('your own code never starts the account again')
 
+  // Someone is let in, and the app is closed at that very moment.
+  const w = c.identity(c.random(32), me); a.S.invites.push({ s: '22'.repeat(16), t: now, asks: [{ who: w.id, kh: w.kh, nw: 1 }] }); a.allowance = () => ({ total: 10, from: 0 }); const put = a.put; let saved
+  a.put = (r, ...x) => { if (r.k === 'v') saved = JSON.parse(fs.readFileSync(path.join(dir, 'me.json'), 'utf8')).invites.some(i => i.v?.n === r.n && i.who === w.id); return put.call(a, r, ...x) }
+  a.accept(w.id); a.put = put; assert.strictEqual(saved, true); ok('an invitation is on disk before anyone else gets it')
+
   // The clock was an hour ahead, and is right again.
   a.S.profile.job = 'baker'; now += 36e5; await a.publishProfile(); assert.strictEqual(a.get('p:' + me).job, 'baker')
   now -= 36e5; a.S.profile.job = 'cook'; await a.publishProfile(); assert.strictEqual(a.get('p:' + me).job, 'cook'); ok('an edited profile goes out, also after the clock was set back')
