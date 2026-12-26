@@ -22,10 +22,10 @@ tap() { find_ "$1"; adb shell input tap $(echo "$F" | cut -d' ' -f1,2); sleep 2;
 adb install -r -g -t android/app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 12; shot 1-welcome
 
-# Someone types in the box: with the keyboard open, the box and the button below it stay visible.
+# Someone types in the box: the whole page has to end above the keyboard, here and on every other screen.
 adb shell settings put secure show_ime_with_hard_keyboard 1; tap "Create your profile"; tap EditText; sleep 4; shot 1b-keyboard
 adb shell dumpsys input_method | grep -q "mInputShown=true" || fail "no keyboard"
-H=$(adb shell wm size | grep -oE '[0-9]+$' | tail -1); find_ Next; B=$(echo "$F" | cut -d' ' -f3); [ "$B" -lt $((H * 72 / 100)) ] && echo "ok  the button is above the keyboard ($B of $H)" || fail "the button is behind the keyboard ($B of $H)"
+H=$(adb shell wm size | grep -oE '[0-9]+$' | tail -1); find_ WebView; B=$(echo "$F" | cut -d' ' -f3); find_ EditText; E=$(echo "$F" | cut -d' ' -f3); [ "$B" -lt $((H * 75 / 100)) ] && [ "$E" -le "$B" ] && echo "ok  the page ends above the keyboard ($B of $H) and shows the box ($E)" || fail "behind the keyboard: the page ends at $B of $H, the box at $E"
 adb shell input keyevent 4; sleep 2
 # A message from another app, with the code broken into pieces.
 adb shell am start -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "'Join me on Evenly: $(node test/apps.js code "$W" | sed 's/.\{17\}/& /g') see you there'" > /dev/null

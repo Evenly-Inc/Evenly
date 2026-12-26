@@ -35,7 +35,7 @@ function at (text, from) {
 
 // Finds the code in a message, also when the word EVENLY in front of it was not copied.
 function read (text) {
-  // Wide letters become normal ones. Written out, because the engine in the Android app cannot do \p{L} and stops at once.
+  // Wide letters, as some keyboards make them, become normal ones.
   text = String(text || '').slice(0, 20000).replace(/[\uff01-\uff5e]/g, x => String.fromCharCode(x.charCodeAt(0) - 0xfee0))
   for (const m of text.matchAll(/E\W*V\W*E\W*N\W*L\W*Y/gi)) { const r = at(text, m.index + m[0].length); if (r) return r }
   return at(text, 0)

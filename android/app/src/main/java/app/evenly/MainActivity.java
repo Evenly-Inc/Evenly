@@ -43,7 +43,8 @@ public class MainActivity extends Activity {
       }
       // Android may kill the drawing process to save memory. Start the screen again; the core keeps running.
       @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { ready = false; core.screen(null); if (restarts++ < 3) recreate(); else finish(); return true; }
-      @Override public void onPageFinished(WebView v, String u) { ready = true; js(insets); js(shared); shared = ""; }
+      // Whatever the core said before the page was ready is lost, so ask for everything again. Otherwise the screen can stay empty.
+      @Override public void onPageFinished(WebView v, String u) { ready = true; js(insets); core.send("{\"id\":0,\"cmd\":\"state\"}"); js(shared); shared = ""; }
     });
     web.setWebChromeClient(new WebChromeClient() {
       @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
