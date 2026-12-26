@@ -4,7 +4,10 @@
 // distance would not help: about five handshakes already reach almost everybody.
 // Phones first tell each other in a few characters what they hold, and then ask only for what they miss.
 const c = require('./crypto')
-const PEOPLE = 1500                 // kept on a phone
+// Kept on a phone. Friends and their friends come at once, however many. Only people further away wait: a new phone
+// takes a little more of them every day, so nobody has to download it all at once.
+// More makes the phone heavy: a person takes about 23 KB. Measure with sim/phone.js before raising it.
+const PEOPLE = { first: 1500, daily: 500, most: 5000 }
 const CAP = { h: 3000, m: 700, g: 700, l: 300, d: 3000, q: 300, x: 500 }
 const PART = ['v', 'f', 'p', 's']   // what there is to know about one person
 const ASK = 30                      // people per request; the next request waits for the answer
@@ -13,19 +16,27 @@ const short = (s) => s.slice(0, 12)
 
 class Sync {
   constructor (room, people) {
-    this.room = room; this.max = people || PEOPLE
+    this.room = room; this.fixed = people; this.close = 0
     this.pk = new Map(); this.id = new Map() // short -> full
-    this.asking = new Map(); this.far = new Map(); this.ring = new Map(); this.edge = Infinity; this.count = 0; this.old = true; this.top = this.max * 1.1 + 5
+    this.asking = new Map(); this.far = new Map(); this.ring = new Map(); this.edge = Infinity; this.count = 0; this.old = true; this.top = (people || PEOPLE.first) * 1.1 + 5
     this.stats = { in: 0, out: 0 }
   }
 
   /* ---------- what to keep ---------- */
+  get max () {
+    const S = this.room.S; if (this.fixed || !S) return this.fixed || PEOPLE.first
+    if (!S.since) { S.since = this.room.now(); this.room.save() }
+    const far = PEOPLE.first + PEOPLE.daily * Math.max(0, Math.floor((this.room.now() - S.since) / 864e5))
+    return Math.min(PEOPLE.most, Math.max(far, this.close + PEOPLE.daily))
+  }
+  // How many friends and friends of friends there are, also those I do not hold yet.
+  circle () { const R = this.room; const s = new Set(); for (const f in R.S?.friends || {}) { s.add(f); for (const x of R.get('f:' + f)?.fr || []) s.add(x) } return s.size }
   special (id) { const r = this.room; const S = r.S; return !!S && (id === r.me.id || (S.intros && id in S.intros) || id === S.by || id in S.friends || id in S.chats || id in S.sent || id in S.glances || id in S.liked || S.adds.some(a => a.to === id) || S.invites.some(i => i.asks?.some(a => a.who === id))) }
   held () { const s = new Set(); for (const k of this.room.of('f')) s.add(k.slice(2)); for (const id of this.room.who.keys()) s.add(id); return s }
 
   // Sort everyone by distance, keep the nearest, and note who is still missing nearby.
   scope () {
-    const R = this.room; this.old = false; this.last = Date.now(); const all = [...R.of('f')].map(k => k.slice(2)); this.edge = Infinity; const now = R.now()
+    const R = this.room; this.close = this.circle(); this.old = false; this.last = Date.now(); const all = [...R.of('f')].map(k => k.slice(2)); this.edge = Infinity; const now = R.now()
     const d = R.me ? R.dist() : new Map(); let keep = null
     if (all.length >= this.max) {
       const l = all.map(id => ({ id, d: this.special(id) ? -1 : d.get(id) ?? 99, t: R.seen(id) })).sort((a, b) => a.d - b.d || b.t - a.t)
@@ -173,7 +184,9 @@ class Sync {
   unpack (con, r) {
     con.keys = con.keys || new Map(); if (!r || typeof r.keys !== 'string') return r
     if (r.keys.length === 64) return { ...r, keys: con.keys.get(r.keys) }
-    if (con.keys.size > 20000) throw Error('too much'); con.keys.set(c.keyHash(r.keys), r.keys); return r
+    if (con.keys.size > 20000) throw Error('too much')
+    const mine = this.room.keyring.get(r.keys.slice(0, 40)); if (mine === r.keys) r.keys = mine // one copy in memory, however many phones send it
+    con.keys.set(c.keyHash(r.keys), r.keys); return r
   }
 
   got (con) {

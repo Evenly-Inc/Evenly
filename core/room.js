@@ -18,6 +18,7 @@ const PROOF = 15 // milliseconds of checking at a time
 const FRAME = 4 * 1024 * 1024
 const PHOTO = 400 * 1024 // in a chat
 const PIC = 170 * 1024 // on a profile
+const PIECE = 1024 * 1024 // read and write the storage in parts of this size
 const PIC_SPACE = 80 * 1024 * 1024 // most that other people's photos may take up here
 const JPEG = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/
 
@@ -74,26 +75,42 @@ class Room {
     if (!this.dirty) return
     this.dirty = false; const p = path.join(this.dir, 'room.log'); const all = !this._lines || this._lines > 2 * this.store.size + 500
     if (all) { this._wrote = new Set(); this._lines = 0 }
-    let out = ''; const put = (x) => { out += JSON.stringify(x) + '\n'; this._lines++ }
+    const to = all ? p + '.tmp' : p; if (all) fs.writeFileSync(to, '') // written in pieces, so it is never in memory as a whole
+    let out = ''; const put = (x) => { out += JSON.stringify(x) + '\n'; this._lines++; if (out.length > PIECE) { fs.appendFileSync(to, out); out = '' } }
     for (const key of all ? this.store.keys() : this.fresh) {
       const e = this.store.get(key); if (!e) continue
-      if (!e.r.keys) { put({ r: e.r, d: e.deep }); continue }
+      if (!e.r.keys) { put({ i: e.id, r: e.r, d: e.deep }); continue }
       const h = c.keyHash(e.r.keys); if (!this._wrote.has(h)) { this._wrote.add(h); put({ h, keys: e.r.keys }) }
-      put({ r: { ...e.r, keys: h }, d: e.deep })
+      put({ i: e.id, r: { ...e.r, keys: h }, d: e.deep })
     }
     this.fresh.clear()
-    if (all) { fs.writeFileSync(p + '.tmp', out); fs.renameSync(p + '.tmp', p) } else if (out) fs.appendFileSync(p, out)
+    if (out) fs.appendFileSync(to, out)
+    if (all) fs.renameSync(to, p)
+  }
+
+  // The lines of a file, a piece at a time.
+  * _read (f) {
+    let fd; try { fd = fs.openSync(path.join(this.dir, f), 'r') } catch { return }
+    try {
+      const buf = b4a.alloc(PIECE); let rest = null
+      for (;;) {
+        const n = fs.readSync(fd, buf, 0, PIECE, -1); if (!n) break
+        const now = rest ? b4a.concat([rest, buf.subarray(0, n)]) : buf.subarray(0, n); const end = b4a.lastIndexOf(now, 10) + 1 // whole lines only, so no letter is cut in half
+        if (end) yield * b4a.toString(now.subarray(0, end), 'utf8').split('\n')
+        rest = b4a.from(now.subarray(end))
+      }
+      if (rest?.byteLength) yield b4a.toString(rest, 'utf8')
+    } finally { fs.closeSync(fd) }
   }
 
   _loadRoom () {
-    let text; try { text = fs.readFileSync(path.join(this.dir, 'room.log'), 'utf8') } catch { return }
     const ring = new Map(); this._wrote = new Set(); this._lines = 0
-    for (const l of text.split('\n')) {
+    for (const l of this._read('room.log')) {
       let x; try { x = JSON.parse(l) } catch { continue }
       this._lines++
-      if (x.h) { ring.set(x.h, x.keys); this._wrote.add(x.h); continue }
+      if (x.h) { if (c.keyHash(x.keys) === x.h) { ring.set(x.h, x.keys); this._wrote.add(x.h) } continue }
       if (x.r.keys) x.r.keys = ring.get(x.r.keys)
-      if (this.put(x.r, null, true, R.TRUST) === 'new' && x.d) { const e = this.store.get(R.keyOf(x.r, c.idOf(x.r))); if (e) e.deep = 1 }
+      const id = x.i || c.idOf(x.r); if (this.put(x.r, null, true, R.TRUST, id) === 'new' && x.d) { const e = this.store.get(R.keyOf(x.r, id)); if (e) e.deep = 1 }
     }
     this.fresh.clear(); this.dirty = false
   }
@@ -279,8 +296,8 @@ class Room {
   }
 
   /* ---------- shared storage ---------- */
-  put (r, from, quiet, how) {
-    let id; try { id = c.idOf(r) } catch { return 'bad' }
+  put (r, from, quiet, how, id) { // id: only when it is already known, from my own disk
+    try { id = id || c.idOf(r) } catch { return 'bad' }
     if (this.ids.has(id)) return 'have'
     const ok = R.valid(r, this.rm, this.now(), (pk) => this.keysFor(pk), how ?? (from ? R.QUICK : R.FULL))
     if (!ok) return r && r.t < this.now() - (R.TTL[r.k] || 0) ? 'old' : 'bad'
