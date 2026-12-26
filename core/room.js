@@ -229,7 +229,7 @@ class Room {
     stream.on('error', () => {})
     stream.on('close', () => { this.conns.delete(con); if (!this.closed) this.changed() })
     stream.on('data', (d) => { if (!this.closed) this._data(con, d) })
-    this._send(con, { a: 'hi', rm: this.rm })
+    this._send(con, { a: 'hi', rm: this.rm, t: Math.round(this.now() / 6e4) * 6e4 })
     this._announceChats(con)
     if (this.me) { const g = this._hand(); if (g.length) this._send(con, { a: 'r', r: g }) }
     this.later(20000, () => { if (!con.alive) stream.destroy() }) // silent line
@@ -262,6 +262,7 @@ class Room {
     con.budget-- // every message costs a little, so nobody can keep my phone busy with empty ones
     if (m.a === 'hi') {
       if (con.alive) return
+      if (Number.isInteger(m.t)) this._time(con, m.t)
       con.alive = true; con.hi = m.rm === this.rm; this.sync.hello(con); if (con.hi) this.changed()
     } else if (m.a === 'sum') this.sync.heard(con, m)
     else if (m.a === 'ask') { con.budget -= 20; this.sync.give(con, m) } else if (m.a === 'r' && Array.isArray(m.r)) {
@@ -286,8 +287,42 @@ class Room {
     else if (m.a === 'photo' && con.chats.has(m.who) && this.me) this._photo(m, con)
   }
 
+  /* ---------- the time ---------- */
+  // Phones refuse what is dated in the future. With the wrong time nearly everything fails, without a reason on the screen.
+  // So each says its time when they connect. One phone may be wrong itself: what most of them say counts.
+  _time (con, t) {
+    this._ticked = this._ticked ?? this.now() // from here on I notice when somebody changes it
+    this.clocks = this.clocks || new Map(); this.clocks.delete(con.pk); this.clocks.set(con.pk, t - this.now())
+    if (this.clocks.size > 25) this.clocks.delete(this.clocks.keys().next().value)
+    if (this.offTime()) this.changed()
+  }
+  // How far most phones are ahead of mine: 0 when it is fine, null when nobody told me yet.
+  offTime () { const l = [...(this.clocks || new Map()).values()].sort((a, b) => a - b); if (!l.length) return null; const [x, y] = [l[(l.length - 1) >> 1], l[l.length >> 1]]; const m = Math.abs(x) < Math.abs(y) ? x : y; return Math.abs(m) > R.SKEW ? m : 0 }
+  // The time was wrong and somebody changed it. Meet everyone again: they say their time, and send what I refused.
+  _timeSet () {
+    const now = this.now(); const gone = now - (this._ticked ?? now); this._ticked = now
+    if (!this.offTime() || Math.abs(gone) < R.SKEW) return
+    this.clocks.clear(); for (const con of [...this.conns]) con.stream.destroy(); this._searched = 0
+  }
+  // What I made while my time was ahead has a date that still has to come, and nobody took it. Make it again, but only when
+  // others confirm that my time is right now: with a phone that runs behind, everything seems to come from the future.
+  _early (r) { return !!r && r.t > this.now() + R.SKEW }
+  _redo () {
+    if (this.offTime() !== 0) return
+    const S = this.S; const at = (id) => { const k = id && this.sync.id.get(id.slice(0, 12)); return k && this._early(this.get(k)) ? k : null }
+    for (const x of [...Object.values(S.sent), ...Object.values(S.glances)]) { const k = at(x.id); if (k) { this._drop(k); x.id = null } }
+    for (const f of Object.values(S.friends)) if (this._early(f.g)) { this._drop(R.keyOf(f.g)); delete f.g }
+    for (const ch of Object.values(S.chats)) { if (this._early(ch.again?.g)) delete ch.again.g; for (const o of Object.values(ch.box || {})) if (this._early(o.r)) { this._drop(R.keyOf(o.r)); delete o.r } }
+    for (const a of [...S.adds, S.claim]) if (this._early(a?.q)) { this._drop(R.keyOf(a.q)); delete a.q }
+    // The same person under the same number, so this is no second use of an invitation.
+    const a = this.allowance(); for (const i of S.invites) if (this._early(i.v) && this.now() >= a.from && i.v.n < a.total) {
+      this._drop(R.keyOf(i.v)); const { sig, ...v } = i.v; i.v = c.sign({ ...v, t: this.now() }, this.me); i.at = this.now(); this.save(true); this.put(i.v)
+    }
+  }
+
   _tick () {
-    const now = this.now()
+    const now = this.now(); this._timeSet()
+    if (this.me) this._redo()
     if (this.me) this._settle()
     con: for (const con of this.conns) { con.budget = Math.min(12000, con.budget + 1500); con.pics = Math.max(0, con.pics - 20); if (con.budget < 0) continue con }
     for (const [key, { r }] of this.store) if (r.t < now - R.TTL[r.k]) this._drop(key)
@@ -307,7 +342,7 @@ class Room {
     try { id = id || c.idOf(r) } catch { return 'bad' }
     if (this.ids.has(id)) return 'have'
     const ok = R.valid(r, this.rm, this.now(), (pk) => this.keysFor(pk), how ?? (from ? R.QUICK : R.FULL))
-    if (!ok) return r && r.t < this.now() - (R.TTL[r.k] || 0) ? 'old' : 'bad'
+    if (!ok) return r?.t < this.now() - (R.TTL[r.k] || 0) ? 'old' : r?.t > this.now() + R.SKEW ? 'early' : 'bad' // early: one of us has the wrong time, that is no cheating
     if (r.pk && this.store.has('x:' + r.pk) && r.k !== 'v') return 'old' // caught cheating
     if (ok === 'wait') { // we do not know this person yet
       if (this.orphans.size > 500) this.orphans.clear()
@@ -1155,7 +1190,7 @@ class Room {
   }
 
   state () {
-    const net = { peers: [...this.conns].filter(x => x.hi).length, records: this.store.size, city: this.rm }
+    const net = { peers: [...this.conns].filter(x => x.hi).length, records: this.store.size, city: this.rm, off: this.offTime() || undefined }
     if (!this.me || !this.S) return { net, old: this.old || undefined }
     const card = (id) => { const p = this.get('p:' + id) || this.get('f:' + id) || this.S.chats[id]?.p; return p ? { id, n: p.n, age: p.age || 0, job: p.job || '', tags: p.tags || [], ph: p.ph || [], bio: p.bio, want: p.want, q: p.q } : { id, n: 'Someone', age: 0, job: '', tags: [], ph: [], bio: '', want: 0, q: '' } }
     const P = this.people()
