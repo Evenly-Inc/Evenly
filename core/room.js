@@ -287,7 +287,7 @@ class Room {
       else if (!m.on && [...this.of('p')].some(k => this.get(k).ph.includes(m.h))) { con.budget -= 20; con.photos.add(m.h); this.img(m.h, con).then(give) } // those two may not reach each other. One step only, so a question never goes round
     } else if (m.a === 'pic' && c.isHex(m.h, 32)) { if (this.asked.has(m.h) && !this._keepPic(m.h, m.d)) con.bad++ } else if (m.a === 'here' && this.me && Array.isArray(m.t)) { // direct line for a chat
       for (const who in this.S.chats) {
-        if (this.keysOf(who).some(k => m.t.includes(this._here(k, con.pk))) && !con.chats.has(who)) { con.chats.add(who); this._announceChats(con); this._resend(false, who); this.changed() }
+        if (this.keysOf(who).some(k => m.t.includes(this._here(k, con.pk))) && !con.chats.has(who)) { con.chats.add(who); this._announceChats(con); this._resend(false, who); this._photosOut(who); this.save(); this.changed() }
       }
     } else if (m.a === 'mail' && m.r && this.me) { if (c.isHex(m.r.tag, 32) && R.valid(m.r, String(m.r.rm).slice(0, 20), this.now())) this._mail(m.r, con) } else if (m.a === 'got' && c.isHex(m.pre, 32)) this._acked(m.pre)
     else if (m.a === 'photo' && con.chats.has(m.who) && this.me) this._photo(m, con)
@@ -1031,10 +1031,18 @@ class Room {
   photo (who, data) {
     const con = this.direct(who); const ch = this.S.chats[who]
     if (!ch || ch.end) return
-    if (!con) throw Error(this.name(who) + ' has to be online too. Photos only travel directly between your two phones.')
     if (typeof data !== 'string' || !JPEG.test(data) || data.length > PHOTO) throw Error('That photo is too large.')
-    this._send(con, { a: 'photo', who: this.me.id, box: c.lock(this._lockKey(this.keysOf(who)[0], this.me.id, 'photo'), { p: data }) })
-    ch.m.push({ s: 'm', p: this._keepPhoto(data), t: this.now() }); this.save(); this.changed()
+    // Photos only travel directly between the two phones. When the other one is away, it waits here and goes when they are back.
+    ch.m.push({ s: 'm', p: this._keepPhoto(data), t: this.now(), w: 1 }); this._photosOut(who); this.save(); this.changed()
+  }
+  _photosOut (who) {
+    const con = this.direct(who); const ch = this.S.chats[who]; if (!con || !ch || ch.end) return
+    for (const m of ch.m) {
+      if (!m.w || !m.p) continue
+      let data = null; try { data = this.photoData(m.p) } catch {} // after a backup the photo itself is not here any more
+      if (data) this._send(con, { a: 'photo', who: this.me.id, box: c.lock(this._lockKey(this.keysOf(who)[0], this.me.id, 'photo'), { p: data }) })
+      delete m.w
+    }
   }
 
   _keepPhoto (data) { const id = c.hex(c.random(12)); fs.mkdirSync(path.join(this.dir, 'photos'), { recursive: true }); fs.writeFileSync(path.join(this.dir, 'photos', id), data); return id }
@@ -1211,7 +1219,7 @@ class Room {
       night: nightOf(this.now()), blocked: this.S.blocked.map(id => ({ id, n: this.S.names?.[id] || this.name(id), warned: this.S.warn[id] ? 1 : 0 })), people: P.tonight, eligible: P.eligible, within: P.within, others: [...this.of('p')].filter(k => k.slice(2) !== this.me.id && this.linked(k.slice(2))).length, circle: this.circleState(),
       inbox: Object.values(this.S.inbox).map(h => ({ ...h, p: card(h.a) })),
       sent: Object.keys(this.S.sent).map(id => ({ id, p: this.S.sent[id].p })),
-      chats: Object.entries(this.S.chats).map(([id, x]) => ({ id, p: card(id), more: Math.max(0, x.m.length - (this._pages?.[id] || PAGE)), m: x.m.slice(-(this._pages?.[id] || PAGE)).map(m => m.i !== undefined && x.box[m.i] ? { ...m, wait: 1 } : m), un: x.un, end: x.end, fr: x.fr, sure: this.S.friends[id]?.sure ? 1 : 0, via: this.S.friends[id]?.via && this.name(this.S.friends[id].via), mut: x.fr && !x.end ? this.knownBy(id) : 0, gap: x.gap && !x.end && this.now() - x.gap > GAP ? 1 : 0, live: !!this.direct(id), t: x.m.at(-1)?.t || x.t })).sort((a, b) => b.t - a.t),
+      chats: Object.entries(this.S.chats).map(([id, x]) => ({ id, p: card(id), more: Math.max(0, x.m.length - (this._pages?.[id] || PAGE)), m: x.m.slice(-(this._pages?.[id] || PAGE)).map(m => (m.i !== undefined && x.box[m.i]) || m.w ? { ...m, wait: 1 } : m), un: x.un, end: x.end, fr: x.fr, sure: this.S.friends[id]?.sure ? 1 : 0, via: this.S.friends[id]?.via && this.name(this.S.friends[id].via), mut: x.fr && !x.end ? this.knownBy(id) : 0, gap: x.gap && !x.end && this.now() - x.gap > GAP ? 1 : 0, live: !!this.direct(id), t: x.m.at(-1)?.t || x.t })).sort((a, b) => b.t - a.t),
       facts: { ...f, w: Object.keys(this.S.inbox).length, o: this.openChats(), st: this.startedWeek() }, looks: this.S.looks.filter(x => x[0] > this.now() - 7 * DAY).length, ranks: this.ranks()
     }
   }
