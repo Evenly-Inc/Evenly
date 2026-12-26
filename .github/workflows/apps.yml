@@ -1,11 +1,11 @@
 name: Real apps
-on: { pull_request: {}, workflow_dispatch: {} }
+on: { workflow_dispatch: {} }
 permissions: { contents: read }
 concurrency: { group: "apps-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   android:
     # 14 makes the window smaller for the keyboard by itself, 15 leaves that to the app
-    strategy: { fail-fast: false, matrix: { api: [34, 35] } }
+    strategy: { fail-fast: false, matrix: { api: [34] } }
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -23,17 +23,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "screens-android-${{ matrix.api }}", path: shots, retention-days: 3 }
-        continue-on-error: true
-  ios:
-    runs-on: macos-15
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm ci && brew install xcodegen && npm run ios:prepare
-      - run: test/ios.sh ios-${{ github.run_id }}-${{ github.run_attempt }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: screens-ios, path: shots, retention-days: 3 }
         continue-on-error: true

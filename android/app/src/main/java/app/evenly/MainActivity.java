@@ -44,7 +44,7 @@ public class MainActivity extends Activity {
       // Android may kill the drawing process to save memory. Start the screen again; the core keeps running.
       @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { ready = false; core.screen(null); if (restarts++ < 3) recreate(); else finish(); return true; }
       // Whatever the core said before the page was ready is lost, so ask for everything again. Otherwise the screen can stay empty.
-      @Override public void onPageFinished(WebView v, String u) { ready = true; js(insets); core.send("{\"id\":0,\"cmd\":\"state\"}"); js(shared); shared = ""; }
+      @Override public void onPageFinished(WebView v, String u) { android.util.Log.i("EvenlyCore", "page finished " + u); ready = true; js(insets); web.evaluateJavascript("[typeof S,typeof fromCore,document.readyState,location.hash,document.body.innerHTML.length]+''", r -> android.util.Log.i("EvenlyCore", "page: " + r)); core.send("{\"id\":0,\"cmd\":\"state\"}"); js(shared); shared = ""; }
     });
     web.setWebChromeClient(new WebChromeClient() {
       @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
@@ -82,7 +82,7 @@ public class MainActivity extends Activity {
     shared = "shared(" + JSONObject.quote(t.toString().substring(0, Math.min(t.length(), 20000))) + ")"; if (ready) { js(shared); shared = ""; }
   }
   @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); take(i); }
-  private void js(String code) { if (ready && !code.isEmpty()) web.evaluateJavascript(code, null); }
+  private void js(String code) { android.util.Log.i("EvenlyCore", "js ready=" + ready + " " + code.substring(0, Math.min(60, code.length()))); if (ready && !code.isEmpty()) web.evaluateJavascript(code, null); }
   private void back() { web.evaluateJavascript("window.goBack?goBack():false", r -> { if (!"true".equals(r)) moveTaskToBack(true); }); }
   @Override public void onBackPressed() { back(); }
 

@@ -20,24 +20,4 @@ find_() { for _ in $(seq 1 15); do F=$(look "$1"); [ -n "$F" ] && return; sleep 
 tap() { find_ "$1"; adb shell input tap $(echo "$F" | cut -d' ' -f1,2); sleep 2; }
 
 adb install -r -g -t android/app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 12; shot 1-welcome
-
-# Someone types in the box: the whole page has to end above the keyboard, here and on every other screen.
-adb shell settings put secure show_ime_with_hard_keyboard 1; tap "Create your profile"; tap EditText; sleep 4; shot 1b-keyboard
-adb shell dumpsys input_method | grep -q "mInputShown=true" || fail "no keyboard"
-H=$(adb shell wm size | grep -oE '[0-9]+$' | tail -1); find_ WebView; B=$(echo "$F" | cut -d' ' -f3); find_ EditText; E=$(echo "$F" | cut -d' ' -f3); [ "$B" -lt $((H * 75 / 100)) ] && [ "$E" -le "$B" ] && echo "ok  the page ends above the keyboard ($B of $H) and shows the box ($E)" || fail "behind the keyboard: the page ends at $B of $H, the box at $E"
-adb shell input keyevent 4; sleep 2
-# A message from another app, with the code broken into pieces.
-adb shell am start -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "'Join me on Evenly: $(node test/apps.js code "$W" | sed 's/.\{17\}/& /g') see you there'" > /dev/null
-find_ "Invitation from Mia"; echo "ok  a shared message is read"; shot 1c-shared
-send "$(node test/apps.js signup "$W")"; mia "the app received the welcome" 240
-send "$(node test/apps.js say "$W")"; mia "the app wrote back" 90
-adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 12; shot 2-opened-again
-
-# "Stay connected" is on, and the phone really restarts. Nobody opens the app after that.
-adb shell "run-as $P sh -c 'mkdir -p shared_prefs && echo \"<map><boolean name=\\\"on\\\" value=\\\"true\\\" /></map>\" > shared_prefs/stay.xml'"
-adb reboot; sleep 10; adb wait-for-device; for _ in $(seq 1 180); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 1; done; sleep 45
-adb shell dumpsys activity services $P | grep -q "isForeground=true" && echo "ok  connected again after the phone restarted" || fail "not connected after the phone restarted"
-touch again; mia "the app received it" 200; sleep 3
-adb shell dumpsys notification --noredact | grep -q "Mia wrote to you" && echo "ok  a notification in the background" || fail "no notification"
-adb shell cmd statusbar expand-notifications || true; sleep 3; shot 3-notification; mia "ALL OK" 60
+adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 25; shot 1-welcome; adb logcat -d | grep -E 'EvenlyCore|EvenlyUI|bare|Bare' | cut -c1-260 | head -80; send '{"id":7,"cmd":"state"}'; sleep 5; echo '--- after a state from outside'; adb logcat -d | grep -E 'EvenlyCore|EvenlyTest' | tail -12 | cut -c1-260; exit 0

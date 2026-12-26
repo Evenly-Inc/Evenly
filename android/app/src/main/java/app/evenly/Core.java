@@ -55,6 +55,7 @@ final class Core {
   void send(String line) {
     byte[] b = (line + "\n").getBytes(StandardCharsets.UTF_8);
     ByteBuffer d = ByteBuffer.allocateDirect(b.length); d.put(b); d.flip();
+    android.util.Log.i("EvenlyCore", "> " + line.substring(0, Math.min(70, line.length())));
     synchronized (queue) { queue.add(d); }
     flush();
   }
@@ -63,7 +64,7 @@ final class Core {
     synchronized (queue) {
       while (!queue.isEmpty()) {
         ByteBuffer d = queue.peek();
-        int n = ipc.write(d.slice());
+        int n = ipc.write(d.slice()); android.util.Log.i("EvenlyCore", "wrote " + n + " of " + d.remaining());
         if (n > 0) d.position(d.position() + n);
         if (d.hasRemaining()) { ipc.writable(this::flush); return; }
         queue.poll();
@@ -75,7 +76,7 @@ final class Core {
   private void read() {
     ByteBuffer d;
     while ((d = ipc.read()) != null) {
-      byte[] b = new byte[d.remaining()]; d.get(b);
+      byte[] b = new byte[d.remaining()]; d.get(b); android.util.Log.i("EvenlyCore", "read " + b.length);
       int from = 0;
       for (int i = 0; i < b.length; i++) if (b[i] == '\n') {
         rest.write(b, from, i - from); from = i + 1;
@@ -88,6 +89,7 @@ final class Core {
   }
 
   private void deliver(String line) {
+    android.util.Log.i("EvenlyCore", "< " + line.substring(0, Math.min(90, line.length())) + " screen=" + (screen != null));
     if (line.startsWith("{\"ev\":\"asleep\"")) { main.removeCallbacks(freeze); freeze.run(); return; }
     if (screen != null) screen.line(line);
     if (line.startsWith("{\"ev\":\"note\"") && !visible) try {
