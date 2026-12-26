@@ -151,3 +151,18 @@ test('the latest messages stay in view when the keyboard opens', async t => {
   await resize(440)
   assert.ok(Math.abs((await earlier.boundingBox()).y - previousTop) <= 1, 'someone reading earlier messages stays there')
 })
+
+test('a friend whose profile is not on this phone still opens', async t => {
+  const { page } = await friendChat(t, { width: 390, height: 810 })
+  await page.evaluate(() => {
+    window.fromCore({ ev: 'state', data: {
+      me: { sk: 'x', prefs: { steps: 2 } }, within: [], inbox: [], people: [],
+      chats: [{ id: 'friend', p: { id: 'friend', n: 'Bowen Preview', age: 0, job: '', tags: [], ph: [] }, fr: true, live: false, m: [], more: 0 }],
+      circle: { inside: true, adds: [], waiting: [], knocks: [], intros: [], codes: [] }
+    } })
+  })
+  await page.locator('#chat [data-do="who"]').click()
+  const sheet = page.locator('#dlg')
+  await sheet.getByRole('heading', { name: 'Bowen Preview', exact: true }).waitFor()
+  assert.match(await sheet.innerText(), /isn’t on your phone right now/)
+})
