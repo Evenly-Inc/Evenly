@@ -28,7 +28,7 @@ async function main () {
   assert.strictEqual(b.me.id, a.me.id); assert.deepStrictEqual(b.S.profile, a.S.profile); assert.deepStrictEqual(b.S.friends, a.S.friends); assert.deepStrictEqual(b.S.blocked, a.S.blocked); assert.deepStrictEqual(b.S.skipped, a.S.skipped)
   const was = a.S.chats[chat]; const is = b.S.chats[chat]; assert.deepStrictEqual(is.m, [{ s: 'me', m: 'Hello there', t: now }, { s: 'me', m: 'On its way', t: now, i: 0 }]); assert.deepStrictEqual(is.old, was.ks); assert(is.ks.length === 1 && !was.ks.includes(is.ks[0])); assert.deepStrictEqual([is.in, is.out, is.re], [0, 1, now + 5]); assert.deepStrictEqual(is.box, { 0: { t: now + 5, body: { m: 'On its way' } } }); assert.strictEqual(fs.readFileSync(path.join(d2, 'pics', pic), 'utf8'), fs.readFileSync(path.join(d1, 'pics', pic), 'utf8'))
   ok('on another phone the same person comes back, with profile, photo, friends, chats and blocks')
-  assert.deepStrictEqual(b.S.invites, [{ s: '44'.repeat(16), t: now, who: friend, at: now }]); assert.strictEqual(b.S.restored, now + 5); assert(!('since' in b.S)); ok('codes that were still open are gone, the phone remembers that it came from a backup, and it collects people again from the start')
+  assert.deepStrictEqual(b.S.invites, [{ s: '44'.repeat(16), t: now, who: friend, at: now }]); assert.strictEqual(b.S.restored, now + 5); assert(!('since' in b.S)); assert.notStrictEqual(b.S.nk, a.S.nk); ok('codes that were still open are gone, the phone remembers that it came from a backup, and it collects people again from the start')
   ok('what I wrote and was still on its way is kept, and goes again from number 0')
 
   /* cards of the lost phone can come in any order, and an older one can be the first */

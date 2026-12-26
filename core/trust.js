@@ -71,35 +71,50 @@ class Circle {
     return { s, next }
   }
 
-  // How far a set of bad experiences reaches. base: person -> 0..1
-  reach (base) {
+  // How far a set of bad experiences reaches. base: person -> 0..1. When base is what one of many friends said, total is
+  // what they all said: how far it goes depends on that, or the more friends warn, the less would be left of it.
+  reach (base, total = base) {
     const sum = new Map(); const add = (id, w) => sum.set(id, (sum.get(id) || 0) + w)
     for (const [bad, w] of base) {
-      add(bad, w)
+      add(bad, w); const part = w / total.get(bad)
       let layer = this.down.get(bad) || []
-      for (let f = w * DOWN; f >= 0.05 && layer.length; f *= DOWN) { const next = []; for (const id of layer) { add(id, f); next.push(...(this.down.get(id) || [])) } layer = next }
+      for (let f = w * DOWN; f >= 0.05 * part && layer.length; f *= DOWN) { const next = []; for (const id of layer) { add(id, f); next.push(...(this.down.get(id) || [])) } layer = next }
       let up = this.up.get(bad)
-      for (let f = w * UP; f >= 0.05 && up; f *= UP) { add(up, f); up = this.up.get(up) }
+      for (let f = w * UP; f >= 0.05 * part && up; f *= UP) { add(up, f); up = this.up.get(up) }
     }
     return sum
   }
+
+  // The same, for my own experiences together with what friends told me. What one friend says about several people can reach
+  // the same person along the invitations. All of that together counts for a half at most, so nobody disappears by one friend.
+  reachAll (parts) {
+    const sum = new Map(); const total = whole(parts)
+    for (const [from, base] of parts) for (const [id, w] of this.reach(base, total)) sum.set(id, (sum.get(id) || 0) + (from === ME ? w : Math.min(HEARD, w)))
+    return sum
+  }
 }
+const ME = '' // my own experiences, among what everyone told
 
 const slots = (age) => RULE.first + RULE.monthly * Math.floor(Math.max(0, age) / (30 * DAY))
 
 // Combine my own bad experiences with what the people next to me passed on.
 // Each warning keeps a random tag, so hearing it twice does not count twice, and no single
 // neighbour can make somebody disappear alone.
-function combine (mine, heard) {
+function parts (mine, heard) {
   const best = new Map()
   for (const from in heard) for (const [who, tag, w] of heard[from].it) { const k = who + tag; const b = best.get(k); const f = w * HEARD; if (!b || b.f < f) best.set(k, { who, from, f }) }
   const per = new Map()
   for (const { who, from, f } of best.values()) { let m = per.get(who); if (!m) per.set(who, m = new Map()); m.set(from, Math.min(HEARD, (m.get(from) || 0) + f)) }
-  const base = new Map()
-  for (const [who, m] of per) base.set(who, Math.min(1, [...m.values()].reduce((a, b) => a + b, 0)))
-  for (const who in mine) base.set(who, 1)
-  return base
+  const out = new Map([[ME, new Map(Object.keys(mine).map(who => [who, 1]))]]) // from -> person -> 0..1
+  for (const [who, m] of per) {
+    if (who in mine) continue // I know that myself
+    const all = [...m.values()].reduce((a, b) => a + b, 0) // many friends about one person: together not more than 1
+    for (const [from, w] of m) { if (!out.has(from)) out.set(from, new Map()); out.get(from).set(who, w / Math.max(1, all)) }
+  }
+  return out
 }
+function whole (parts) { const base = new Map(); for (const l of parts.values()) for (const [who, w] of l) base.set(who, (base.get(who) || 0) + w); return base }
+const combine = (mine, heard) => whole(parts(mine, heard))
 
 // What I tell one friend: my own experiences, and fading echoes of what others told me.
 function pass (mine, heard, to) {
@@ -109,4 +124,4 @@ function pass (mine, heard, to) {
   return [...out.values()].sort((a, b) => b[2] - a[2])
 }
 
-module.exports = { Circle, combine, pass, slots, RULE, GONE, HEARD }
+module.exports = { Circle, combine, parts, pass, slots, RULE, GONE, HEARD }

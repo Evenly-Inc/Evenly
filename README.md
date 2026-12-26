@@ -36,7 +36,7 @@ The model follows the ideas of [TrustNet](https://github.com/cblgh/trustnet): no
 - **Numbers.** Two friends see the same 24 digits, 12 for each identity, slowed down with Argon2id. Reading them to each other in person or on a call shows that nobody sits in between.
 - **Introductions.** You can bring two friends together through your encrypted chats. They get each other's identity from you, and both have to agree. A card shows how many of your friends know someone.
 - **Friends** shorten distances but let nobody in. A friendship counts when both sides signed it.
-- **Blocking** affects one person. **Warning** also tells your friends, inside the encrypted chats. A bad experience counts half for people that person invited, a quarter for whoever invited them, and less with every step. One friend's warning alone cannot make somebody disappear.
+- **Blocking** affects one person. **Warning** also tells your friends, inside the encrypted chats. A bad experience counts half for people that person invited, a quarter for whoever invited them, and less with every step. One friend's warnings alone cannot make somebody disappear, also not by warning about the people around them. When a friendship ends, your phone changes the key by which friends find it, so an ex-friend cannot see any more when you are online.
 - No branch of the invitation tree gets more than a third of your day while others are waiting.
 - An invitation used for two people is proof of cheating, and every phone then drops the cheater.
 

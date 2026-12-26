@@ -408,7 +408,7 @@ class Room {
   // What my friends warned about. Not what someone said who is no longer a friend, or whom I blocked.
   _heardNow () { const near = {}; for (const n of this.neighbours()) if (this.S.heard[n]) near[n] = this.S.heard[n]; return near }
   shade () {
-    if (!this._shade || this._shade.g !== this.circle().g) { const base = T.combine(this.S.warn, this._heardNow()); this._shade = { g: this.circle().g, base, reach: this.circle().g.reach(base) } }
+    if (!this._shade || this._shade.g !== this.circle().g) { const g = this.circle().g; const parts = T.parts(this.S.warn, this._heardNow()); this._shade = { g, base: T.combine(this.S.warn, this._heardNow()), reach: g.reachAll(parts) } }
     return this._shade
   }
 
@@ -557,12 +557,15 @@ class Room {
 
   // Two friends exchange a signed letter with a fresh key, so nobody who saw the code can read along.
   _friendLetters () {
+    let n = 0
     for (const id in this.S.friends) {
       const f = this.S.friends[id]; const keys = this.keysFor(id); if (!keys || this.writing.has(f) || (f.g && f.g.t > this.now() - 7 * DAY)) continue
-      this.writing.add(f); const pre = c.hex(c.random(32)); const letter = c.sign({ k: 'friend', pk: this.me.id, to: id, ck: f.ck, nk: this.S.nk, pre, t: this.now() }, this.me)
+      if (++n > 5) { if (!this._more5) this._more5 = this.later(300, () => { this._more5 = null; this._friendLetters() }); break } // each takes some work, so a phone with many friends does not stand still
+      const nk = this.S.nk; this.writing.add(f); const pre = c.hex(c.random(32)); const letter = c.sign({ k: 'friend', pk: this.me.id, to: id, ck: f.ck, nk, pre, t: this._keyTime() }, this.me)
       c.work({ k: 'g', rm: '*', t: this.now(), tag: R.tagOf(pre), hint: c.hint(id, nightOf(this.now())), box: c.seal(letter, keys) }, R.BITS.g).then(g => {
-        this.writing.delete(f); if (this.closed || !this.S) return
-        f.g = g; f.pre = pre; this.save(); this.put(g); for (const con of this.conns) this._send(con, { a: 'r', r: [g] })
+        this.writing.delete(f); if (this.closed || !this.S || this.S.friends[id] !== f) return
+        if (nk !== this.S.nk) return this._friendLetters() // changed in the meantime
+        f.g = g; f.pre = pre; delete f.done; this.save(); this.put(g); for (const con of this.conns) this._send(con, { a: 'r', r: [g] })
       })
     }
     this._againLetters()
@@ -638,7 +641,17 @@ class Room {
   // What I hand to every phone I meet, also in another area.
   _hand () { return [...this.S.adds.map(a => a.q), this.S.claim?.q, ...Object.values(this.S.friends).filter(f => f.g && !f.done).map(f => f.g), ...Object.values(this.S.chats).filter(x => x.again?.g && !x.again.done).map(x => x.again.g)].filter(Boolean) }
 
-  unfriend (id) { delete this.S.friends[id]; this.sync.old = true; this._shade = null; this.publishCard(); if (this.S.chats[id] && !this.S.chats[id].end) this.wrap(id); this.save(); this.changed() }
+  unfriend (id) { const was = this.S.friends[id]; delete this.S.friends[id]; if (was) this._newKey(); this.sync.old = true; this._shade = null; this.publishCard(); if (this.S.chats[id] && !this.S.chats[id].end) this.wrap(id); this.save(); this.changed() }
+
+  // Friends only take a newer key. So the time of a letter never goes back, also when the clock did. When it was so far ahead
+  // that nobody took the letter, it starts from now again.
+  _keyTime () { const now = this.now(); const last = this.S.nt || 0; return (this.S.nt = last > now + R.SKEW ? now : Math.max(now, last + 1)) }
+  // Friends find my phone with a key they all know. Someone who is no friend any more would keep it, and could see when I am
+  // online and where. So it changes, and everyone else gets the new one in a letter. Who is away gets it when they are back.
+  _newKey () {
+    this.S.nk = c.hex(c.random(16)); for (const f of Object.values(this.S.friends)) { delete f.g; delete f.pre; delete f.done }
+    this.save(); this._meets(); this._friendLetters()
+  }
 
   /* ---------- bad experiences ---------- */
   // 'warn' reaches further along the chain and tells my neighbours. 'block' stays between me and that person.
@@ -680,7 +693,8 @@ class Room {
     if (m.k === 'like') { this.S.liked[m.pk] = { t: r.t, ck: m.ck }; this.save(); this._delivered(m.pre); this._checkGlance(m.pk); return }
     if (m.k === 'again') { this._delivered(m.pre); return this._restarted(m) }
     this.S.adds = this.S.adds.filter(a => a.to !== m.pk); this._befriend(m.pk); const f = this.S.friends[m.pk]; this._delivered(m.pre)
-    f.n = this.name(m.pk); if (c.isHex(m.nk, 16)) f.nk = m.nk; this._deep('f:' + m.pk); const first = !f.ok; f.ok = 1; const ch = this.S.chats[m.pk]
+    f.n = this.name(m.pk); if (c.isHex(m.nk, 16) && m.t > (f.nt || 0) && m.t <= this.now() + R.SKEW) { const other = f.nk && f.nk !== m.nk; f.nk = m.nk; f.nt = m.t; if (other) this._meets() } // an older letter can come later
+    this._deep('f:' + m.pk); const first = !f.ok; f.ok = 1; const ch = this.S.chats[m.pk]
     if (ch && !ch.end) { ch.fr = 1; this._addKey(m.pk, m.ck); this._addKey(m.pk, f.ck); this.publishSheet() } else if (first || !ch) { this._startChat(m.pk, [{ s: 'n', m: 'You’re friends now.' }], [f.ck, m.ck], 1) }
     if (first) this.note('friend', m.pk)
     this._doors(); this.save(); this.changed()
@@ -947,7 +961,7 @@ class Room {
     const ch = this.S.chats[who]
     if (b.k === 'warn') return this._heard(who, b)
     if (b.k === 'intro') return this._intro(who, b)
-    if (b.k === 'end') { if (!ch.end) { ch.end = 1; if (this.S.friends[who]) { delete this.S.friends[who]; this._shade = null; this.publishCard() } ch.m.push({ s: 'n', m: this.name(who) + ' ended this chat.' }); this.publishSheet(); this.note('ended', who) } } else if (typeof b.m === 'string') { if (ch.end) return; ch.m.push({ s: 't', m: b.m.slice(0, 5000), t }); ch.un = (ch.un || 0) + 1; this.note('message', who) }
+    if (b.k === 'end') { if (!ch.end) { ch.end = 1; if (this.S.friends[who]) { delete this.S.friends[who]; this._newKey(); this._shade = null; this.publishCard() } ch.m.push({ s: 'n', m: this.name(who) + ' ended this chat.' }); this.publishSheet(); this.note('ended', who) } } else if (typeof b.m === 'string') { if (ch.end) return; ch.m.push({ s: 't', m: b.m.slice(0, 5000), t }); ch.un = (ch.un || 0) + 1; this.note('message', who) }
     this.changed()
   }
 
