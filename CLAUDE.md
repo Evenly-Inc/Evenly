@@ -5,7 +5,7 @@ An app for friends, and for dating if you want it, without a company or a server
 ## Rules from the owner
 
 - **No limits on what people do, unless they protect someone.** The owner had the limits on first messages, open chats, inbox size, people per day, interests, friends and codes removed. Never add one or bring one back unless a human asks for it. If popularity is the worry, inform people and change the order of the cards.
-  What is there on purpose: 18 and over; how many *new* people someone lets in (10, plus 10 a month) and one day of waiting for newcomers, against fake accounts; 1,500 people kept on a phone; and technical maximum sizes, which nobody should notice in normal use.
+  What is there on purpose: 18 and over; how many *new* people someone lets in (10, plus 10 a month) and one day of waiting for newcomers, against fake accounts; the number of people kept on a phone (1,500 at first, growing to 5,000; friends and their friends always at once), to keep it light; and technical maximum sizes, which nobody should notice in normal use.
 - **No central server.**
 - **Nobody gets rich off your dating.** That is how we say it to people: no ads, no selling of data, and nothing to buy that gets you further. People can support development with a small sticker, bought once. It gives no extra features and no better place in the cards. Do not write "nobody makes a profit" or "nobody makes money". See #5 for what has to be solved before the sticker can be built.
 - **A backup may have a password that nobody can recover** (owner, 26 December 2026). Say so plainly on the screen.

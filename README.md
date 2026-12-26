@@ -18,7 +18,7 @@ An app for Android and iPhone to meet people through people you know, for dating
 | Question | Answer |
 | --- | --- |
 | How do phones find each other? | Through the public Hyperswarm phone book (a distributed hash table). Everyone in one area, about 40 km around a town, shares a topic. |
-| Who keeps what? | Each phone keeps the 1,500 people nearest to it in handshakes, as signed records, however large the network gets. Each phone refuses records that break the rules. |
+| Who keeps what? | Each phone keeps the people nearest to it in handshakes, as signed records, however large the network gets. Friends and their friends come at once. The rest starts at 1,500 people and grows by 500 a day to 5,000, so nobody has to download it all at once. Each phone refuses records that break the rules. |
 | How does news from my neighbourhood reach me? | Phones look for their friends and for the friends of their friends. If the friend in between is offline, news still passes. They first tell each other in short what they hold, then ask only for what they lack. |
 | Where are photos kept? | On the phones of people who see them that day. A photo is named by its hash, so nobody can swap it. |
 | How is popularity worked out? | Each phone counts the same public, anonymous "someone wrote to this person" records. Chats started and open chats are reported by the person's own phone. |
@@ -51,13 +51,17 @@ Every signature is both Ed25519 and ML-DSA-44, and both must be valid. Every sea
 
 Measured with `sim/`, on a server processor. Phones are slower.
 
-| One phone, real app code | 3,000 people offered | 40,000 people offered |
+| One phone, real app code, 40,000 people offered | First day | After a week |
 | --- | --- | --- |
-| People kept | 1,500 | 1,500 |
-| Possible matches found | 723 | 747 |
-| First download, without photos | 34 MB | 53 MB |
-| Storage | 32 MB | 51 MB |
-| Working out all distances | 5 ms | 9 ms |
+| People kept | 1,500 | 5,000 |
+| Possible matches found | 747 | 2,489 |
+| Downloaded in total, without photos and updates | 53 MB | 141 MB |
+| Storage | 45 MB | 115 MB |
+| Memory for the records | 76 MB | 161 MB |
+| Reading everything at the start | 0.2 s | 0.5 s |
+| Working out all distances | 7 ms | 25 ms |
+
+One person takes about 23 KB, nearly all of it signatures and keys. So 150,000 people would take about 3.4 GB.
 
 `sim/scale.c` models the whole network: a million people, 8 friends each, a quarter of the phones on at any time, and each keeping only 500 people. After 36 rounds, starting from nothing, phones held 97.7% of everyone closer than their outer ring. With only random connections inside an area this hardly works, which is why phones look for friends of friends.
 
@@ -85,7 +89,13 @@ Without a key of your own, the app is signed with a test key. For real releases,
 
     keytool -genkeypair -v -keystore evenly.jks -alias evenly -keyalg RSA -keysize 4096 -validity 10000
 
-Set `EVENLY_KEYSTORE` and `EVENLY_KEYSTORE_PASSWORD` when building, or add `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` as repository secrets.
+Set `EVENLY_KEYSTORE` and `EVENLY_KEYSTORE_PASSWORD` when building yourself. To let GitHub sign what is in `main`:
+
+1. In the repository, open Settings, Environments, New environment, and call it `release`.
+2. Under Deployment branches and tags, choose Selected branches and tags, and add `main`. Then no other branch can read the key.
+3. Add two environment secrets: `ANDROID_KEYSTORE_BASE64` (what `base64 -w0 evenly.jks` prints, on a Mac `base64 -i evenly.jks`) and `ANDROID_KEYSTORE_PASSWORD`.
+
+Never put the key or the password in the repository, in an issue or in a chat. If either is lost, nobody can update the app any more.
 
 ## Build for iPhone
 

@@ -14,6 +14,8 @@ jobs:
   android:
     needs: test
     runs-on: ubuntu-latest
+    # The signing key is only for main. Put it in an environment called "release", so that a branch or pull request can never read it.
+    environment: ${{ github.ref == 'refs/heads/main' && 'release' || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
