@@ -52,7 +52,7 @@ dialog.match{max-width:none;max-height:none;width:100%;height:100%;margin:0;bord
 .fresh{display:flex;gap:14px;overflow-x:auto;margin:0 -18px;padding:2px 18px 6px;scrollbar-width:none}.fresh button{flex:none;width:86px;border:0;background:none;padding:0;display:grid;justify-items:center;gap:6px;font-weight:650}.fresh button>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ring{padding:4px;border-radius:50%;background:var(--duo)}.ring .av{border:3px solid var(--bg);width:78px;height:78px;font-size:30px}
 .on{position:relative;flex:none;display:block}.on::after{content:'';position:absolute;right:1px;bottom:1px;width:15px;height:15px;border-radius:50%;background:#1f9d61;border:3px solid var(--bg)}
 .req{background:var(--tint);border-radius:26px;padding:16px;display:grid;gap:12px}.req .quote{font-size:22px}
-#chat{display:flex;flex-direction:column;padding-bottom:12px}#chat .hd{display:flex;gap:10px;align-items:center;width:100%}#chat .hd .av{width:46px;height:46px;font-size:19px}#log{flex:1;overflow-y:auto;width:100%;display:flex;flex-direction:column;gap:7px;padding:14px 0}#log p{max-width:80%;padding:10px 15px;border-radius:22px 22px 22px 6px;overflow-wrap:anywhere;align-self:flex-start;background:var(--tint)}#log .m{border-radius:22px 22px 6px 22px;align-self:flex-end;background:var(--main);color:var(--on)}#log .n{align-self:center;background:none;color:var(--soft);font-size:14.5px;text-align:center}#log .wait{opacity:.6}#log img{display:block;max-width:100%;border-radius:12px}#cf{display:flex;gap:8px;width:100%;align-items:center}#cf .b{padding:12px 18px;flex:none}#cf .rnd{flex:none}
+#chat{display:flex;flex-direction:column;padding-bottom:12px}#chat .hd{display:flex;gap:10px;align-items:center;width:100%}#chat .hd .av{width:46px;height:46px;font-size:19px}#log{flex:1;overflow-y:auto;width:100%;display:flex;flex-direction:column;gap:7px;padding:14px 0}#log p{max-width:80%;padding:10px 15px;border-radius:22px 22px 22px 6px;overflow-wrap:anywhere;align-self:flex-start;background:var(--tint)}#log .m{border-radius:22px 22px 6px 22px;align-self:flex-end;background:var(--main);color:var(--on)}#log .n{align-self:center;background:none;color:var(--soft);font-size:14.5px;text-align:center}#log .wait{opacity:.6}#log img{display:block;max-width:100%;height:auto;border-radius:12px}#cf{display:flex;gap:8px;width:100%;align-items:center}#cf .b{padding:12px 18px;flex:none}#cf .rnd{flex:none}
 /* you, joining */
 .pg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pg>*{aspect-ratio:4/5;border-radius:20px;position:relative;overflow:hidden}.pg .add{border:2px dashed var(--line);background:none;display:grid;place-content:center;justify-items:center;color:var(--soft);font-weight:600}.pg img{width:100%;height:100%;object-fit:cover;display:block}.pg .x{position:absolute;right:8px;top:8px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(42,13,31,.75);color:#fff;font-size:22px}
 .opts{display:flex;flex-wrap:wrap;gap:8px}.opts button{min-height:46px;padding:9px 17px;border-radius:23px;border:2px solid var(--line);background:none;font-weight:600}.opts [aria-pressed=true]{background:var(--main);border-color:var(--main);color:var(--on)}.opts.v{display:grid}.opts.v button{text-align:start;min-height:56px;border-radius:18px}
@@ -99,8 +99,38 @@ function note(d){const n=d.name,c=()=>toChat(d.who);if((d.kind=='message'||d.kin
 function put(el,html){if(el._h===html)return;el._h=html;const f=document.activeElement,id=f&&el.contains(f)&&f.id,v=id&&f.value,a=id&&f.selectionStart,b=id&&f.selectionEnd;el.innerHTML=html;pics(el);if(id&&$(id)){const e=$(id);if(v&&e.tagName!='BUTTON'&&e.value!==v)e.value=v;e.focus({preventScroll:true});try{if(a!=null)e.setSelectionRange(a,b)}catch{}}}
 
 /* photos come from this phone or from other phones, so they fill in when they arrive */
-const im=(h,kind='img')=>`<img alt="" data-h="${h}" data-k="${kind}"${U.pics[h]?` src="${U.pics[h]}"`:' hidden'}>`;
-function pics(el){el.querySelectorAll('img[data-h]:not([src])').forEach(i=>{const h=i.dataset.h;if(U.pics[h]===0)return;U.pics[h]=0;ask(i.dataset.k,h).then(d=>{if(/^data:image\/jpeg;base64,/.test(d||'')){U.pics[h]=d;document.querySelectorAll(`img[data-h="${h}"]`).forEach(x=>{x.src=d;x.hidden=false})}else{delete U.pics[h]}}).catch(()=>{delete U.pics[h]})})}
+function im(h,kind='img'){
+ const photo=U.pics[h];
+ const size=photo?.width?` width="${photo.width}" height="${photo.height}"`:'';
+ return `<img alt="" data-h="${h}" data-k="${kind}"${photo?` src="${photo.src}"${size}`:' hidden'}>`;
+}
+function pics(el){el.querySelectorAll('img[data-h]:not([src])').forEach(i=>{
+ const h=i.dataset.h;
+ if(U.pics[h]===0)return;
+ U.pics[h]=0;
+ ask(i.dataset.k,h).then(async d=>{
+  if(!/^data:image\/jpeg;base64,/.test(d||'')){delete U.pics[h];return}
+  const photo={src:d};
+  const chatPhoto=i.dataset.k=='photoData';
+  if(chatPhoto){
+   // Reserve the photo's size before revealing it, including on later renders.
+   const image=new Image();
+   image.src=d;
+   await image.decode();
+   photo.width=image.naturalWidth;
+   photo.height=image.naturalHeight;
+  }
+  const log=chatPhoto&&!$('chat').hidden&&$('log');
+  const follow=log&&atChatBottom(log);
+  U.pics[h]=photo;
+  document.querySelectorAll(`img[data-h="${h}"]`).forEach(x=>{
+   if(chatPhoto){x.width=photo.width;x.height=photo.height}
+   x.src=photo.src;
+   x.hidden=false;
+  });
+  if(follow)log.scrollTop=log.scrollHeight;
+ }).catch(()=>{delete U.pics[h]});
+})}
 const hue=id=>HUE[parseInt(String(id).slice(0,4),16)%HUE.length||0],av=p=>`<span class="av" style="background:${hue(p.id)}">${esc((p.n||'?')[0])}${p.ph&&p.ph[0]?im(p.ph[0]):''}</span>`;
 const common=p=>p.tags.filter(t=>S.me.tags.includes(t)).map(t=>TAGS[t]).filter(Boolean),opens=()=>S.chats.filter(c=>!c.end&&!c.fr).length,nm=p=>esc(p.n)+(p.age?', '+p.age:'')
 ,far=(n,k)=>n<2?'You know each other':n==2?(k>1?`Friend of ${k} of your friends`:'Friend of a friend'):n<99?n+' handshakes away':'';
@@ -151,10 +181,19 @@ function chats(){const on=S.chats.filter(c=>!c.end&&!c.fr),old=S.chats.filter(c=
  ${S.sent.length?`<section><h2>Waiting for an answer</h2>${S.sent.map(s=>`<div class="it">${av({...s.p,id:s.id})}<div><h3>${esc(s.p.n)}, ${s.p.age}</h3><p class="s">You wrote first</p></div></div>`).join('')}</section>`:''}${old.length?`<section><h2>Ended</h2>${old.map(li).join('')}</section>`:''}`)}
 const OKAY=' <svg class="ck" viewBox="0 0 24 24" role="img" aria-label="Checked"><circle cx="12" cy="12" r="11"/><path d="M7 12.500l3.500 3.500L17 9"/></svg>';
 const li=(c,x)=>{const m=last(c.m)||{};x=typeof x=='string'?x:'';return`<button class="it" id="c-${c.id}" data-do="chat" data-i="${c.id}">${c.live&&!c.end?`<span class="on">${av(c.p)}</span>`:av(c.p)}<div><h3>${nm(c.p)}${c.sure?OKAY:''}</h3><p class="s">${x&&!(c.un&&m.s=='t')?x:m.p?'Photo':esc(m.m||'')}</p></div>${c.un&&!c.end?'<span class="dot" role="img" aria-label="New"></span>':''}</button>`};
-function chat(){const c=S.chats.find(c=>c.id==U.cur);if(!c){$('chat')._id=null;return put($('chat'),'')}if(c.un)tell('read',c.id);const p=c.p,l=last(c.m)||{},k=c.id+(l.t||0)+(l.m||l.p||''),grew=U.seen!=k;U.seen=k;
+const atChatBottom=log=>log.scrollHeight-log.clientHeight-log.scrollTop<=1;
+function chat(){const c=S.chats.find(c=>c.id==U.cur);if(!c){$('chat')._id=null;return put($('chat'),'')}if(c.un)tell('read',c.id);const p=c.p,l=last(c.m)||{},k=c.id+(l.t||0)+(l.m||l.p||''),opened=U.seen==null,grew=U.seen!=k;U.seen=k;
  if(!$('log')||$('chat')._id!=c.id+c.end+c.sure){$('chat')._id=c.id+c.end+c.sure;$('chat')._h=null;put($('chat'),`<div class="hd"><button class="rnd" data-do="back" aria-label="Back"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="it" style="padding:0;flex:1" data-do="who">${av(p)}<div><h3>${nm(p)}${c.sure?OKAY:''}</h3><p class="s" id="cs"></p></div></button><button class="link" data-do="more">More</button></div><div id="log" aria-live="polite"></div>${c.end?'':`<form id="cf"><button type="button" class="rnd" data-do="pick" aria-label="Send a photo"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="9" cy="11" r="1.800"/><path d="M5 18l5-4 3 2 3-3 4 4"/></svg></button><input type="text" id="ci" maxlength="5000" aria-label="Message" autocomplete="off" placeholder="Message" value="${esc(U.draft['c'+c.id]||'')}"><button class="b">Send</button></form>`}`)}
  $('cs').textContent=c.end?'Ended':c.live?'Online':'Offline. They’ll get it later';
- put($('log'),(c.more?`<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>`:'')+c.m.map(m=>`<p class="${m.s}${m.wait?' wait':''}">${m.p?im(m.p,'photoData'):esc(m.m)}</p>`).join('')+(c.m.some(m=>m.wait)?'<p class="n">Faded messages are still on their way.</p>':''));if(grew)$('log').scrollTop=1e6}
+ const log=$('log'),scroll=log.scrollTop;
+ const follow=opened||grew&&(atChatBottom(log)||l.s=='m');
+ // The first retained message can move when the core drops older rows from its window.
+ const first=`[data-message="${c.more}"]`;
+ const oldTop=!follow&&c.m.length?log.querySelector(first)?.offsetTop:undefined;
+ put(log,(c.more?`<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>`:'')+c.m.map((m,i)=>`<p data-message="${c.more+i}" class="${m.s}${m.wait?' wait':''}">${m.p?im(m.p,'photoData'):esc(m.m)}</p>`).join('')+(c.m.some(m=>m.wait)?'<p class="n">Faded messages are still on their way.</p>':''));
+ if(follow)log.scrollTop=log.scrollHeight;
+ else if(oldTop!==undefined)log.scrollTop=scroll+log.querySelector(first).offsetTop-oldTop;
+}
 
 /* friends */
 function friends(){const C=S.circle,on=S.chats.filter(c=>c.fr&&!c.end),wait=[...new Set([...C.adds,...C.waiting])],n=S.within,k=S.me.prefs.steps;
