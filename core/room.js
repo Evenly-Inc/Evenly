@@ -455,6 +455,8 @@ class Room {
   }
 
   // Whoever uses a code proves to know its secret, without showing it to anyone else.
+  // Who invited me is part of it: that decides who I am. Otherwise someone could copy this with another name in that place.
+  _claim (s, kh, by) { return c.hex(c.hash('claim', s, kh, by)) }
   async _ask () {
     if (this._asking) return
     this._asking = true
@@ -462,8 +464,9 @@ class Room {
       this.S.adds = this.S.adds.filter(a => a.t > this.now() - 14 * DAY)
       const all = this.S.adds.concat(this.S.claim && !this.inside() ? [this.S.claim] : [])
       for (const a of all) {
-        if (a.q && a.q.t > this.now() - 7 * DAY) { this.put(a.q); continue }
-        const q = await c.work({ k: 'q', rm: '*', t: this.now(), to: a.to || this.S.by, kh: this.me.kh, by: this.me.by, tag: c.hex(c.hash('claim', a.s, this.me.kh)) }, R.BITS.q)
+        const tag = this._claim(a.s, this.me.kh, this.me.by)
+        if (a.q?.tag === tag && a.q.t > this.now() - 7 * DAY) { this.put(a.q); continue }
+        const q = await c.work({ k: 'q', rm: '*', t: this.now(), to: a.to || this.S.by, kh: this.me.kh, by: this.me.by, tag }, R.BITS.q)
         if (this.closed) return
         a.q = q; this.save(); this.put(q); for (const con of this.conns) this._send(con, { a: 'r', r: [q] })
       }
@@ -474,7 +477,7 @@ class Room {
     for (const i of this.S.invites) if (!i.who) for (const a of i.asks || []) if (a.yes) this.accept(a.who) } // agreed earlier, but there was no room then
   // Someone uses one of my codes. That only asks. I decide, because a code can be forwarded or stolen.
   _knock (q) {
-    const i = this.S.invites.find(x => c.hex(c.hash('claim', x.s, q.kh)) === q.tag); if (!i) return
+    const i = this.S.invites.find(x => this._claim(x.s, q.kh, q.by) === q.tag); if (!i) return
     const who = c.idFrom(q.kh, q.by); if (who === this.me.id || this.S.blocked.includes(who) || i.who === who || this.S.friends[who]?.ok) return
     if (i.who) return
     i.asks = i.asks || []; if (i.asks.some(a => a.who === who) || i.asks.length >= 5) return
@@ -869,6 +872,9 @@ class Room {
   _mails () { for (const k of [...this.of('m')]) { const r = this.get(k); if (r) this._mail(r, null) } }
   keysOf (who) { return this.S.chats[who].ks.map(ck => c.hash('pair', c.unhex(ck), ...[this.me.id, who].sort())) }
   _pre (key, from, i) { return c.hash('mail', key, from, String(i)) }
+  // Every message has a key of its own, made from our shared secret, who sends it and its number. So a phone that passes
+  // messages on can not put the locked text of one in the place of another, or send my own text back to me: it does not open.
+  _lockKey (key, from, i) { return c.hash('mail key', key, from, String(i)) }
   // The next 64 messages, and the last 64: when the receipt of one got lost it comes again, and then needs a new receipt.
   _expect (who) {
     const ch = this.S.chats[who]; this._upto = this._upto || new Map() // per key: how far the tags are made, so that each is made once
@@ -905,11 +911,11 @@ class Room {
 
   async _deliver (who, i) {
     const o = this.S.chats[who]?.box[i]; if (!o) return
-    if (o.r && o.r.t < this.now() - 12 * DAY) delete o.r // it expired on the way, so send it again
+    if (o.r && (o.v !== 2 || o.r.t < this.now() - 12 * DAY)) delete o.r // locked the way of an older version, or it expired on the way: send it again
     if (!o.r) {
       const key = this.keysOf(who)[0]; o.pre = c.hex(this._pre(key, this.me.id, i))
-      const r = await c.work(this.rec({ k: 'm', tag: R.tagOf(o.pre), box: c.lock(key, o.body) }), R.BITS.m)
-      if (!o.r) { o.r = r; this.save() }
+      const r = await c.work(this.rec({ k: 'm', tag: R.tagOf(o.pre), box: c.lock(this._lockKey(key, this.me.id, i), { t: o.t, b: o.body }) }), R.BITS.m)
+      if (!o.r) { o.r = r; o.v = 2; this.save() }
     }
     const con = this.direct(who)
     if (con) { this._send(con, { a: 'mail', r: o.r }); this.later(8000, () => { if (this.S.chats[who]?.box[i]) this.put(o.r) }) } else this.put(o.r)
@@ -925,11 +931,11 @@ class Room {
   _mail (r, con) {
     const w = this.tagWanted.get(r.tag); if (!w) return
     const ch = this.S.chats[w.who]; const pre = c.hex(this._pre(w.key, w.who, w.i))
-    const body = c.unlock(w.key, r.box); if (!body) return
+    const it = c.unlock(this._lockKey(w.key, w.who, w.i), r.box); if (!it?.b) return
     ch.got = ch.got || {}
     if (w.i >= ch.in && !ch.got[w.i]) {
-      ch.got[w.i] = body
-      while (ch.got[ch.in]) { const b = ch.got[ch.in]; delete ch.got[ch.in]; ch.in++; this._incoming(w.who, b, r.t) } // in order, once each
+      ch.got[w.i] = it
+      while (ch.got[ch.in]) { const { b, t } = ch.got[ch.in]; delete ch.got[ch.in]; ch.in++; if (b) this._incoming(w.who, b, Number.isInteger(t) && t > 0 ? Math.min(t, this.now()) : this.now()) } // in order, once each, with the time that is inside
       this._expect(w.who); this.save(true) // before I say that it arrived
       if (!this._remail) this._remail = this.later(20, () => { this._remail = null; this._mails() })
     }
@@ -959,7 +965,7 @@ class Room {
     if (!ch || ch.end) return
     if (!con) throw Error(this.name(who) + ' has to be online too. Photos only travel directly between your two phones.')
     if (typeof data !== 'string' || !JPEG.test(data) || data.length > PHOTO) throw Error('That photo is too large.')
-    this._send(con, { a: 'photo', who: this.me.id, box: c.lock(this.keysOf(who)[0], { p: data }) })
+    this._send(con, { a: 'photo', who: this.me.id, box: c.lock(this._lockKey(this.keysOf(who)[0], this.me.id, 'photo'), { p: data }) })
     ch.m.push({ s: 'm', p: this._keepPhoto(data), t: this.now() }); this.save(); this.changed()
   }
 
@@ -968,7 +974,7 @@ class Room {
 
   _photo (m) {
     const ch = this.S.chats[m.who]; if (!ch || ch.end || typeof m.box !== 'string' || m.box.length > PHOTO * 1.5) return
-    let b = null; for (const k of this.keysOf(m.who)) b = b || c.unlock(k, m.box)
+    let b = null; for (const k of this.keysOf(m.who)) b = b || c.unlock(this._lockKey(k, m.who, 'photo'), m.box)
     if (!b || typeof b.p !== 'string' || !JPEG.test(b.p) || b.p.length > PHOTO) return
     ch.m.push({ s: 't', p: this._keepPhoto(b.p), t: this.now() }); ch.un = (ch.un || 0) + 1; this.save(); this.note('photo', m.who); this.changed()
   }

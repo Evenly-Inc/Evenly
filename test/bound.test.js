@@ -1,0 +1,37 @@
+// A phone that passes messages on can not read them. It can also not swap, repeat or redate them without being noticed.
+const fs = require('fs'); const os = require('os'); const path = require('path'); const assert = require('assert')
+const Room = require('../core/room'); const c = require('../core/crypto'); const R = require('../core/records')
+const ok = (m) => console.log('  ok ', m); const DAY = 864e5; let now = Date.now(); const dirs = []
+const make = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bound-')); dirs.push(d); const r = new Room({ dir: d, now: () => now, fast: 50, swarm: { bootstrap: [] } }); r.open = async () => {}; r.sent = []; r._send = (con, m) => r.sent.push(m); r.direct = () => con; r._meet = () => {}; return r }
+const con = { chats: new Map() }; const prof = (n) => ({ n, age: 30, g: 'w', sk: 'x', want: 0, tags: [], job: '', q: 'Tea?', bio: '', photos: [] })
+const texts = (r, who) => r.S.chats[who].m.filter(x => x.s === 't').map(x => x.m)
+const JPG = 'data:image/jpeg;base64,' + Buffer.from('a photo').toString('base64')
+
+async function main () {
+  R.BITS.m = 0; const Anna = make(); const Max = make(); await Anna.signup(prof('Anna'), 'x1', null); await Max.signup(prof('Max'), 'x1', null)
+  const A = Anna.me.id; const M = Max.me.id; const ck = c.hex(c.random(32)); const chat = () => ({ fr: 1, ks: [ck], m: [], out: 0, in: 0, un: 0, t: now, end: 0, box: {}, p: {} })
+  Anna.S.chats[M] = chat(); Max.S.chats[A] = chat(); Anna._expect(M); Max._expect(A)
+  const say = async (from, to, m) => { from.sent = []; await from.say(to, m); return from.sent.find(x => x.a === 'mail').r }
+  const give = (to, r) => { to.sent = []; to._mail(r, con); return to.sent.some(x => x.a === 'got') }
+
+  const one = await say(Max, A, 'Station at 8'); assert(give(Anna, one)); const two = await say(Max, A, 'NO, do not come')
+  // Mal has no keys. He puts the locked text of the first message under the tag of the second.
+  assert(!give(Anna, { ...two, box: one.box })); assert.deepStrictEqual(texts(Anna, M), ['Station at 8']); assert(give(Anna, two)); assert.deepStrictEqual(texts(Anna, M), ['Station at 8', 'NO, do not come']); ok('one message can not take the place of another, and the real one still arrives')
+
+  const mine = await say(Anna, M, 'I love you'); const three = await say(Max, A, 'Bye'); assert(!give(Anna, { ...three, box: mine.box })); assert(give(Anna, three)); ok('my own text can not be sent back to me as theirs')
+
+  const four = await say(Max, A, 'Written now'); now += 5 * DAY; assert(give(Anna, { ...four, t: now })); assert.strictEqual(Anna.S.chats[M].m.at(-1).t, now - 5 * DAY); ok('the time is the time it was written, also with another date on the outside')
+
+  Max.sent = []; Max.photo(A, JPG); const pic = Max.sent.find(x => x.a === 'photo'); Max._photo({ ...pic, who: A }); assert(!Max.S.chats[A].m.some(x => x.s === 't' && x.p)); Anna._photo(pic); assert(Anna.S.chats[M].m.at(-1).p); ok('nor can my own photo')
+
+  // Something still on its way was locked by an older version. It is locked again, and then arrives.
+  Max.sent = []; await Max.say(A, 'From before the update'); const i = Max.S.chats[A].out - 1; const o = Max.S.chats[A].box[i]; o.r = { ...o.r, box: c.lock(Max.keysOf(A)[0], { m: 'From before the update' }) }; delete o.v
+  assert(!give(Anna, o.r)); Max.sent = []; await Max._deliver(A, i); assert(give(Anna, Max.sent.find(x => x.a === 'mail').r)); assert.strictEqual(texts(Anna, M).at(-1), 'From before the update'); ok('what an older version had locked is locked again and arrives')
+
+  // Someone uses a code. Mal copies the request and changes who invited them, which makes it look like someone else.
+  R.BITS.q = 0; const s = '33'.repeat(16); Anna.S.invites.push({ s, t: now }); const Ben = c.identity(c.random(32), A); const q = { k: 'q', rm: '*', t: now, to: A, kh: Ben.kh, by: A, tag: Max._claim(s, Ben.kh, A), w: 0 }
+  for (let n = 0; n < 6; n++) Anna._knock({ ...q, by: c.hex(c.random(32)) }); Anna._knock(q); assert.deepStrictEqual(Anna.S.invites.at(-1).asks.map(a => a.who), [Ben.id]); ok('a copied request with another name in it is not a request')
+
+  for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); console.log('bound: all passed'); process.exit(0)
+}
+main().catch(e => { console.error(e); process.exit(1) })

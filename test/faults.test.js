@@ -42,7 +42,7 @@ async function main () {
 
   // A message arrived, its receipt got lost, and the app was opened again. The message comes once more.
   const dir2 = tmp(); const b = make(dir2); await b.signup(prof('Bo'), 'x1', null); const who = id('c1'); b.S.chats[who] = chat(); b._expect(who); R.BITS.m = 0
-  const key = b.keysOf(who)[0]; const mail = (i, m) => ({ k: 'm', rm: 'x1', t: now, w: 0, tag: R.tagOf(c.hex(b._pre(key, who, i))), box: c.lock(key, { m }) })
+  const key = b.keysOf(who)[0]; const mail = (i, m) => ({ k: 'm', rm: 'x1', t: now, w: 0, tag: R.tagOf(c.hex(b._pre(key, who, i))), box: c.lock(b._lockKey(key, who, i), { t: now, b: { m } }) })
   const got = (r) => { const l = []; r._send = (con, m) => l.push(m.a); return l }; const con = {}
   let l = got(b); const first = mail(0, 'Hello'); b._mail(first, con); assert.deepStrictEqual(l, ['got']); for (let i = 1; i < 70; i++) b._mail(mail(i, 'Nr ' + i), con); b.save(true)
   const b2 = make(dir2); l = got(b2); for (const w in b2.S.chats) b2._expect(w); assert.strictEqual(b2.S.chats[who].in, 70)
