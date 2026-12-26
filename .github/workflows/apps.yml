@@ -1,13 +1,15 @@
 name: Real apps
-on: { pull_request: {}, workflow_dispatch: {} }
+# Android on pull requests, iPhone after a merge to main because Macs are scarce. By hand: both.
+on: { push: { branches: [main] }, pull_request: {}, workflow_dispatch: {} }
 permissions: { contents: read }
-concurrency: { group: "apps-${{ github.ref }}", cancel-in-progress: true }
+concurrency: { group: "apps-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
 jobs:
   android:
     # 14 makes the window smaller for the keyboard by itself, 15 leaves that to the app
     strategy: { fail-fast: false, matrix: { api: [34, 35] } }
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    if: github.event_name != 'push'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,6 +29,7 @@ jobs:
   ios:
     runs-on: macos-15
     timeout-minutes: 45
+    if: github.event_name != 'pull_request'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
