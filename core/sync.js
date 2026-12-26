@@ -13,6 +13,7 @@ const PEOPLE = { first: 1500, daily: 500, most: 5000 }
 const CAP = { h: 3000, m: 700, g: 700, l: 300, d: 3000, q: 300, x: 500 }
 const PART = ['v', 'f', 'p', 's']   // what there is to know about one person
 const ASK = 30                      // people per request; the next request waits for the answer
+const FRESH = 5 * 864e5             // so old may a profile or sheet of someone further away be. They live 14 days
 const LINE = 28                     // characters per person in a summary
 const short = (s) => s.slice(0, 12)
 
@@ -76,6 +77,10 @@ class Sync {
     const up = r.k === 'v' ? r.pk : r.by; if (up && !this.room.who.has(up) && !this.room.store.has('f:' + up)) { if (!this.ring.has(short(up))) this.ring.set(short(up), 0); add(up) }
   }
 
+  // Whose news I want at once: my friends and theirs, whoever I am in touch with, and the people on my cards today.
+  // Of everyone else most news is a number that changed. All of that together was most of the daily traffic.
+  nearby (id) { const R = this.room; return !R.me || !!R._today?.has(id) || this.special(id) || (R.dist().get(id) ?? 99) <= 2 }
+
   // Would I keep this person? 0: no, 1: everything, 2: only their invitation. Decided before anything is downloaded.
   wants (s) {
     const id = this.pk.get(s); if (id && (this.room.store.has('f:' + id) || this.room.me?.id === id)) return 1
@@ -104,6 +109,8 @@ class Sync {
       for (const [x] of l.slice(0, over)) R._drop(x)
       if (own) this.bar = -l[over][1]
     }
+    // Other people on my cards, or an hour went by: what was left alone before may be wanted now.
+    const day = [...(R._today || [])].sort().join(); if (day !== this._day || R.now() - (this._hour || 0) > 36e5) { this._day = day; this._hour = R.now(); this.scan() }
     if (this.old || this.count > this.max) { this.scope(); this.scan() }
   }
 
@@ -140,8 +147,8 @@ class Sync {
     const s = l.slice(0, 12); let w = this.wants(s); const id = this.pk.get(s)
     if (w === 2 && (l.slice(12, 16) === '0000' || this.room.who.has(id))) w = this.spare(id) // nothing left to prove, so like anyone else
     if (!w) return ''
-     const mine = id ? this.line(id, true) : ''; let m = ''
-    for (let i = 0; i < (w === 2 ? 1 : 4); i++) { const x = l.slice(12 + i * 4, 16 + i * 4); if (x !== '0000' && x !== mine.slice(12 + i * 4, 16 + i * 4) && !con.did?.get(l)?.includes(i)) m += i } // ask one phone for the same thing only once: mine may be newer
+     const mine = id ? this.line(id, true) : ''; let m = ''; const fine = (k) => this.room.now() - (this.room.get(k + ':' + id)?.t || 0) < FRESH && !this.nearby(id)
+    for (let i = 0; i < (w === 2 ? 1 : 4); i++) { const x = l.slice(12 + i * 4, 16 + i * 4); if (x !== '0000' && x !== mine.slice(12 + i * 4, 16 + i * 4) && !con.did?.get(l)?.includes(i) && !(i > 1 && id && fine(PART[i]))) m += i } // ask one phone for the same thing only once: mine may be newer
     return m
   }
 
