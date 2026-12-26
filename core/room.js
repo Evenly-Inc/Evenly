@@ -231,6 +231,7 @@ class Room {
     this._announceChats(con)
     if (this.me) { const g = this._hand(); if (g.length) this._send(con, { a: 'r', r: g }) }
     this.later(20000, () => { if (!con.alive) stream.destroy() }) // silent line
+    if (this._holding()) this.later(60000, () => { if (this.conns.has(con)) this._answered(con.pk) }) // by then it has said what it knows of me
   }
 
   _send (con, msg) {
@@ -284,6 +285,7 @@ class Room {
 
   _tick () {
     const now = this.now()
+    if (this.me) this._settle()
     con: for (const con of this.conns) { con.budget = Math.min(12000, con.budget + 1500); con.pics = Math.max(0, con.pics - 20); if (con.budget < 0) continue con }
     for (const [key, { r }] of this.store) if (r.t < now - R.TTL[r.k]) this._drop(key)
     this.sync.tidy()
@@ -315,7 +317,7 @@ class Room {
       if (cheat && !this._deep(key)) return this.put(r, from, quiet, how) // what I had was forged
       if (cheat) { const w = r.k === 'v' ? r : this.get('f:' + r.pk); return this.put({ k: 'x', rm: '*', t: Math.min(this.now(), Math.max(r.t, cur.t)), pk: r.pk, keys: w.keys, by: w.by, a: cur, b: r }, null) }
       if (r.k !== 'p' && r.k !== 's' && r.k !== 'f') return 'old' // first one stands
-      if (cur.t > r.t || (cur.t === r.t && c.canon(cur) >= c.canon(r))) return 'old'
+      if (cur.t > r.t || (cur.t === r.t && c.canon(cur) >= c.canon(r))) { if (from && r.k === 'f' && this.S?.restored && r.pk === this.me?.id) this._mine(r, from); return 'old' } // after a backup: a card of the phone I lost, that came in after my new one
       // Whoever is on my screen, and whoever I already know, is only replaced after the full check.
       if (from && (r.k !== 's' || this._today?.has(r.pk) || this.sync.special(r.pk))) { if (!c.verify(r, this.keysFor(r.pk))) return 'bad'; full = true }
       this._drop(key)
@@ -593,18 +595,26 @@ class Room {
   // - my card is not published again, because the new one would wipe out the list of friends in the old one
   // - nobody new is let in, because an invitation number used twice counts as cheating, and that ends an account
   // If my card does not come within three days, nobody near me has it, and the phone goes on with what it has.
-  _holding () { const S = this.S; return !!S.restored && !S.mine && this.now() - S.restored < 3 * DAY }
+  _holding () { return !!this.S?.restored && !this.S.read }
+  // An older card of mine can arrive before the newest one, from a phone that was off for a while. So I do not write a card
+  // after the first answer, but after three phones could say what they know, or one and an hour, or three days.
+  _answered (pk) { const S = this.S; if (!this._holding() || (S.answered || []).includes(pk)) return; S.answered = [...(S.answered || []), pk]; S.answeredAt = S.answeredAt || this.now(); this.save(); this._settle() }
+  _settle () {
+    const S = this.S; if (!this._holding()) return; const n = (S.answered || []).length; const now = this.now()
+    if (!(n >= 3 || (n && now - S.answeredAt >= 36e5) || now - S.restored >= 3 * DAY)) return
+    S.read = now; this.save(true); this.publishCard(); this._found(); this.changed()
+  }
   unsure () { const S = this.S; if (!S.restored || S.found) return false; this._found(); return !S.found }
   _mine (r, from) {
     const S = this.S; if (!S) return
     if (r.k === 'v') { if (!S.invites.some(i => i.v?.n === r.n)) { S.invites.push({ s: c.hex(c.random(16)), t: r.t, who: r.who, at: r.t, v: r }); this.save() } return } // an invitation I gave after the backup
-    if (!from || !S.restored || S.mine) return
-    S.mine = this.now(); S.lost = r.fr.filter(id => !S.friends[id] && !S.blocked.includes(id)); this.save(true)
-    this.later(0, () => { this.publishCard(); this._found(); this.changed() })
+    if (!from || !S.restored || r.t >= S.restored || r.t <= (S.mineT || 0) || !c.verify(r, this.me.keys)) return // only cards of the phone I lost, and the newest of those counts
+    S.mine = S.mine || this.now(); S.mineT = r.t; S.lost = r.fr.filter(id => !S.friends[id] && !S.blocked.includes(id) && !(S.lostNo || []).includes(id)); this.save(true)
+    this.later(0, () => { if (S.read) this.publishCard(); this._found(); this.changed() })
   }
   // Sure once I know of every friend on my last card who let them in, and hold my invitation for each one that I let in.
   _found () {
-    const S = this.S; if (!S.restored || S.found) return
+    const S = this.S; if (!S.restored || S.found || !S.read) return
     const all = [...new Set([...(S.lost || []), ...Object.keys(S.friends)])]
     const sure = S.mine ? all.every(id => { const f = this.get('f:' + id); return f && (f.by !== this.me.id || S.invites.some(i => i.v && i.who === id)) }) : this.now() - S.restored >= 3 * DAY
     if (sure) { S.found = this.now(); this.save(); this.later(0, () => this._knocks()); this.changed() }
@@ -616,7 +626,7 @@ class Room {
     this._startChat(id, [{ s: 'n', m: 'You’re friends again.' }], [ck], 1); Object.assign(S.chats[id], { rs: 1, again: {} })
     this.sync.again(true); this.publishCard(); this._friendLetters(); this.save(); this.changed()
   }
-  notfriend (id) { const S = this.S; if (!S.lost?.includes(id)) return; S.lost = S.lost.filter(x => x !== id); this.sync.old = true; this._shade = null; this.publishCard(); this.save(); this.changed() }
+  notfriend (id) { const S = this.S; if (!S.lost?.includes(id)) return; S.lost = S.lost.filter(x => x !== id); S.lostNo = [...(S.lostNo || []), id]; this.sync.old = true; this._shade = null; this.publishCard(); this.save(); this.changed() }
 
   // What I hand to every phone I meet, also in another area.
   _hand () { return [...this.S.adds.map(a => a.q), this.S.claim?.q, ...Object.values(this.S.friends).filter(f => f.g && !f.done).map(f => f.g), ...Object.values(this.S.chats).filter(x => x.again?.g && !x.again.done).map(x => x.again.g)].filter(Boolean) }
