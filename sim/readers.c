@@ -1,7 +1,7 @@
 // If only people within some handshakes can read a profile: how many are that, how sure is it, and how long until they can?
 // gcc -O3 -march=native -fopenmp sim/readers.c -o readers -lm && ./readers 200000 8
 // A model, not the app. Friendships as in scale.c. Phones open the app 8 times a day for 5 minutes between 8:00 and 23:00, and a part stays connected all day (as in the numbers in #157).
-// The key of a profile goes from friend to friend, only when both phones are on in the same minute. Nobody carries it in between, so the real thing can be faster.
+// The key of a profile goes from friend to friend. Either only when both phones are on in the same minute, or also as a sealed letter that the sender's own friends carry (the rule of #157).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -36,7 +36,7 @@ int main(int c,char**v){
   printf("%u people, %.0f friends each\nhandshakes | people who can read | at least one copies everything, if 1 in 1000 does | an ex-friend still within reach through others\n",M,mean);
   for(int h=1;h<=H;h++)printf("%10d | %19.0f | %47.0f%% | %44.0f%%\n",h,in[h]/S,100*one[h]/S,h>1?100*back[h]/S:0.);
   on=malloc(8ull*W*M);double al[]={0,.1,.3};
-  for(int a=0;a<3;a++){always=al[a];
+  for(int a=0;a<3;a++)for(int carry=0;carry<2;carry++){always=al[a];
     #pragma omp parallel for
     for(u32 i=0;i<M;i++)times(i);
     double got[5][3]={{0}},all[5]={0};const int days[3]={1,3,7},R=120;
@@ -45,9 +45,10 @@ int main(int c,char**v){
     #pragma omp for reduction(+:got[:5][:3],all[:5]) schedule(dynamic,1)
     for(int x=0;x<R;x++){u64 s=mix(x+900);u32 me=rnd(&s,M);u32 n=bfs(me,M,q,d,4);u32 t0=DAY+480+rnd(&s,890);memset(at,255,4ull*M);at[me]=t0; // starts at a random moment of the second day
       // earliest arrival over friendships, inside four handshakes; later rounds only make it earlier
-      for(int ch=1,k=0;ch&&k<12;k++){ch=0;for(u32 i=0;i<n;i++){u32 u=q[i];if(at[u]>=T||d[u]>=4)continue;for(u32 e=off[u];e<off[u+1];e++){u32 w=adj[e];if(d[w]>4||at[w]<=at[u])continue;u32 z=both(u,w,at[u]);if(z<at[w]){at[w]=z;ch=1;}}}}
+      for(int ch=1,k=0;ch&&k<12;k++){ch=0;for(u32 i=0;i<n;i++){u32 u=q[i];if(at[u]>=T||d[u]>=4)continue;u32 fr[64],tf[64];int nf=0;if(carry)for(u32 e=off[u];e<off[u+1]&&nf<64;e++){fr[nf]=adj[e];tf[nf]=both(u,adj[e],at[u]);nf++;}
+        for(u32 e=off[u];e<off[u+1];e++){u32 w=adj[e];if(d[w]>4||at[w]<=at[u])continue;u32 z=both(u,w,at[u]);for(int y=0;y<nf;y++)if(fr[y]!=w&&tf[y]<z){u32 g=both(fr[y],w,tf[y]);if(g<z)z=g;}if(z<at[w]){at[w]=z;ch=1;}}}}
       for(u32 i=1;i<n;i++){u32 u=q[i];all[d[u]]++;for(int y=0;y<3;y++)got[d[u]][y]+=at[u]!=~0u&&at[u]<T&&at[u]-t0<=(u32)days[y]*DAY;}}
     free(q);free(at);free(d);}
-    printf("\n%.0f%% of phones stay connected. Share that can read a new person's profile after\nhandshakes |  1 day | 3 days | 7 days\n",100*always);
+    printf("\n%.0f%% of phones stay connected, %s. Share that can read a new person's profile after\nhandshakes |  1 day | 3 days | 7 days\n",100*always,carry?"and friends carry the key as a letter":"and the key only goes directly");
     for(int h=1;h<=4;h++)printf("%10d | %5.0f%% | %5.0f%% | %5.0f%%\n",h,100*got[h][0]/all[h],100*got[h][1]/all[h],100*got[h][2]/all[h]);}
 }
