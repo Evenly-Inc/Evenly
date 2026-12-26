@@ -50,7 +50,13 @@ function restore (dir, text, password, now = Date.now()) {
   delete S.since // this phone starts collecting people again, a part each day
   // Every chat goes on with a fresh key and counts from the start. The numbers in the backup are from an earlier moment,
   // so with the old key messages would get lost, or a number would be used twice. The other side hears it in a letter.
-  for (const ch of Object.values(S.chats || {})) if (!ch.end) { ch.old = [...(ch.old || []), ...(ch.ks || [])]; ch.ks = [c.hex(c.random(32))]; ch.in = 0; ch.out = 0; ch.box = {}; ch.re = now; ch.again = {}; delete ch.got; for (const x of ch.m || []) delete x.i }
+  for (const ch of Object.values(S.chats || {})) if (!ch.end) {
+    ch.old = [...(ch.old || []), ...(ch.ks || [])]; ch.ks = [c.hex(c.random(32))]; ch.in = 0; ch.re = now; ch.rs = 1; ch.again = {}; delete ch.got
+    // What I wrote and was still on its way goes again, numbered from the start. If it did arrive, it comes twice. That is better than never.
+    const wait = Object.keys(ch.box || {}).map(Number).sort((a, b) => a - b); const nr = new Map(wait.map((i, n) => [i, n])); const box = {}
+    wait.forEach((i, n) => { box[n] = { t: now, body: ch.box[i].body } }); ch.box = box; ch.out = wait.length
+    for (const x of ch.m || []) if (x.i !== undefined) { if (nr.has(x.i)) x.i = nr.get(x.i); else delete x.i }
+  }
   fs.mkdirSync(path.join(dir, 'chats'), { recursive: true }); fs.mkdirSync(path.join(dir, 'pics'), { recursive: true })
   for (const id in S.chats || {}) { const { m, ...x } = S.chats[id]; chats[id] = x; if (HEX.test(id)) fs.writeFileSync(path.join(dir, 'chats', id), JSON.stringify(m || [])) }
   for (const h in pics || {}) if (HEX.test(h)) fs.writeFileSync(path.join(dir, 'pics', h), b4a.from(pics[h], 'base64'))

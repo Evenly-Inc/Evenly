@@ -42,7 +42,7 @@ The model follows the ideas of [TrustNet](https://github.com/cblgh/trustnet): no
 
 ## Encryption
 
-Every signature is both Ed25519 and ML-DSA-44, and both must be valid. Every sealed message uses X-Wing (X25519 and ML-KEM-768). An attacker has to break both of each pair. Two limits:
+Every signature is both Ed25519 and ML-DSA-44, and both must be valid. Every sealed message uses X-Wing (X25519 and ML-KEM-768). An attacker has to break both of each pair. Every chat message is locked with a key of its own, made from the secret the two people share, who sends it and its number. So a phone that passes messages on cannot swap, repeat or redate them. Two limits:
 
 - The connections between phones (Hyperswarm) only use the older kind. If that is broken, someone could see who connects to whom, not what they write.
 - To save battery, a phone checks the older signature when it stores a record and the newer one just before it shows that person.
