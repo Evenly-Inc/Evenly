@@ -38,6 +38,11 @@ async function main () {
   R.BITS.q = 0; const s = '33'.repeat(16); Anna.S.invites.push({ s, t: now }); const Ben = c.identity(c.random(32), A); const q = { k: 'q', rm: '*', t: now, to: A, kh: Ben.kh, by: A, tag: Max._claim(s, Ben.kh, A), w: 0 }
   for (let n = 0; n < 6; n++) Anna._knock({ ...q, by: c.hex(c.random(32)) }); Anna._knock(q); assert.deepStrictEqual(Anna.S.invites.at(-1).asks.map(a => a.who), [Ben.id]); ok('a copied request with another name in it is not a request')
 
+  // A photo for someone who is away waits on the sender's phone and goes as soon as the two phones are connected.
+  const direct = Max.direct; Max.direct = () => null; Max.sent = []; Max.photo(A, JPG); assert(!Max.sent.some(x => x.a === 'photo')); assert(Max.state().chats.find(x => x.id === A).m.at(-1).wait); ok('a photo for someone who is away waits here and goes nowhere else')
+  const before = Anna.S.chats[M].m.length; Max.direct = direct; Max._photosOut(A); const late = Max.sent.filter(x => x.a === 'photo'); assert.strictEqual(late.length, 1); Anna._photo(late[0]); assert.strictEqual(Anna.S.chats[M].m.length, before + 1); assert.strictEqual(Anna.photoData(Anna.S.chats[M].m.at(-1).p), JPG)
+  assert(!Max.state().chats.find(x => x.id === A).m.at(-1).wait); Max.sent = []; Max._photosOut(A); assert(!Max.sent.length); ok('it goes once when they are back')
+
   for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); console.log('bound: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })
