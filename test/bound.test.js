@@ -41,8 +41,11 @@ async function main () {
   // A photo for someone who is away waits on the sender's phone and goes as soon as the two phones are connected.
   const direct = Max.direct; Max.direct = () => null; Max.sent = []; Max.photo(A, JPG); assert(!Max.sent.some(x => x.a === 'photo')); assert(Max.state().chats.find(x => x.id === A).m.at(-1).wait); ok('a photo for someone who is away waits here and goes nowhere else')
   const n = Max.S.chats[A].m.length; Max.photo(A, JPG); const second = Max.S.chats[A].m.at(-1).p; assert(Max.unphoto(A, second)); assert.strictEqual(Max.S.chats[A].m.length, n); assert(!fs.existsSync(path.join(Max.dir, 'photos', second))); ok('a waiting photo can be taken back, and is then gone from the phone')
+  Max.save(true) // the waiting photo is on disk as waiting
   const before = Anna.S.chats[M].m.length; Max.direct = direct; Max._photosOut(A); const late = Max.sent.filter(x => x.a === 'photo'); assert.strictEqual(late.length, 1); Anna._photo(late[0]); assert.strictEqual(Anna.S.chats[M].m.length, before + 1); assert.strictEqual(Anna.photoData(Anna.S.chats[M].m.at(-1).p), JPG)
   assert(!Max.state().chats.find(x => x.id === A).m.at(-1).wait); Max.sent = []; Max._photosOut(A); assert(!Max.sent.length); assert(!Max.unphoto(A, Max.S.chats[A].m.at(-1).p)); ok('it goes once when they are back')
+  Max.save(true); const Max2 = new Room({ dir: Max.dir, now: () => now, fast: 50, swarm: { bootstrap: [] } }); Max2.sent = []; Max2._send = (con, m) => Max2.sent.push(m); Max2.direct = () => con
+  assert(!Max2.S.chats[A].m.some(x => x.w)); Max2._photosOut(A); assert(!Max2.sent.length); ok('and not again after the app was closed and opened')
 
   for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); console.log('bound: all passed'); process.exit(0)
 }
