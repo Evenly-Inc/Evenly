@@ -21,7 +21,11 @@ android {
       if (f) { storeFile file(f); storePassword System.getenv("EVENLY_KEYSTORE_PASSWORD"); keyAlias "evenly"; keyPassword System.getenv("EVENLY_KEYSTORE_PASSWORD") }
     }
   }
-  buildTypes { release { minifyEnabled true; proguardFiles "keep.pro"; signingConfig = System.getenv("EVENLY_KEYSTORE") ? signingConfigs.release : signingConfigs.debug } }
+  buildTypes {
+    release { minifyEnabled true; proguardFiles "keep.pro"; signingConfig = System.getenv("EVENLY_KEYSTORE") ? signingConfigs.release : signingConfigs.debug }
+    // The phone test uses this one. It leaves out the same code, so that something people would miss is missing in the test too.
+    debug { minifyEnabled true; proguardFiles "keep.pro" }
+  }
   packagingOptions { jniLibs { useLegacyPackaging = true } } // compressed, so the download is smaller
   lint { abortOnError = false }
 }
