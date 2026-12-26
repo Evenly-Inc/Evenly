@@ -318,13 +318,14 @@ class Room {
     if (cur) {
       const cheat = r.k === 'v' && cur.who !== r.who
       if (cheat && !this._deep(key)) return this.put(r, from, quiet, how) // what I had was forged
-      if (cheat) { const w = r.k === 'v' ? r : this.get('f:' + r.pk); return this.put({ k: 'x', rm: '*', t: Math.min(this.now(), Math.max(r.t, cur.t)), pk: r.pk, keys: w.keys, by: w.by, a: cur, b: r }, null) }
+      if (cheat) { const [one, two] = [cur, r].sort((x, y) => x.who < y.who ? -1 : 1); return this.put({ k: 'x', rm: '*', t: Math.max(r.t, cur.t), pk: r.pk, keys: r.keys, by: r.by, a: one, b: two }, null) } // everyone who finds it makes the same one
       if (r.k !== 'p' && r.k !== 's' && r.k !== 'f') return 'old' // first one stands
       if (cur.t > r.t || (cur.t === r.t && c.canon(cur) >= c.canon(r))) { if (from && r.k === 'f' && this.S?.restored && r.pk === this.me?.id) this._mine(r, from); return 'old' } // after a backup: a card of the phone I lost, that came in after my new one
       // Whoever is on my screen, and whoever I already know, is only replaced after the full check.
       if (from && (r.k !== 's' || this._today?.has(r.pk) || this.sync.special(r.pk))) { if (!c.verify(r, this.keysFor(r.pk))) return 'bad'; full = true }
       this._drop(key)
     }
+    if (r.k === 'x' && from && !this.sync.keeps(r.pk)) return 'old'
     if (r.k === 'h' && from && r.to !== this.me?.id) { const out = this.sync.crowd(r.to, id); if (out === id) return 'old'; if (out) this._drop('h:' + out) } // one person cannot be buried in fakes
     if (r.keys) { const h = r.keys.slice(0, 40); const k = this.keyring.get(h); if (k === r.keys) r.keys = k; else this.keyring.set(h, r.keys) }
     const e = { r, id, at: this.now(), deep: full ? 1 : 0 }

@@ -120,12 +120,16 @@ class Sync {
     const own = new Set(Object.values(R.S?.sent || {}).map(h => h.id)); return l.concat(id).filter(x => !own.has(x)).reduce((a, b) => this.lot(b) > this.lot(a) ? b : a)
   }
 
+  // Anyone can make up people and proofs about them. So a proof about someone near me never gives way to those.
+  linked (who) { const R = this.room; return !!R.me && R.dist().has(who) }
+  keeps (who) { return this.linked(who) || this.room.of('x').size < this.space('x') }
+
   tidy () {
     const R = this.room
     for (const k in CAP) {
       const s = R.of(k); const over = s.size - this.space(k); if (over <= 0) continue
       const own = LOT.has(k) ? this.own() : null
-      const l = [...s].map(x => { const e = R.store.get(x); return [x, own ? this.rank(e, own) : e.at] }).sort((a, b) => a[1] - b[1])
+      const l = [...s].map(x => { const e = R.store.get(x); return [x, own ? this.rank(e, own) : k === 'x' && this.linked(e.r.pk) ? e.at + 1e15 : e.at] }).sort((a, b) => a[1] - b[1])
       for (const [x] of l.slice(0, over)) { const e = R.store.get(x); if (k === 'g' || k === 'l') { if (this.seen.size > 20000) this.seen.clear(); this.seen.add(short(e.id)) } R._drop(x) }
       if (own) this.bar[k] = l[over] ? Math.max(0, -l[over][1]) * 2 ** 32 : 0
     }
@@ -177,7 +181,7 @@ class Sync {
     const full = R.of(k).size >= this.space(k); const me = R.me ? short(R.me.id) : ''
     if (k === 'h') return aux === me || (this.pk.has(aux) && this.fits(k, id))
     if (k === 'q') return aux === me || !full
-    if (k === 'x') return this.pk.has(aux)
+    if (k === 'x') { const who = this.pk.get(aux); return !!who && !R.store.has('x:' + who) && this.keeps(who) }
     if (k === 'm') return R.tagShort.has(aux) || this.fits(k, id)
     return !this.seen.has(id) // letters for me look like any other, so I look at each of them once
   }

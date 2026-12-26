@@ -8,7 +8,7 @@ const DAY = 864e5
 const FRIENDS = 150   // that count for distance, any number may be added
 const PHOTOS = 9      // per profile, fetched separately and addressed by their hash
 const BITS = { p: 18, h: 14, g: 12, l: 12, m: 12, q: 16 }
-const TTL = { p: 14 * DAY, s: 14 * DAY, v: 3650 * DAY, q: 14 * DAY, h: 14 * DAY, g: 14 * DAY, l: 2 * DAY, f: 365 * DAY, m: 14 * DAY, d: 14 * DAY, x: 60 * DAY }
+const TTL = { p: 14 * DAY, s: 14 * DAY, v: 3650 * DAY, q: 14 * DAY, h: 14 * DAY, g: 14 * DAY, l: 2 * DAY, f: 365 * DAY, m: 14 * DAY, d: 14 * DAY, x: 3650 * DAY } // a proof of cheating has the date of the newest invitation in it, so it has to last as long as they do
 // A card outlives a profile by far: someone who is away for months is not shown any more, but still connects their friends.
 const SKEW = 10 * 60e3
 
@@ -21,6 +21,9 @@ const FULL = 0; const QUICK = 1; const TRUST = 2 // how thoroughly to check: bot
 const self = (r, how) => by(r.by) && (how === TRUST ? typeof r.keys === 'string' && r.keys.length === c.KEYLEN : c.isB64(r.keys, c.KEYLEN) && c.idFrom(c.keyHash(r.keys), r.by) === r.pk)
 const signed = (r, keys, how) => how === TRUST || c.verify(r, keys, how === QUICK)
 const sealed = (r, max) => c.isHex(r.hint, 1) && str(r.box, max, 1500)
+
+// An invitation inside a proof: nothing else may be in it, or it could be made as large as someone likes
+const within = (v) => !!v && v.k === 'v' && v.rm === '*' && int(v.t, 1, 1e14) && Object.keys(v).every(f => FIELDS.v.has(f))
 
 const RULES = {
   // profile, checked against the keys on this person's card
@@ -44,7 +47,7 @@ const RULES = {
   m: r => c.isHex(r.tag, 32) && str(r.box, 30000, 40) && c.checkWork(r, BITS.m), // chat message
   d: r => c.isHex(r.pre, 32), // delivered: every phone may delete it
   // proof of cheating: one invitation used for two people
-  x: r => r.a && r.b && r.a.pk === r.b.pk && self(r) && r.pk === r.a.pk && r.a.k === 'v' && r.b.k === 'v' && r.a.n === r.b.n && r.a.who !== r.b.who && RULES.v(r.a) && RULES.v(r.b)
+  x: r => within(r.a) && within(r.b) && r.a.pk === r.b.pk && self(r) && r.pk === r.a.pk && r.a.n === r.b.n && r.a.who !== r.b.who && RULES.v(r.a) && RULES.v(r.b)
 }
 
 const FIELDS = {
