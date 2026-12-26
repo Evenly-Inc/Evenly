@@ -18,7 +18,7 @@ const short = (s) => s.slice(0, 12)
 
 class Sync {
   constructor (room, people) {
-    this.room = room; this.salt = parseInt(c.hex(c.random(4)), 16); this.bar = Infinity; this.fixed = people; this.close = 0; this.limit = Infinity // how far away the last one is who still gets a place
+    this.room = room; this.any = parseInt(c.hex(c.random(4)), 16); this.bar = Infinity; this.fixed = people; this.close = 0; this.limit = Infinity // how far away the last one is who still gets a place
     this.pk = new Map(); this.id = new Map() // short -> full
     this.asking = new Map(); this.far = new Map(); this.ring = new Map(); this.edge = Infinity; this.count = 0; this.old = true; this.top = (people || PEOPLE.first) * 1.1 + 5
     this.stats = { in: 0, out: 0 }
@@ -89,6 +89,7 @@ class Sync {
 
   // Waiting messages for others. A full phone keeps its own random choice of them: if every phone kept the same ones, the
   // rest would be nowhere. Letters to me and from me always stay. Everything else: the oldest goes first.
+  get salt () { const S = this.room.S; if (!S) return this.any; if (S.salt === undefined) { S.salt = this.any; this.room.save() } return S.salt } // the same after a restart, so the choice does not change
   lot (id) { const n = Math.imul(parseInt(id.slice(0, 8), 16) ^ this.salt, 0x9e3779b1); return Math.imul(n ^ (n >>> 15), 0x85ebca6b) >>> 0 }
   space (k) { return CAP[k] * (this.room.keeper ? 5 : 1) }
   own () { const l = new Set(); for (const ch of Object.values(this.room.S?.chats || {})) for (const o of Object.values(ch.box || {})) if (o.r) l.add(c.idOf(o.r)); return l }

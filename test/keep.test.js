@@ -28,7 +28,8 @@ const fill = (r, l) => { for (const m of l) assert.strictEqual(r.put(m, null, tr
 const p1 = make(); const p2 = make(); p1.S = { chats: { you: { box: { 0: { r: post[0] } } } }, friends: {} }; p1.tagShort.add(post[1].tag.slice(0, 12)); p1.sync.scope = p2.sync.scope = () => {}
 const s1 = fill(p1, post); const s2 = fill(p2, post); assert.strictEqual(s1.size, 700); assert.strictEqual(s2.size, 700)
 assert(s1.has(c.idOf(post[0])) && s1.has(c.idOf(post[1]))); const both = [...s1].filter(x => s2.has(x)).length; assert(both > 400 && both < 580, String(both)) // 490 if they choose independently
-ok('two full phones keep different waiting messages, and always their own')
+const p3 = make(); p3.S = JSON.parse(JSON.stringify(p1.S)); assert.strictEqual(p3.sync.lot(c.idOf(post[5])), p1.sync.lot(c.idOf(post[5]))); assert.notStrictEqual(p2.sync.lot(c.idOf(post[5])), p1.sync.lot(c.idOf(post[5])))
+ok('two full phones keep different waiting messages, always their own, and the same ones after a restart')
 const line = (m) => 'm' + c.idOf(m).slice(0, 12) + m.tag.slice(0, 12); const more = mail(1000).filter(m => p1.sync.missO(line(m))).length; assert(more > 550 && more < 850, String(more)) // it refuses what it would throw away again
 ok('a full phone still takes new ones, but not what it would throw away again')
 const k = new Room({ dir, keeper: true, now: () => now, swarm: { bootstrap: [] } }); k.rm = '5'; assert.strictEqual(fill(k, mail(3600)).size, 3500); ok('a full keeper only throws away what is too much')
