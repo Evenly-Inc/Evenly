@@ -43,11 +43,28 @@ public class StayService extends Service {
 
   private static NotificationManager channels(Context c) {
     NotificationManager m = c.getSystemService(NotificationManager.class);
-    m.createNotificationChannel(new NotificationChannel("stay", "Staying connected", NotificationManager.IMPORTANCE_LOW));
     // "people" used to be for everything. It keeps its id, so what someone chose for it stays, and the newer ones start the same.
     m.createNotificationChannel(new NotificationChannel("people", "Messages", NotificationManager.IMPORTANCE_DEFAULT));
     like(m, "matches", "Matches and first messages"); like(m, "friends", "Friends and invitations");
     return m;
+  }
+
+  // Being connected is not news, so it gives no dot on the app's icon. Android does not let an app take the dot away from a
+  // category that exists, so this one replaces "stay". Someone who switched "stay" off keeps it: that gives no dot either.
+  private static String connected(NotificationManager m) {
+    NotificationChannel old = m.getNotificationChannel("stay");
+    if (old != null && old.getImportance() == NotificationManager.IMPORTANCE_NONE) return "stay";
+    NotificationChannel n = new NotificationChannel("connected", "Staying connected", NotificationManager.IMPORTANCE_LOW);
+    n.setShowBadge(false); m.createNotificationChannel(n);
+    // Android refuses this while a running service still uses it. Then it goes the next time.
+    if (old != null) try { m.deleteNotificationChannel("stay"); } catch (SecurityException ignored) {}
+    return "connected";
+  }
+
+  /** The app is open and shows what is new itself, so the notifications about it can go, and the dot with them. */
+  static void seen(Context c) {
+    NotificationManager m = c.getSystemService(NotificationManager.class);
+    for (android.service.notification.StatusBarNotification s : m.getActiveNotifications()) if (s.getId() != 1) m.cancel(s.getId());
   }
 
   private static void like(NotificationManager m, String id, String name) {
@@ -64,8 +81,7 @@ public class StayService extends Service {
   }
 
   @Override public int onStartCommand(Intent i, int flags, int id) {
-    channels(this);
-    Notification n = new Notification.Builder(this, "stay").setSmallIcon(icon(this, false)).setContentTitle("Connected to people nearby").setContentText("You’ll hear about matches and messages.").setContentIntent(open(this)).setOngoing(true).build();
+    Notification n = new Notification.Builder(this, connected(channels(this))).setSmallIcon(icon(this, false)).setContentTitle("Connected to people nearby").setContentText("You’ll hear about matches and messages.").setContentIntent(open(this)).setOngoing(true).build();
     if (android.os.Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); else startForeground(1, n);
     Core.get(this).staying(true);
     return START_STICKY;
