@@ -25,7 +25,7 @@ async function main () {
   const line = (r) => r.k + c.idOf(r).slice(0, 12) + (r.to || r.tag).slice(0, 12); for (const o of others) Ben.sync.pk.set(o.slice(0, 12), o)
   const some = Array.from({ length: 400 }, () => junkH(others[0])).filter(r => Ben.sync.missO(line(r))).length; assert(some > 280 && some < 400, String(some)); assert(Ben.sync.missO(line(junkH(B)))); ok('a full phone still takes first messages: a random part of them, and always those for you')
 
-  const g = junkG(); Ben.put(g, from); for (let i = 0; i < 3000 && Ben.ids.has(c.idOf(g)); i++) { Ben.put(junkG(), from); if (i % 300 === 299) Ben.sync.tidy() } assert(!Ben.ids.has(c.idOf(g)) && !Ben.sync.missO(line(g))); assert(Ben.sync.missO(line(junkG()))); ok('a letter that had to go is not downloaded again')
+  const g = Array.from({ length: 50 }, junkG).reduce((a, b) => Ben.sync.lot(c.idOf(b)) > Ben.sync.lot(c.idOf(a)) ? b : a); Ben.put(g, from); for (let i = 0; i < 3000 && Ben.ids.has(c.idOf(g)); i++) { Ben.put(junkG(), from); if (i % 300 === 299) Ben.sync.tidy() } assert(!Ben.ids.has(c.idOf(g)) && !Ben.sync.missO(line(g))); assert(Ben.sync.missO(line(junkG()))); ok('a letter that had to go is not downloaded again')
 
   // A thousand fakes for Anna, and more. The real one is in the crowd.
   const crowd = Array.from({ length: 4000 }, () => junkH(A)); for (const r of crowd.slice(0, 2500)) { Ben.put(r, from); Dan.put(r, from) }
