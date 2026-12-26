@@ -32,7 +32,7 @@
     "all-the-cities": "^3.1.0",
     "bare-link": "^3.3.2",
     "bare-link-android": "npm:bare-link@^1.5.9",
-    "bare-pack": "^2.2.5",
+    "bare-pack": "^3.4.0",
     "esbuild": "^0.28.2",
     "playwright-core": "^1.66.1"
   },
