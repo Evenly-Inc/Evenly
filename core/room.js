@@ -202,7 +202,7 @@ class Room {
 
   _connection (stream) {
     if (this.closed) { stream.on('error', () => {}); return stream.destroy() } // someone found us while we were leaving
-    const con = { stream, buf: [], len: 0, bad: 0, budget: 12000, pics: 0, chats: new Set(), pk: c.hex(stream.remotePublicKey), known: new Set() }
+    const con = { stream, buf: [], len: 0, bad: 0, budget: 12000, pics: 0, photos: new Set(), chats: new Set(), pk: c.hex(stream.remotePublicKey), known: new Set() }
     this.conns.add(con)
     stream.setKeepAlive?.(15000)
     stream.on('error', () => {})
@@ -251,8 +251,10 @@ class Room {
       }
       if (m.e) this.sync.got(con)
     } else if (m.a === 'want' && c.isHex(m.h, 32)) { // a photo that some profile names
-      if (con.pics > 200) return
-      const d = this._pic(m.h); if (d) { con.pics++; this._send(con, { a: 'pic', h: m.h, d }) }
+      if (con.pics > 200 || con.photos.has(m.h)) return
+      const give = (d) => { con.photos.delete(m.h); if (d && this.conns.has(con) && con.pics <= 200) { con.pics++; this._send(con, { a: 'pic', h: m.h, d }) } }
+      const d = this._pic(m.h); if (d) give(d)
+      else if (!m.on && [...this.of('p')].some(k => this.get(k).ph.includes(m.h))) { con.budget -= 20; con.photos.add(m.h); this.img(m.h, con).then(give) } // those two may not reach each other. One step only, so a question never goes round
     } else if (m.a === 'pic' && c.isHex(m.h, 32)) { if (this.asked.has(m.h) && !this._keepPic(m.h, m.d)) con.bad++ } else if (m.a === 'here' && this.me && Array.isArray(m.t)) { // direct line for a chat
       for (const who in this.S.chats) {
         if (this.keysOf(who).some(k => m.t.includes(this._here(k, con.pk))) && !con.chats.has(who)) { con.chats.add(who); this._announceChats(con); this._resend(false, who); this.changed() }
@@ -908,12 +910,13 @@ class Room {
     return rest
   }
 
-  img (h) { // from this phone, or from whichever phone nearby has it
+  // From this phone, or from whichever phone nearby has it. con: the line of the phone that wants it, when it is not for me.
+  img (h, con) {
     if (!c.isHex(h, 32)) return null
     const d = this._pic(h); if (d) return d
     return new Promise(resolve => {
-      const all = [...this.conns].filter(x => x.hi); push(this.asked, h, resolve)
-      const next = () => { if (!this.asked.has(h)) return; const some = all.splice(0, 3); if (!some.length) { this.later(15000, () => { for (const done of this.asked.get(h) || []) done(null); this.asked.delete(h) }); return } for (const con of some) this._send(con, { a: 'want', h }); this.later(4000, next) }
+      const all = [...this.conns].filter(x => x.hi && x !== con); push(this.asked, h, resolve)
+      const next = () => { if (!this.asked.has(h)) return; const some = all.splice(0, 3); if (!some.length) { this.later(15000, () => { for (const done of this.asked.get(h) || []) done(null); this.asked.delete(h) }); return } for (const x of some) this._send(x, con ? { a: 'want', h, on: 1 } : { a: 'want', h }); this.later(4000, next) }
       next()
     })
   }
