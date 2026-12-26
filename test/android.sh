@@ -45,8 +45,11 @@ ICON=$(adb logcat -d -s EvenlyTest | grep -oE 'icon 0x[0-9a-f]+' | tail -1 | cut
 
 # "Stay connected" is on, and the phone really restarts. Nobody opens the app after that.
 adb shell "run-as $P sh -c 'mkdir -p shared_prefs && echo \"<map><boolean name=\\\"on\\\" value=\\\"true\\\" /></map>\" > shared_prefs/stay.xml'"
-adb reboot; sleep 10; adb wait-for-device; for _ in $(seq 1 180); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 1; done; sleep 45
-adb shell dumpsys activity services $P | grep -q "isForeground=true" && echo "ok  connected again after the phone restarted" || fail "not connected after the phone restarted"
+adb reboot; sleep 10; adb wait-for-device; for _ in $(seq 1 180); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 1; done
+# A test phone can take minutes before it tells the apps that it has started.
+on=; for _ in $(seq 1 60); do adb shell dumpsys activity services $P 2>/dev/null | grep -q "isForeground=true" && { on=1; break; }; sleep 3; done
+[ -n "$on" ] || { adb shell dumpsys activity broadcasts | grep -B2 -A6 "BOOT_COMPLETED" | grep -E "$P|BOOT_COMPLETED" | head -20; adb logcat -d | grep -E "$P|ForegroundService" | tail -40; fail "not connected after the phone restarted"; }
+echo "ok  connected again after the phone restarted"; sleep 20
 touch again; mia "the app received it" 200; sleep 3
 adb shell dumpsys notification --noredact | grep -q "Mia wrote to you" && echo "ok  a notification in the background" || fail "no notification"
 SEEN=$(adb shell dumpsys notification --noredact | grep -oE "pkg=$P id=0x[0-9a-f]+" | sort -u); [ "$SEEN" = "pkg=$P id=$ICON" ] && echo "ok  with the chosen icon" || fail "another icon than $ICON: $SEEN"
