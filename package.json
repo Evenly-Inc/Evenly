@@ -10,7 +10,7 @@
     "pack:android": "bare-pack --preset android --linked --base . --out android/app/src/main/assets/app.bundle core/phone.js",
     "link:android": "node node_modules/bare-link-android/bin.js --preset android --needs libbare-kit.so --out android/app/src/main/addons .",
     "pack:ios": "bare-pack --preset ios --linked --base . --out ios/app/app.bundle core/phone.js",
-    "link:ios": "bare-link --preset ios --out ios/app/addons .",
+    "link:ios": "bare-link --host ios-arm64 --host ios-arm64-simulator --host ios-x64-simulator --xcframework --out ios/app/addons core/phone.js",
     "ui": "node tools/build-ui.js",
     "ios:prepare": "npm run ui && npm run pack:ios && npm run link:ios && node tools/ios-addons.js && cd ios && xcodegen generate",
     "vendor": "node tools/vendor.js",
@@ -26,13 +26,13 @@
     "sodium-universal": "^5.0.1"
   },
   "devDependencies": {
-    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource-variable/figtree": "^6.0.0",
     "@fontsource-variable/gabarito": "^6.0.0",
     "@noble/post-quantum": "^0.8.1",
     "all-the-cities": "^3.1.0",
-    "bare-link": "^3.3.2",
+    "bare-link": "^5.0.0",
     "bare-link-android": "npm:bare-link@^1.5.9",
-    "bare-pack": "^2.2.5",
+    "bare-pack": "^3.4.0",
     "esbuild": "^0.28.2",
     "playwright-core": "^1.66.1"
   },
