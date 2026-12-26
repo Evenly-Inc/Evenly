@@ -1,7 +1,9 @@
 // Who keeps what, and how phones bring each other up to date. Made to stay light on a phone.
 //
-// A phone keeps a fixed number of people, the nearest ones first, however large the network gets. Limiting the
-// distance would not help: about five handshakes already reach almost everybody.
+// A phone keeps a fixed number of people, however large the network gets: the nearest ones first, and within
+// that a fair share per branch (see shares in trust.js). Only taking the nearest would let one friend who lets in thousands
+// of fakes fill almost the whole phone (sim/branches.c). Limiting the distance would not help either: about five
+// handshakes already reach almost everybody.
 // Phones first tell each other in a few characters what they hold, and then ask only for what they miss.
 const c = require('./crypto')
 // Kept on a phone. Friends and their friends come at once, however many. Only people further away wait: a new phone
@@ -16,7 +18,7 @@ const short = (s) => s.slice(0, 12)
 
 class Sync {
   constructor (room, people) {
-    this.room = room; this.fixed = people; this.close = 0
+    this.room = room; this.any = parseInt(c.hex(c.random(4)), 16); this.bar = Infinity; this.fixed = people; this.close = 0; this.limit = Infinity // how far away the last one is who still gets a place
     this.pk = new Map(); this.id = new Map() // short -> full
     this.asking = new Map(); this.far = new Map(); this.ring = new Map(); this.edge = Infinity; this.count = 0; this.old = true; this.top = (people || PEOPLE.first) * 1.1 + 5
     this.stats = { in: 0, out: 0 }
@@ -34,13 +36,13 @@ class Sync {
   special (id) { const r = this.room; const S = r.S; return !!S && (id === r.me.id || (S.intros && id in S.intros) || id === S.by || id in S.friends || id in S.chats || id in S.sent || id in S.glances || id in S.liked || S.adds.some(a => a.to === id) || S.invites.some(i => i.asks?.some(a => a.who === id))) }
   held () { const s = new Set(); for (const k of this.room.of('f')) s.add(k.slice(2)); for (const id of this.room.who.keys()) s.add(id); return s }
 
-  // Sort everyone by distance, keep the nearest, and note who is still missing nearby.
+  // Give everyone a place by their part, and note who is still missing.
   scope () {
     const R = this.room; this.close = this.circle(); this.old = false; this.last = Date.now(); const all = [...R.of('f')].map(k => k.slice(2)); this.edge = Infinity; const now = R.now()
-    const d = R.me ? R.dist() : new Map(); let keep = null
+    const d = R.me ? R.dist() : new Map(); let keep = null; const { s, next } = R.me ? R.shares() : { s: new Map(), next: new Map() }; this.limit = Infinity
     if (all.length >= this.max) {
-      const l = all.map(id => ({ id, d: this.special(id) ? -1 : d.get(id) ?? 99, t: R.seen(id) })).sort((a, b) => a.d - b.d || b.t - a.t)
-      keep = new Set(l.slice(0, this.max).map(x => x.id)); if (R.me) this.edge = l[this.max - 1].d
+      this.usual(d, s); const l = all.map(id => { const n = d.get(id) ?? 99; return { id, d: n, s: this.special(id) ? -1 : this.steps(n, s.get(id)), t: R.seen(id) } }).sort((a, b) => a.s - b.s || b.t - a.t)
+      keep = new Set(l.slice(0, this.max).map(x => x.id)); if (R.me) { this.edge = l.slice(0, this.max).reduce((n, x) => Math.max(n, x.d === 99 ? 0 : x.d), 0); this.limit = l[this.max - 1].s }
       for (const x of l.slice(this.max)) { for (const k of ['p:', 's:', 'f:']) R._drop(k + x.id); this.far.set(x.id, now); for (const con of R.conns) con.did?.delete(con.theirs?.get(short(x.id))) }
       if (this.far.size > 20000) this.far.clear()
     }
@@ -49,13 +51,23 @@ class Sync {
     for (const k of R.of('f')) { let id = k.slice(2); while (id && !need.has(id)) { need.add(id); if (!R.who.has(id) && R.get('f:' + id)?.by !== '') gone.push(id); id = up(id) } }
     if (R.me) for (const id of [...R.who.keys()]) if (!need.has(id)) for (const k of [...R.who.get(id)]) if (now - R.store.get(k).at > 36e5) R._drop(k)
     this.ring.clear(); for (const id of gone) this.ring.set(short(id), 0)
-    for (const k of R.of('f')) { const r = R.get(k); if (d.has(r.pk) || !R.me) this.near(r, (d.get(r.pk) ?? 98) + 1) }
+    for (const k of R.of('f')) { const r = R.get(k); if (d.has(r.pk) || !R.me) this.near(r, (d.get(r.pk) ?? 98) + 1, next) }
     if (this.pk.size > 6 * this.max + 1000) for (const [s, id] of this.pk) if (!R.store.has('f:' + id) && !R.who.has(id)) this.pk.delete(s)
     for (const [id, t] of this.far) if (t < now - 216e5) this.far.delete(id)
     this.count = R.of('f').size; this.top = Math.max(this.max, this.count) * 1.1 + 5
   }
 
-  near (r, n) { if (n < this.edge) for (const x of r.fr) if (!this.room.store.has('f:' + x)) { const s = short(x); const o = this.ring.get(s); if (!o || o > n) this.ring.set(s, n) } }
+  // The usual part of people at each distance: half of all parts there go to people with at least this much.
+  usual (d, s) {
+    const at = []; for (const [id, n] of d) (at[n] = at[n] || []).push(s.get(id) || 0)
+    this.part = at.map(l => { l.sort((a, b) => b - a); const half = l.reduce((a, b) => a + b, 0) / 2; let sum = 0; for (const x of l) if ((sum += x) >= half) return x; return 0 })
+  }
+  // Someone who has to divide their part with very many others counts as further away: one step more for every halving,
+  // below an eighth of what is usual. Friends and their friends always count as close.
+  steps (n, part) { return n <= 2 || n >= 99 ? n : n + Math.max(0, Math.log2((this.part?.[n] || 0) / 8 / (part || 1e-300))) }
+
+  // Whom to look for next. Once the phone is full: only who would clearly get a place, because every change costs a download.
+  near (r, n, next) { for (const x of r.fr) if (!this.room.store.has('f:' + x) && (n <= 2 || this.limit === Infinity || (next && this.steps(n, next.get(x)) < this.limit - 1))) { const s = short(x); const o = this.ring.get(s); if (!o || o > n) this.ring.set(s, n) } }
 
   // Something new about the network arrived: go on from there, outwards, without starting over.
   grew (r, con) {
@@ -68,16 +80,30 @@ class Sync {
   wants (s) {
     const id = this.pk.get(s); if (id && (this.room.store.has('f:' + id) || this.room.me?.id === id)) return 1
     if (this.names().has(s)) return 1
-    const n = this.ring.get(s); if (n > 0 && n < this.edge) return 1
+    const n = this.ring.get(s); if (n > 0 && !(id && this.far.has(id))) return 1
     return n === 0 ? 2 : this.spare(id)
   }
   spare (id) { return this.count < this.max && !(id && this.far.has(id)) ? 1 : 0 }
 
   names () { const S = this.room.S; if (!S) return new Set(); const asks = S.invites.flatMap(i => i.asks || []).map(a => a.who); const int = Object.keys(S.intros || {}); const n = int.length + Object.keys(S.friends).length + Object.keys(S.chats).length + S.adds.length + asks.length; if (this._n !== n || !this._names) { this._n = n; this._names = new Set([S.by, ...Object.keys(S.friends), ...Object.keys(S.chats), ...S.adds.map(a => a.to), ...asks, ...int].filter(Boolean).map(short)) } return this._names }
 
+  // Waiting messages for others. A full phone keeps its own random choice of them: if every phone kept the same ones, the
+  // rest would be nowhere. Letters to me and from me always stay. Everything else: the oldest goes first.
+  get salt () { const S = this.room.S; if (!S) return this.any; if (S.salt === undefined) { S.salt = this.any; this.room.save() } return S.salt } // the same after a restart, so the choice does not change
+  lot (id) { const n = Math.imul(parseInt(id.slice(0, 8), 16) ^ this.salt, 0x9e3779b1); return Math.imul(n ^ (n >>> 15), 0x85ebca6b) >>> 0 }
+  space (k) { return CAP[k] * (this.room.keeper ? 5 : 1) }
+  own () { const l = new Set(); for (const ch of Object.values(this.room.S?.chats || {})) for (const o of Object.values(ch.box || {})) if (o.r) l.add(c.idOf(o.r)); return l }
+
   tidy () {
     const R = this.room
-    for (const k in CAP) { const s = R.of(k); if (s.size > CAP[k] * (R.keeper ? 5 : 1)) [...s].map(x => [x, R.store.get(x).at]).sort((a, b) => a[1] - b[1]).slice(0, s.size - CAP[k]).forEach(([x]) => R._drop(x)) }
+    for (const k in CAP) {
+      const s = R.of(k); const over = s.size - this.space(k); if (over <= 0) continue
+      const own = k === 'm' ? this.own() : null
+      const rank = ({ r, id, at }) => !own ? at : R.tagShort.has(short(r.tag)) || own.has(id) ? 1 : -this.lot(id)
+      const l = [...s].map(x => [x, rank(R.store.get(x))]).sort((a, b) => a[1] - b[1])
+      for (const [x] of l.slice(0, over)) R._drop(x)
+      if (own) this.bar = -l[over][1]
+    }
     if (this.old || this.count > this.max) { this.scope(); this.scan() }
   }
 
@@ -121,10 +147,10 @@ class Sync {
 
   missO (l) {
     const R = this.room; const k = l[0]; const id = l.slice(1, 13); const aux = l.slice(13); if (this.id.has(id) || !CAP[k]) return false
-    const full = R.of(k).size >= CAP[k] * (R.keeper ? 5 : 1); const me = R.me ? short(R.me.id) : ''
+    const full = R.of(k).size >= this.space(k); const me = R.me ? short(R.me.id) : ''
     if (k === 'h' || k === 'q') return aux === me || (!full && (k === 'q' || this.pk.has(aux)))
     if (k === 'x') return this.pk.has(aux)
-    if (k === 'm' && full) return R.tagShort.has(aux)
+    if (k === 'm') return !full || R.tagShort.has(aux) || (this.lot(id) < this.bar && R.of(k).size < 1.5 * this.space(k))
     return !full || k === 'd' || k === 'g' || k === 'l' // letters for me look like any other
   }
 
@@ -202,7 +228,7 @@ class Sync {
   settle () { if (!this.soon) this.soon = this.room.later(1500, () => { this.soon = null; if (this.old) { this.scope(); this.scan() } }) }
 
   // The distances changed, for example through a new friend: people who were too far may now be near.
-  again () { this.far.clear(); for (const con of this.room.conns) con.did = null; this.scope(); this.scan() }
+  again (all) { if (all) this.far.clear(); for (const con of this.room.conns) con.did = null; this.scope(); this.scan() }
 }
 
 module.exports = { Sync, PEOPLE }

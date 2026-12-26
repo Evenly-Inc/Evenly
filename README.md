@@ -18,7 +18,7 @@ An app for Android and iPhone to meet people through people you know, for dating
 | Question | Answer |
 | --- | --- |
 | How do phones find each other? | Through the public Hyperswarm phone book (a distributed hash table). Everyone in one area, about 40 km around a town, shares a topic. While there are few people, the whole of the Netherlands is one area. |
-| Who keeps what? | Each phone keeps the people nearest to it in handshakes, as signed records, however large the network gets. Friends and their friends come at once. The rest starts at 1,500 people and grows by 500 a day to 5,000, so nobody has to download it all at once. Each phone refuses records that break the rules. |
+| Who keeps what? | Each phone keeps the people nearest to it in handshakes, as signed records, however large the network gets. Friends and their friends come at once. Whoever lets in a great many people does not get more room for it: they share one part, so a flood of fake accounts cannot push out real people. The rest starts at 1,500 people and grows by 500 a day to 5,000, so nobody has to download it all at once. Each phone refuses records that break the rules. |
 | How does news from my neighbourhood reach me? | Phones look for their friends and for the friends of their friends. If the friend in between is offline, news still passes. They first tell each other in short what they hold, then ask only for what they lack. |
 | Where are photos kept? | On the phones of people who see them that day. A photo is named by its hash, so nobody can swap it. |
 | How is popularity worked out? | Each phone counts the same public, anonymous "someone wrote to this person" records. Chats started and open chats are reported by the person's own phone. |
@@ -60,6 +60,8 @@ Measured with `sim/`, on a server processor. Phones are slower.
 | Memory for the records | 76 MB | 161 MB |
 | Reading everything at the start | 0.2 s | 0.5 s |
 | Working out all distances | 7 ms | 25 ms |
+
+With a friend who lets in 5,000 fake accounts, such a phone keeps 1,022 of them and 1,993 possible matches. If only distance counted, that would be 4,399 fakes and 299 matches. `sim/branches.c` compares this for other distances, and shows why the speed of growth is not used: whoever makes the fakes also writes the dates.
 
 One person takes about 23 KB, nearly all of it signatures and keys. So 150,000 people would take about 3.4 GB.
 

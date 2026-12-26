@@ -387,11 +387,9 @@ class Room {
   linked (id) { const a = this.chainOf(this.me.id); const b = this.chainOf(id); return !!a && !!b && a[a.length - 1] === b[b.length - 1] }
   keysFor (id) { return this.get('f:' + id)?.keys }
   // Handshakes between me and everyone else. Worked out again whenever a friendship or an invitation is added or ends.
-  dist () {
-    const C = this.circle()
-    if (!C.dist) { const cards = new Map(); for (const k of this.of('f')) { const r = this.get(k); cards.set(r.pk, new Set(r.fr)) } C.dist = C.g.distances(this.me.id, cards) }
-    return C.dist
-  }
+  dist () { const C = this.circle(); if (!C.dist) C.dist = C.g.distances(this.me.id, this._cards(C)); return C.dist }
+  shares () { const C = this.circle(); if (!C.shares) C.shares = C.g.shares(this.me.id, this._cards(C), this.dist()); return C.shares }
+  _cards (C) { if (!C.cards) { C.cards = new Map(); for (const k of this.of('f')) { const r = this.get(k); C.cards.set(r.pk, new Set(r.fr)) } } return C.cards }
 
   steps (id) { return this.dist().get(id) ?? Infinity }
 
@@ -524,7 +522,7 @@ class Room {
 
   /* ---------- friends ---------- */
   _befriend (id) {
-    if (!this.S.friends[id]) { this.S.friends[id] = { t: this.now(), ck: c.hex(c.random(32)) }; this.S.grow = { who: id, t: this.now(), was: this._within().at(this.S.prefs.steps - 1) }; this.save(); this.publishCard(); this.sync.again() }
+    if (!this.S.friends[id]) { this.S.friends[id] = { t: this.now(), ck: c.hex(c.random(32)) }; this.S.grow = { who: id, t: this.now(), was: this._within().at(this.S.prefs.steps - 1) }; this.save(); this.publishCard(); this.sync.again(true) }
     this._friendLetters()
   }
 
