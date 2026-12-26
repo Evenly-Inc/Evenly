@@ -22,6 +22,7 @@ async function main () {
   assert.notStrictEqual(JSON.parse(B.make(a, 'correct horse battery')).salt, JSON.parse(file).salt); ok('every backup is locked in its own way')
 
   const d2 = tmp(); assert.throws(() => B.restore(d2, file, 'wrong password'), /did not work/); assert(!fs.existsSync(path.join(d2, 'me.json')))
+  assert.throws(() => B.restore(d2, file, 'correct horse battery', now - 864e5), /date or time/); assert(!fs.existsSync(path.join(d2, 'me.json')))
   B.restore(d2, file, ' correct horse battery ', now + 5); const b = make(d2)
   assert.strictEqual(b.me.id, a.me.id); assert.deepStrictEqual(b.S.profile, a.S.profile); assert.deepStrictEqual(b.S.friends, a.S.friends); assert.deepStrictEqual(b.S.blocked, a.S.blocked); assert.deepStrictEqual(b.S.skipped, a.S.skipped)
   const was = a.S.chats[chat]; const is = b.S.chats[chat]; assert.deepStrictEqual(is.m, [{ s: 'me', m: 'Hello there', t: now }]); assert.deepStrictEqual(is.old, was.ks); assert(is.ks.length === 1 && !was.ks.includes(is.ks[0])); assert.deepStrictEqual([is.in, is.out, is.re], [0, 0, now + 5]); assert.strictEqual(fs.readFileSync(path.join(d2, 'pics', pic), 'utf8'), fs.readFileSync(path.join(d1, 'pics', pic), 'utf8'))
@@ -45,6 +46,8 @@ async function main () {
   await Anna2.say(Bn, 'I am back'); await Ben.say(A, 'Good to see you'); await until('both ways', () => has(Ben, A, 'I am back') && has(Anna2, Bn, 'Good to see you')); assert.strictEqual(Ben.S.chats[A].m.filter(x => x.m === 'While you were away').length, 1); ok('and the chat goes on in both directions')
   await until('Max hears', () => Max.S.chats[A].m.some(x => /Compare your numbers again/.test(x.m))); assert(!Max.S.friends[A].sure); assert(Max.S.friends[A]); ok('a friend hears it, and has to compare numbers again')
   await until('letters done', () => Object.values(Anna2.S.chats).every(x => !x.again || x.again.done)); const old = Ben.S.chats[A].re; Ben._restarted({ pk: A, ck: 'ee'.repeat(32), t: old - 1 }); assert.notStrictEqual(Ben.S.chats[A].ks[0], 'ee'.repeat(32)); ok('an old letter can not turn a chat back')
+  Ben.wrap(A); Ben._startChat(A, [{ s: 'n', m: 'Again.' }], ['aa'.repeat(32)]); Ben._restarted({ pk: A, ck: 'ee'.repeat(32), t: old }); assert.deepStrictEqual(Ben.S.chats[A].ks, ['aa'.repeat(32)]); ok('also not a chat that began after that letter')
+  Ben._restarted({ pk: A, ck: 'ee'.repeat(32), t: Date.now() + 864e5 }); assert.deepStrictEqual(Ben.S.chats[A].ks, ['aa'.repeat(32)]); Ben._restarted({ pk: A, ck: 'dd'.repeat(32), t: Date.now() }); assert.deepStrictEqual(Ben.S.chats[A].ks, ['dd'.repeat(32)]); ok('a letter with a date that still has to come is ignored, and a real one after it still counts')
   for (const r of all) await r.close(); await net.destroy(); fs.rmSync(root, { recursive: true, force: true }); console.log('backup: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })

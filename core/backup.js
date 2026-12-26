@@ -25,7 +25,7 @@ function make (room, password) {
   room.save(true)
   const pics = {}; for (const h of room.S.profile.ph || []) try { pics[h] = fs.readFileSync(path.join(room.dir, 'pics', h), 'base64') } catch {}
   const salt = c.random(sodium.crypto_pwhash_SALTBYTES)
-  return JSON.stringify({ evenly: 'backup', v: 1, t: room.now(), salt: c.hex(salt), ops: OPS, mem: MEM, box: c.lock(key(password, salt, OPS, MEM), { S: room.S, pics }) })
+  return JSON.stringify({ evenly: 'backup', v: 1, t: room.now(), salt: c.hex(salt), ops: OPS, mem: MEM, box: c.lock(key(password, salt, OPS, MEM), { S: room.S, pics, t: room.now() }) })
 }
 
 // What is in a file, or null when the password is wrong or the file is damaged.
@@ -42,6 +42,8 @@ function restore (dir, text, password, now = Date.now()) {
   if (fs.existsSync(path.join(dir, 'me.json'))) throw Error('There is already an account on this phone.')
   const d = read(text, password); if (!d) throw Error('That did not work. Check the password and the file.')
   const { S, pics } = d; const chats = {}
+  // The other side only goes along with a restart that is newer than what it knows. With a clock that is behind, it would not.
+  if (Object.values(S.chats || {}).some(ch => ch.re > now) || d.t > now + 10 * 60e3) throw Error('The date or time on this phone is not right. Set it and try again.')
   // A code that was still open may have been used since. Drop them all, so that nobody can come in on one twice.
   S.invites = (S.invites || []).filter(i => i.who)
   S.restored = now

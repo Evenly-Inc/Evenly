@@ -569,7 +569,7 @@ class Room {
   // Someone I chat with put back a backup. Go on with their fresh key, count from the start, and send again what had not
   // arrived yet. Whoever has the file and the password is that person, so a friend has to be checked again.
   _restarted (m) {
-    const who = m.pk; const ch = this.S.chats[who]; if (!ch || ch.end || !(m.t > (ch.re || 0))) return // an old letter must not turn a chat back
+    const who = m.pk; const ch = this.S.chats[who]; if (!ch || ch.end || !(m.t > (ch.re || 0)) || !(m.t <= this.now() + R.SKEW)) return // an old letter must not turn a chat back, also not one from before this chat began. And a date that still has to come would keep every later one out
     const wait = Object.keys(ch.box).map(Number).sort((a, b) => a - b).map(i => [i, ch.box[i].body])
     ch.old = [...(ch.old || []), ...ch.ks]; ch.ks = [m.ck]; ch.in = 0; ch.out = 0; ch.box = {}; ch.re = m.t; delete ch.got; delete ch.again
     for (const [t, w] of this.tagWanted) if (w.who === who) this.tagWanted.delete(t)
@@ -796,7 +796,7 @@ class Room {
 
   /* ---------- chats: end-to-end encrypted, direct when both are online ---------- */
   _startChat (who, m, ks, fr) {
-    this.S.chats[who] = { fr: fr ? 1 : 0, ks: [...ks].sort(), m, out: 0, in: 0, un: 1, t: this.now(), end: 0, box: {}, p: slim(this.get('p:' + who) || this.S.sent[who]?.p || this.get('f:' + who)) }
+    this.S.chats[who] = { fr: fr ? 1 : 0, ks: [...ks].sort(), m, out: 0, in: 0, un: 1, t: this.now(), re: this.now(), end: 0, box: {}, p: slim(this.get('p:' + who) || this.S.sent[who]?.p || this.get('f:' + who)) }
     delete this.S.sent[who]; delete this.S.glances[who]; delete this.S.liked[who]; delete this.S.skipped?.[who]
     for (const id in this.S.inbox) if (this.S.inbox[id].a === who) this._closeInbox(this.S.inbox[id], 'a')
     this.save(); this._expect(who); this._meet(who); this.publishSheet(); this.changed()

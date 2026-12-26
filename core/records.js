@@ -80,4 +80,4 @@ function keyOf (r, id) {
   }
 }
 
-module.exports = { DAY, PHOTOS, FRIENDS, BITS, TTL, FULL, QUICK, TRUST, nightOf, valid, keyOf, tagOf }
+module.exports = { DAY, SKEW, PHOTOS, FRIENDS, BITS, TTL, FULL, QUICK, TRUST, nightOf, valid, keyOf, tagOf }
