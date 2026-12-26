@@ -52,7 +52,7 @@ async function friendChat (t, viewport) {
   }
   await refresh()
   await open()
-  return { page, log, fromBottom, append, open, showOlder, requested, chat, refresh }
+  return { page, log, fromBottom, append, open, showOlder, requested, chat, refresh, state }
 }
 
 test('friend chat follows incoming messages only when reading at the bottom', async t => {
@@ -181,4 +181,17 @@ test('the chat says that an earlier message is still on its way', async t => {
   const top = (await earlier.boundingBox()).y
   chat.gap = 1; await refresh()
   assert.ok(Math.abs((await earlier.boundingBox()).y - top) <= 1, 'whoever reads something older stays there')
+})
+
+test('a phone with the wrong time says so on the first screen', async t => {
+  const { page, refresh, state } = await friendChat(t, { width: 390, height: 810 })
+  await page.getByRole('button', { name: 'Back' }).click()
+  const said = page.locator('#friends .warn')
+  assert.equal(await said.count(), 0)
+  state.net = { peers: 2, off: 2 * 864e5 }; await refresh()
+  assert.match(await said.innerText(), /about 2 days behind the phones around you/)
+  state.net = { peers: 2, off: -72 * 6e4 }; await refresh()
+  assert.match(await said.innerText(), /about 72 minutes ahead of/)
+  state.net = { peers: 2 }; await refresh()
+  assert.equal(await said.count(), 0)
 })
