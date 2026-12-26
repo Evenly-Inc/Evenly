@@ -33,6 +33,7 @@ test('making a backup asks the password twice, says that nobody can get it back,
   const { page, errors, sent, reply } = await screen(t, state(), 'you', { share: 1, save: 1 })
   await page.getByRole('button', { name: 'Make a backup' }).click()
   await page.getByText('Nobody can get this password back for you.').waitFor()
+  await page.getByText('The photos in your chats are not in it.').first().waitFor()
   await page.locator('#bk1').fill('correct horse'); await page.locator('#bk2').fill('correct horsf')
   await page.getByRole('button', { name: 'Save the file' }).click()
   await page.getByText('The two passwords are not the same.').waitFor()
@@ -57,6 +58,7 @@ test('an app that can not save a file yet does not offer a backup', async t => {
 test('putting a backup back: file and password go to the core, and a wrong password is said in the sheet', async t => {
   const { page, errors, sent, reply } = await screen(t, { me: null, net: { peers: 0 } }, '')
   await page.getByRole('button', { name: 'I have a backup' }).click()
+  await page.getByText('From then on, use Evenly only on this phone. Erase it on the old one first, if you still have it.').waitFor()
   await page.getByRole('button', { name: 'Put it back' }).click(); await page.getByText('Choose the file first.').waitFor()
   await page.locator('#bk1').fill('correct horse')
   await page.locator('#bkfile').setInputFiles({ name: 'evenly-backup.txt', mimeType: 'text/plain', buffer: Buffer.from('{"evenly":"backup"}') })
@@ -65,6 +67,8 @@ test('putting a backup back: file and password go to the core, and a wrong passw
   const [{ id, args }] = await sent('restore'); assert.deepEqual(args, ['{"evenly":"backup"}', 'correct horse'])
   await reply({ re: id, err: 'That did not work. Check the password and the file.' })
   await page.getByText('That did not work. Check the password and the file.').waitFor()
+  await page.getByRole('button', { name: 'Not now' }).click(); await page.getByRole('button', { name: 'I have a backup' }).click()
+  assert.equal(await page.locator('#bk1').inputValue(), ''); await page.getByRole('button', { name: 'Choose the file' }).waitFor() // nothing of it stays around
   assert.deepEqual(errors, [])
 })
 

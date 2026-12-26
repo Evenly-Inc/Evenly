@@ -351,6 +351,10 @@ const sheet = (h, c = "") => {
 $("dlg").addEventListener("click", (e) => {
   if (e.target == $("dlg")) shut();
 });
+$("dlg").addEventListener("close", () => {
+  U.bk = null;
+  U.bkpw = "";
+});
 function match(id) {
   const p = S.chats.find((c) => c.id == id).p;
   const half = (x) => `<span>${esc((x.n || "?")[0])}${x.ph && x.ph[0] ? im(x.ph[0]) : ""}</span>`;
@@ -542,7 +546,7 @@ function you() {
  <section><h2>Good to know</h2><dl><dt>Who runs this?</dt><dd>Nobody. There is no company, no account and nothing to pay.</dd><dt>What can other phones learn?</dt><dd>Everything on your profile, and your internet address while you’re connected to them.</dd><dt>Can they see who my friends are?</dt><dd>The app only shows how many handshakes away someone is. But phones near you store the links between people, so someone with a modified app could look them up.</dd><dt>How is it encrypted?</dt><dd>Messages and signatures use two methods at once, a proven one and a newer one made to withstand quantum computers. Someone has to break both. The connections between phones still use only the older method, so in future it might be possible to find out who connected to whom, but not what they wrote.</dd><dt>Is anyone checked?</dt><dd>You decide who gets in with your code, and you can compare numbers to be sure it’s really your friend. Nobody checks the others. Meet in public, tell a friend, and never send money.</dd></dl><p class="s">Town names: GeoNames, CC BY 4.0. Networking: Hyperswarm and Bare by Holepunch.</p></section>
  ${S.passed.length ? `<section id="passed"><h2>People you passed</h2>${passed()}</section>` : ""}
  ${S.blocked.length ? `<section><h2>Blocked</h2>${S.blocked.map((b) => `<div class="it"><div style="flex:1"><h3>${esc(b.n)}</h3>${b.warned ? '<p class="s" style="white-space:normal">Your friends were warned. Unblocking takes that back.</p>' : ""}</div><button class="link" data-do="unblock" data-i="${b.id}" style="color:var(--main)">Unblock</button></div>`).join("")}<p class="s">Chats that ended stay ended. To be friends again, use a code.</p></section>` : ""}
- ${canBk() ? '<section><h2>Backup</h2><p class="s">A file with your profile, friends and chats, locked with a password. With it you come back as yourself on a new phone.</p><button class="b o" data-do="bk">Make a backup</button></section>' : ""}
+ ${canBk() ? '<section><h2>Backup</h2><p class="s">A file with your profile, friends and chats, locked with a password. With it you come back as yourself on a new phone. The photos in your chats are not in it.</p><button class="b o" data-do="bk">Make a backup</button></section>' : ""}
  <section><h2>Leave</h2><p class="s">Wipes your identity, chats and photos from this phone. Copies of your profile elsewhere expire within 14 days.</p>${U.sure ? `<div class="row"><button class="b" data-do="erase" style="background:#b3122b;color:#fff">Erase everything</button><button class="link" data-do="unsure">Keep it</button></div>` : '<button class="b o" data-do="sure">Delete my profile</button>'}</section>`);
 }
 const V = { find, chats, friends, chat, you, join }, TABS = ["find", "chats", "friends", "you"];
@@ -665,7 +669,7 @@ const bkErr = (m) => {
 const act = {
   shut,
   bk() {
-    sheet(`<div class="g"><h2>Make a backup</h2><p>A file with your profile, your friends and your chats up to today. Choose a password for it.</p><p class="warn">Nobody can get this password back for you. There is no company that can reset it. Write it down.</p><label>Password, at least 8 characters<input id="bk1" type="password" autocomplete="new-password"></label><label>The same password again<input id="bk2" type="password" autocomplete="new-password"></label><p class="warn" id="bkerr" hidden></p><button class="b w" data-do="bkmake">Save the file</button><p class="s">Keep the file somewhere else than on this phone, and make a new one now and then. What happens after today is not in it.</p><button class="link" data-do="shut">Not now</button></div>`);
+    sheet(`<div class="g"><h2>Make a backup</h2><p>A file with your profile, your friends and your chats up to today. The photos in your chats are not in it. Choose a password for it.</p><p class="warn">Nobody can get this password back for you. There is no company that can reset it. Write it down.</p><label>Password, at least 8 characters<input id="bk1" type="password" autocomplete="new-password"></label><label>The same password again<input id="bk2" type="password" autocomplete="new-password"></label><p class="warn" id="bkerr" hidden></p><button class="b w" data-do="bkmake">Save the file</button><p class="s">Keep the file somewhere else than on this phone, and make a new one now and then. What happens after today is not in it.</p><button class="link" data-do="shut">Not now</button></div>`);
   },
   async bkmake() {
     const a = $("bk1").value, b = $("bk2").value;
@@ -681,7 +685,7 @@ const act = {
     }
   },
   bkin() {
-    sheet(`<div class="g"><h2>Put back a backup</h2><p>Choose the file you saved, and type its password.</p><button class="b o w" data-do="bkpick">${U.bk ? esc(U.bk.name) : "Choose the file"}</button><label>Password<input id="bk1" type="password" value="${esc(U.bkpw || "")}"></label><p class="warn" id="bkerr" hidden></p><button class="b w" data-do="bkback">Put it back</button><p class="s">You come back as yourself, with your friends and your chats up to the day of the backup. Evenly then checks with other phones what changed since. That can take up to three days, and until then you can’t let new people in.</p><button class="link" data-do="shut">Not now</button></div>`);
+    sheet(`<div class="g"><h2>Put back a backup</h2><p>Choose the file you saved, and type its password.</p><p class="warn">From then on, use Evenly only on this phone. Erase it on the old one first, if you still have it.</p><button class="b o w" data-do="bkpick">${U.bk ? esc(U.bk.name) : "Choose the file"}</button><label>Password<input id="bk1" type="password" value="${esc(U.bkpw || "")}"></label><p class="warn" id="bkerr" hidden></p><button class="b w" data-do="bkback">Put it back</button><p class="s">You come back as yourself, with your friends and your chats up to the day of the backup. Evenly then checks with other phones what changed since. That can take up to three days, and until then you can’t let new people in.</p><button class="link" data-do="shut">Not now</button></div>`);
   },
   bkpick() {
     U.bkpw = $("bk1").value;
