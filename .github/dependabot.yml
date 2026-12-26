@@ -1,9 +1,34 @@
-# Once a week, one pull request with the new versions of the GitHub Actions we use. They are pinned by hash, and this
-# updates the hash and the version behind it. A new version waits a week first, so a bad one can be noticed.
+# Once a month, pull requests with new versions of what we use. A new version waits a week first, so a bad one can be noticed.
+# Small updates come together in one pull request. A big step (a new major version) comes alone, because it can break something.
+#
+# Not covered, because Dependabot can not read them. Look at these by hand:
+#   Bare on Android    tools/fetch-android-runtime.sh
+#   Bare on iPhone     ios/EvenlyCore/Package.swift (a download with a checksum, not a package)
 version: 2
 updates:
+  # Pinned by hash. This updates the hash and the version behind it.
   - package-ecosystem: github-actions
     directory: /
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
     cooldown: { default-days: 7 }
     groups: { actions: { patterns: ["*"] } }
+
+  # After an update of a font, run npm run ui. After an update of @noble/post-quantum, run npm run vendor. Add the result.
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 5
+    groups:
+      phone: { dependency-type: production, update-types: [minor, patch] } # runs on the phones
+      tools: { dependency-type: development, update-types: [minor, patch] } # only for building and testing
+    ignore:
+      # Version 1 on purpose: newer ones can not link against libbare-kit.so for Android
+      - { dependency-name: bare-link-android, update-types: ["version-update:semver-major"] }
+
+  # The Android build tools, and Gradle itself
+  - package-ecosystem: gradle
+    directory: /android
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups: { android: { patterns: ["*"], update-types: [minor, patch] } }
