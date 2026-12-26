@@ -19,8 +19,12 @@ async function main () {
   off.Max = 0; await inside(Eve); assert.strictEqual(v.v.n, was.n); assert(v.v.t < Date.now() + 1000); for (const r of all) assert(!r.store.has('x:' + M)); ok('an invitation dated in the future is made again for the same person, and that is no cheating')
 
   // A like and a message that were made ahead of time.
-  off.Anna = 2 * DAY; for (const con of [...Anna.conns]) con.stream.destroy(); await until('Anna hears', () => Anna.offTime() < 0); await until('Cas on the cards', () => Anna.get('p:' + Cas.me.id)); await Anna.glance(Cas.me.id); const g = Anna.S.glances[Cas.me.id]; const id = g.id; assert(id); await Anna.say(M, 'From the future')
+  const lines2 = Anna.conns.size; off.Anna = 2 * DAY; await until('Anna hears', () => Anna.offTime() < 0); await until('Cas on the cards', () => Anna.get('p:' + Cas.me.id)); await Anna.glance(Cas.me.id); const g = Anna.S.glances[Cas.me.id]; const id = g.id; assert(id); await Anna.say(M, 'From the future')
   off.Anna = 0; await until('the like arrives', () => Cas.S.liked[Anna.me.id]); assert.notStrictEqual(g.id, id); await until('the message arrives', () => Max.S.chats[Anna.me.id].m.some(x => x.m === 'From the future')); assert(Max.S.chats[Anna.me.id].m.filter(x => x.s === 't').every(x => x.t <= Date.now())); ok('a like and a message that were made with the wrong time arrive after all')
+
+  // A backup that was put back while the time was ahead: the letter that starts the chat again has to come through afterwards.
+  assert(lines2 > 0); off.Anna = 2 * DAY; await until('Anna hears again', () => Anna.offTime() < 0); const ch = Anna.S.chats[M]; const key = '77'.repeat(32); Object.assign(ch, { old: ch.ks, ks: [key], in: 0, out: 0, box: {}, re: Anna.now(), rs: 1, again: {} }); delete ch.got; Anna._upto = null; Anna._expect(M); Anna._againLetters(); await until('the letter is made', () => ch.again.g); const early = ch.again.g
+  off.Anna = 0; await until('Max goes on with the new key', () => Max.S.chats[Anna.me.id].ks.includes(key)); assert(ch.re <= Date.now() && ch.again.g !== early); await Max.say(Anna.me.id, 'Welcome back'); await until('and they talk', () => ch.m.some(x => x.m === 'Welcome back')); ok('and so does the letter that starts a chat again after a backup')
 
   // An older version does not say its time.
   const quiet = {}; Max._message({ stream: {}, budget: 100, chats: new Set(), pk: 'old', known: new Set(), conns: quiet }, { a: 'hi', rm: 'x1' }); assert(!Max.clocks.has('old')); assert.strictEqual(R.SKEW, 6e5); ok('an older version that says no time is fine')
