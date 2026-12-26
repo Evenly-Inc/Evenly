@@ -44,4 +44,9 @@ z.sync.scope(); const left = [...z.of('f')].map(x => z.get(x)); const nf = left.
 assert.strictEqual(left.length, 1000); assert(nf >= 130 && nf < 300, 'fakes: ' + nf); assert(first.every(x => z.store.has('f:' + x))); assert(near >= 1 + 8 + 56 + 124)
 ok('a friend who lets in 3,000 fakes gets ' + nf + ' of 1,000 places, and nobody close is pushed out')
 const gone = fakes.filter(x => !z.store.has('f:' + x)); z.sync.scope(); assert(gone.every(x => !z.sync.wants(x.slice(0, 12)))); z.sync.again(); assert(gone.every(x => !z.sync.wants(x.slice(0, 12)))); ok('who lost their place is not downloaded again right away')
+// News of someone far away waits, news of someone close does not.
+const dist = z.dist(); const held = [...z.of('f')].map(x => z.get(x)).filter(x => x.n === 'real'); const farOne = held.find(x => dist.get(x.pk) === 4).pk; const closeOne = first[1]
+const prof = (id, t) => ({ k: 'p', rm: '5', t, pk: id, n: 'P', age: 30, g: 'w', sk: 'm', want: 0, tags: [], job: '', q: 'What then?', bio: '', ph: [], rd: 7, w: 0, sig: 'x' }); for (const id of [farOne, closeOne]) assert.strictEqual(z.put(prof(id, now), null, true, R.TRUST), 'new')
+const news = (id) => z.sync.miss(id.slice(0, 12) + z.sync.line(id, true).slice(12, 20) + 'abcd' + '0000', {}); assert.strictEqual(news(closeOne), '2'); assert.strictEqual(news(farOne), ''); z._today = new Set([farOne]); assert.strictEqual(news(farOne), '2'); z._today = null; now += 5.1 * DAY; assert.strictEqual(news(farOne), '2')
+ok('news of people far away waits a few days, unless they are on my cards')
 fs.rmSync(dir, { recursive: true, force: true }); console.log('keep: all passed'); process.exit(0)
