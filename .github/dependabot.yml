@@ -1,0 +1,9 @@
+# Once a week, one pull request with the new versions of the GitHub Actions we use. They are pinned by hash, and this
+# updates the hash and the version behind it. A new version waits a week first, so a bad one can be noticed.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups: { actions: { patterns: ["*"] } }
