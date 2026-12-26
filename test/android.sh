@@ -6,8 +6,15 @@ W=$1; P=app.evenly; mkdir -p shots; rm -f again mia.log
 node test/apps.js mia "$W" again > mia.log 2>&1 &
 shot() { adb exec-out screencap -p > "shots/android-$1.png" || true; }
 send() { adb shell am broadcast -n $P/.TestReceiver --es b64 "$(printf %s "$1" | base64 | tr -d '\n')" > /dev/null; }
-mia() { for _ in $(seq 1 "$2"); do grep -q "$1" mia.log && { echo "ok  $1"; return; }; grep -q FAILED mia.log && break; sleep 1; done; echo "MISSING  $1"; cat mia.log; shot failed; adb logcat -d | grep -E "evenly|AndroidRuntime|DEBUG" | tail -60; exit 1; }
-fail() { echo "FAILED  $1"; shot failed; adb logcat -d -b crash | tail -40; adb logcat -d --pid="$(adb shell pidof $P || echo 1)" | tail -60; exit 1; }
+# After a failure: why Android stopped the app, what is in front, what is on the screen, and how much memory is left.
+why() {
+  echo "-- why the app stopped"; adb shell dumpsys activity exit-info $P | head -40 || true
+  echo "-- in front"; adb shell dumpsys window | grep mCurrentFocus || true
+  echo "-- on the screen"; adb exec-out cat /sdcard/u.xml | grep -oE 'text="[^"]+"' | head -20 || true
+  echo "-- memory of the computer and the phone"; free -m || true; adb shell cat /proc/meminfo | head -3 || true
+}
+mia() { for _ in $(seq 1 "$2"); do grep -q "$1" mia.log && { echo "ok  $1"; return; }; grep -q FAILED mia.log && break; sleep 1; done; echo "MISSING  $1"; cat mia.log; shot failed; why; adb logcat -d | grep -E "evenly|AndroidRuntime|DEBUG" | tail -60; exit 1; }
+fail() { echo "FAILED  $1"; shot failed; why; adb logcat -d -b crash | tail -40; adb logcat -d --pid="$(adb shell pidof $P || echo 1)" | tail -60; exit 1; }
 
 # What is on the screen, and where: tap a text, or print the bottom of it.
 look() { adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1 || true; adb exec-out cat /sdcard/u.xml | python3 -c '
