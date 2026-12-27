@@ -136,7 +136,8 @@ async function main () {
 
   /* invitation used twice */
   const [o, p2] = [c.identity(c.random(), D), c.identity(c.random(), D)]; const cert = (id) => c.sign({ k: 'v', rm: '*', t: Dov.now(), pk: D, keys: Dov.me.keys, by: Dov.me.by, who: id.id, kh: id.kh, n: 1 }, Dov.me)
-  Dov.put(cert(o)); await until('first', () => Finn.store.has('v:' + D + ':1')); { const two = cert(p2); for (const con of Dov.conns) Dov._send(con, { a: 'r', r: [two] }) } await until('expelled', () => Finn.store.has('x:' + D) && !Finn.store.has('p:' + D)); ok('using one invitation for two people gets you expelled by every phone')
+  Dov.put(cert(o)); await until('first', () => Finn.store.has('v:' + D + ':1')); { const two = cert(p2); for (const con of Dov.conns) Dov._send(con, { a: 'r', r: [{ ...two }] }) } await rest(1500)
+  assert.strictEqual(Finn.get('v:' + D + ':1').who, o.id); assert(Finn.store.has('p:' + D) && Finn.shown(D) && Dov.inside()); ok('using one invitation for two people lets in only the first, and nobody is expelled for it')
 
   /* the friend in the middle is offline */
   const Mid = await join('Mid', 'w', 'x', Anna2); clock += 4 * R.DAY; for (const r of all) if (!r.closed) r._tick()

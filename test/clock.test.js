@@ -16,7 +16,7 @@ async function main () {
 
   // Now the one who lets people in is ahead.
   off.Max = 2 * DAY; const lines = [...Max.conns]; for (const con of lines) con.stream.destroy(); await until('Max hears', () => Max.offTime() < 0); const Eve = await join('Eve'); const v = await until('let in', () => Max.S.invites.find(i => i.v && i.who === Eve.me.id)); const was = v.v; assert(was.t > Date.now() + DAY); await new Promise(resolve => setTimeout(resolve, 3000)); assert(!Eve.inside())
-  off.Max = 0; await inside(Eve); assert.strictEqual(v.v.n, was.n); assert(v.v.t < Date.now() + 1000); for (const r of all) assert(!r.store.has('x:' + M)); ok('an invitation dated in the future is made again for the same person, and that is no cheating')
+  off.Max = 0; await inside(Eve); assert.strictEqual(v.v.n, was.n); assert(v.v.t < Date.now() + 1000); assert(all.every(r => r.inside())); ok('an invitation dated in the future is made again for the same person, and that is no cheating')
 
   // A like and a message that were made ahead of time.
   const lines2 = Anna.conns.size; off.Anna = 2 * DAY; await until('Anna hears', () => Anna.offTime() < 0); await until('Cas on the cards', () => Anna.get('p:' + Cas.me.id)); await Anna.glance(Cas.me.id); const g = Anna.S.glances[Cas.me.id]; const id = g.id; assert(id); await Anna.say(M, 'From the future')

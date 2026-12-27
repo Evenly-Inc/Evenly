@@ -8,7 +8,7 @@ const DAY = 864e5
 const FRIENDS = 150   // that count for distance, any number may be added
 const PHOTOS = 9      // per profile, fetched separately and addressed by their hash
 const BITS = { p: 18, h: 14, g: 12, l: 12, m: 12, q: 16 }
-const TTL = { p: 14 * DAY, s: 14 * DAY, v: 3650 * DAY, q: 14 * DAY, h: 14 * DAY, g: 14 * DAY, l: 2 * DAY, f: 365 * DAY, m: 14 * DAY, d: 14 * DAY, x: 3650 * DAY } // a proof of cheating has the date of the newest invitation in it, so it has to last as long as they do
+const TTL = { p: 14 * DAY, s: 14 * DAY, v: 3650 * DAY, q: 14 * DAY, h: 14 * DAY, g: 14 * DAY, l: 2 * DAY, f: 365 * DAY, m: 14 * DAY, d: 14 * DAY }
 // A card outlives a profile by far: someone who is away for months is not shown any more, but still connects their friends.
 const SKEW = 10 * 60e3
 
@@ -21,9 +21,6 @@ const FULL = 0; const QUICK = 1; const TRUST = 2 // how thoroughly to check: bot
 const self = (r, how) => by(r.by) && (how === TRUST ? typeof r.keys === 'string' && r.keys.length === c.KEYLEN : c.isB64(r.keys, c.KEYLEN) && c.idFrom(c.keyHash(r.keys), r.by) === r.pk)
 const signed = (r, keys, how) => how === TRUST || c.verify(r, keys, how === QUICK)
 const sealed = (r, max) => c.isHex(r.hint, 1) && str(r.box, max, 1500)
-
-// An invitation inside a proof: nothing else may be in it, or it could be made as large as someone likes
-const within = (v) => !!v && v.k === 'v' && int(v.t, 1, 1e14) && Object.keys(v).every(f => FIELDS.v.has(f))
 
 const RULES = {
   // profile, checked against the keys on this person's card
@@ -45,16 +42,14 @@ const RULES = {
   g: r => c.isHex(r.tag, 32) && sealed(r, 8000) && c.checkWork(r, BITS.g), // like, or a friend's first letter
   l: r => c.isHex(r.tag, 32) && sealed(r, 2200) && c.checkWork(r, BITS.l), // look
   m: r => c.isHex(r.tag, 32) && str(r.box, 30000, 40) && c.checkWork(r, BITS.m), // chat message
-  d: r => c.isHex(r.pre, 32), // delivered: every phone may delete it
-  // proof of cheating: one invitation used for two people
-  x: r => within(r.a) && within(r.b) && r.a.pk === r.b.pk && self(r) && r.pk === r.a.pk && r.a.n === r.b.n && r.a.who !== r.b.who && RULES.v(r.a) && RULES.v(r.b)
+  d: r => c.isHex(r.pre, 32) // delivered: every phone may delete it
 }
 
 const FIELDS = {
-  p: 'n age g sk want tags job q bio ph rd w pk sig', s: 'o st cl pk sig', v: 'pk keys by who kh n sig', f: 'pk keys by n fr sig', q: 'to kh by tag w', h: 'to box w', g: 'tag hint box w', l: 'tag hint box w', m: 'tag box w', d: 'pre', x: 'a b pk keys by'
+  p: 'n age g sk want tags job q bio ph rd w pk sig', s: 'o st cl pk sig', v: 'pk keys by who kh n sig', f: 'pk keys by n fr sig', q: 'to kh by tag w', h: 'to box w', g: 'tag hint box w', l: 'tag hint box w', m: 'tag box w', d: 'pre'
 }
 for (const k in FIELDS) FIELDS[k] = new Set(['k', 'rm', 't', ...FIELDS[k].split(' ')])
-const ANYWHERE = new Set(['v', 'q', 'x', 'f', 'g']) // not tied to one area
+const ANYWHERE = new Set(['v', 'q', 'f', 'g']) // not tied to one area
 
 // true, false, or 'wait' when the sender's profile has not arrived yet
 function valid (r, room, now, keysOf = () => null, how = FULL) {
@@ -72,7 +67,7 @@ const tagOf = (pre) => c.hex(c.hash('tag', c.unhex(pre)))
 // One slot per key. For signed records of the same key, the newest wins.
 function keyOf (r, id) {
   switch (r.k) {
-    case 'p': case 's': case 'x': case 'f': return r.k + ':' + r.pk
+    case 'p': case 's': case 'f': return r.k + ':' + r.pk
     case 'v': return 'v:' + r.pk + ':' + r.n
     // The tag is there for everyone to see, so someone else can use it too. Under the tag alone, rubbish could take the
     // place of the real one and keep it from arriving. With the content in the key both are kept, and only the real one opens.
