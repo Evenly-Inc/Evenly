@@ -75,9 +75,10 @@ class Room {
     if (!now) { if (!this._saving && this.S) this._saving = this.later(400, () => this.save(true)); return }
     if (this._saving) { clearTimeout(this._saving); this._saving = null }
     if (!this.S) return
+    this._owed = true // until all of it is written: a full disk stops halfway
     const chats = {} // messages have a file per chat, written when something was added
     for (const id in this.S.chats) { const { m, ...x } = this.S.chats[id]; chats[id] = x; if (this._saved[id] !== m.length) { fs.mkdirSync(path.join(this.dir, 'chats'), { recursive: true }); this._write('chats/' + id, m); this._saved[id] = m.length } }
-    this._write('me.json', { ...this.S, chats })
+    this._write('me.json', { ...this.S, chats }); this._owed = false
   }
 
   // The shared storage is a growing file: only what is new gets added. It is rewritten when half of it is outdated.
@@ -1009,12 +1010,15 @@ class Room {
     const it = c.unlock(this._lockKey(w.key, w.who, w.i), r.box); if (!it?.b) return
     ch.got = ch.got || {}
     if (w.i >= ch.in && !ch.got[w.i]) {
-      ch.got[w.i] = it
+      ch.got[w.i] = it; this._owed = true
       while (ch.got[ch.in]) { const { b, t } = ch.got[ch.in]; delete ch.got[ch.in]; ch.in++; if (b) this._incoming(w.who, b, Number.isInteger(t) && t > 0 ? Math.min(t, this.now()) : this.now()) } // in order, once each, with the time that is inside
       if (Object.keys(ch.got).length) ch.gap = ch.gap || this.now(); else delete ch.gap // one before it is missing
-      this._expect(w.who); this.save(true) // before I say that it arrived
+      this._expect(w.who)
       if (!this._remail) this._remail = this.later(20, () => { this._remail = null; this._mails() })
     }
+    // It has to be on disk before I say that it arrived, also when it comes a second time: whoever sent it throws it away then.
+    // When the disk is full I say nothing, keep the letter, and try again.
+    if (this._owed) try { this.save(true) } catch (e) { this.emit('error', String(e?.stack || e)); if (!this._remailLater) this._remailLater = this.later(10e3, () => { this._remailLater = null; this._mails() }); return }
     // Acknowledge: shows the secret behind the tag, which lets every phone delete the message.
     if (con) this._send(con, { a: 'got', pre }); else this._delivered(pre)
   }
