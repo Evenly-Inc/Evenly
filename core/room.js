@@ -286,11 +286,13 @@ class Room {
       const d = this._pic(m.h); if (d) give(d)
       else if (!m.on && [...this.of('p')].some(k => this.get(k).ph.includes(m.h))) { con.budget -= 20; con.photos.add(m.h); this.img(m.h, con).then(give) } // those two may not reach each other. One step only, so a question never goes round
     } else if (m.a === 'pic' && c.isHex(m.h, 32)) { if (this.asked.has(m.h) && !this._keepPic(m.h, m.d)) con.bad++ } else if (m.a === 'here' && this.me && Array.isArray(m.t)) { // direct line for a chat
+      if (m.g) con.rcpt = 1
       for (const who in this.S.chats) {
         if (this.keysOf(who).some(k => m.t.includes(this._here(k, con.pk))) && !con.chats.has(who)) { con.chats.add(who); this._announceChats(con); this._resend(false, who); this._photosOut(who); this.save(); this.changed() }
       }
     } else if (m.a === 'mail' && m.r && this.me) { if (c.isHex(m.r.tag, 32) && R.valid(m.r, String(m.r.rm).slice(0, 20), this.now())) this._mail(m.r, con) } else if (m.a === 'got' && c.isHex(m.pre, 32)) this._acked(m.pre)
     else if (m.a === 'photo' && con.chats.has(m.who) && this.me) this._photo(m, con)
+    else if (m.a === 'pgot' && con.chats.has(m.who) && this.me) this._photoGot(m)
   }
 
   /* ---------- the time ---------- */
@@ -966,7 +968,7 @@ class Room {
     for (const [k, d] of this.meets) if (!want.has(k)) { this.meets.delete(k); d.destroy().catch(() => {}) }
   }
 
-  _announceChats (con) { if (!this.me) return; const mine = c.hex(this.swarm.keyPair.publicKey); const t = Object.keys(this.S.chats).filter(w => !this.S.chats[w].end).slice(-200).flatMap(w => this.keysOf(w).map(k => this._here(k, mine))); if (t.length) this._send(con, { a: 'here', t }) }
+  _announceChats (con) { if (!this.me) return; const mine = c.hex(this.swarm.keyPair.publicKey); const t = Object.keys(this.S.chats).filter(w => !this.S.chats[w].end).slice(-200).flatMap(w => this.keysOf(w).map(k => this._here(k, mine))); if (t.length) this._send(con, { a: 'here', t, g: 1 }) } // g: this phone confirms a chat photo when it has it
   direct (who) { for (const con of this.conns) if (con.chats.has(who)) return con; return null }
 
   async _mailOut (who, body) {
@@ -1037,7 +1039,7 @@ class Room {
   }
   // A photo that has not left yet can be taken back.
   unphoto (who, id) {
-    const ch = this.S.chats[who]; const i = ch ? ch.m.findIndex(m => m.w && m.p === id) : -1; if (i < 0) return false
+    const ch = this.S.chats[who]; const i = ch ? ch.m.findIndex(m => m.w && !m.out && m.p === id) : -1; if (i < 0) return false // once it left, it may be there already
     ch.m.splice(i, 1); try { fs.unlinkSync(path.join(this.dir, 'photos', id)) } catch {}
     this.save(); this.changed(); return true
   }
@@ -1045,20 +1047,31 @@ class Room {
     const con = this.direct(who); const ch = this.S.chats[who]; if (!con || !ch || ch.end) return
     for (const m of ch.m) {
       if (!m.w || !m.p) continue
+      if (con.pout?.has(m.p)) continue // sent over this connection already
       let data = null; try { data = this.photoData(m.p) } catch {} // after a backup the photo itself is not here any more
-      if (data) this._send(con, { a: 'photo', who: this.me.id, box: c.lock(this._lockKey(this.keysOf(who)[0], this.me.id, 'photo'), { p: data }) })
-      delete m.w; delete this._saved[who] // otherwise the file of this chat is not written, because no message was added
+      if (data) this._send(con, { a: 'photo', who: this.me.id, box: c.lock(this._lockKey(this.keysOf(who)[0], this.me.id, 'photo'), { p: data, i: m.p }) })
+      // A phone that confirms photos gets it again on the next connection, until it says it has it. An older phone gets it once, as before.
+      if (data && con.rcpt) { (con.pout = con.pout || new Set()).add(m.p); if (!m.out) { m.out = 1; delete this._saved[who] } continue }
+      delete m.w; delete m.out; delete this._saved[who] // otherwise the file of this chat is not written, because no message was added
     }
   }
 
   _keepPhoto (data) { const id = c.hex(c.random(12)); fs.mkdirSync(path.join(this.dir, 'photos'), { recursive: true }); fs.writeFileSync(path.join(this.dir, 'photos', id), data); return id }
   photoData (id) { return c.isHex(id, 12) ? fs.readFileSync(path.join(this.dir, 'photos', id), 'utf8') : null }
 
-  _photo (m) {
+  _photo (m, con) {
     const ch = this.S.chats[m.who]; if (!ch || ch.end || typeof m.box !== 'string' || m.box.length > PHOTO * 1.5) return
     let b = null; for (const k of this.keysOf(m.who)) b = b || c.unlock(this._lockKey(k, m.who, 'photo'), m.box)
     if (!b || typeof b.p !== 'string' || !JPEG.test(b.p) || b.p.length > PHOTO) return
-    ch.m.push({ s: 't', p: this._keepPhoto(b.p), t: this.now() }); ch.un = (ch.un || 0) + 1; this.save(); this.note('photo', m.who); this.changed()
+    const i = c.isHex(b.i, 12) ? b.i : null // the sender's name for this photo, so a second copy is seen as the same one
+    if (!i || !ch.m.some(x => x.s === 't' && x.oi === i)) { ch.m.push({ s: 't', p: this._keepPhoto(b.p), t: this.now(), ...(i ? { oi: i } : {}) }); ch.un = (ch.un || 0) + 1; this.save(true); this.note('photo', m.who); this.changed() }
+    con = con || this.direct(m.who); if (i && con) this._send(con, { a: 'pgot', who: this.me.id, box: c.lock(this._lockKey(this.keysOf(m.who)[0], this.me.id, 'pgot'), { i }) }) // only after it is saved here
+  }
+  _photoGot (m) {
+    const ch = this.S.chats[m.who]; if (!ch || typeof m.box !== 'string' || m.box.length > 500) return
+    let b = null; for (const k of this.keysOf(m.who)) b = b || c.unlock(this._lockKey(k, m.who, 'pgot'), m.box)
+    const x = b && ch.m.find(x => x.s === 'm' && x.w && x.p === b.i); if (!x) return
+    delete x.w; delete x.out; delete this._saved[m.who]; this.save(); this.changed()
   }
 
   // My own no stays until I take it back, so the same people do not return to be passed again. It never leaves this phone.

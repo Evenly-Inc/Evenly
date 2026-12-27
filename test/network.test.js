@@ -66,6 +66,7 @@ async function main () {
   await until('direct', () => Ben.direct(A)); await Ben.say(A, 'Friday at seven?'); await until('msg', () => last(Anna, B) === 'Friday at seven?'); await until('acked', () => !chatOf(Ben, A).m.at(-1).wait)
   await until('no trace', () => ![...Carl.store.keys()].some(k => k[0] === 'm')); ok('chat goes phone to phone and leaves no trace on others')
   Ben.photo(A, 'data:image/jpeg;base64,' + 'A'.repeat(60000)); await until('photo', () => Anna.S.chats[B].m.at(-1).p); ok('a photo goes directly to one phone')
+  await until('confirmed', () => !Ben.S.chats[A].m.at(-1).w); ok('and the sender hears that it is there')
 
   /* both write at the same moment */
   const Ivy = await join('Ivy', 'w', 'm', Eli.now() && Carl); const D = Dov.me.id; const I = Ivy.me.id; await until('ivy', () => see(Dov, I) && see(Ivy, D))
