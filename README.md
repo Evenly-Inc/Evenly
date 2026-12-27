@@ -121,7 +121,7 @@ Choose your team under Signing, connect the iPhone and press Run. No Mac: push t
 
 ## Keep an area alive
 
-Records only exist while some phone holds them. Anyone can leave a spare computer on as a keeper. It has no special powers and cannot read messages:
+Records only exist while some phone holds them. Anyone can leave a spare computer on as a keeper. It has no special powers and cannot read messages. It holds profiles without their photos, and locked messages until they arrive, for 14 days at most:
 
     npm run keeper -- "Town, NL"
 
