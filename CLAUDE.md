@@ -1,6 +1,6 @@
 # Working on Evenly
 
-An app for friends, and for dating if you want it, without a company or a server. Read README.md first.
+A dating app through people you know, without a company or a server. Read README.md first.
 
 ## Rules from the owner
 
@@ -9,7 +9,8 @@ An app for friends, and for dating if you want it, without a company or a server
 - **No central server.**
 - **Nobody gets rich off your dating.** That is how we say it to people: no ads, no selling of data, and nothing to buy that gets you further. People can support development with a small sticker, bought once. It gives no extra features and no better place in the cards. Do not write "nobody makes a profit" or "nobody makes money". See #5 for what has to be solved before the sticker can be built.
 - **A backup may have a password that nobody can recover** (owner, 26 December 2026). Say so plainly on the screen.
-- **Dating is a separate option** with swipe cards. Only people who turned it on see each other.
+- **Evenly is a dating app** (owner, 27 December 2026). We do not try to replace WhatsApp or Signal. Direct connections between friends stay, because they make the network, the cards and the trust better.
+- **Dating is the default, and stays a choice**, with swipe cards. Only people who date see each other. Do not promise that friends can never find out that someone dates: the normal app does not show it, a modified one could.
 - **Distance follows the current friendships** and is worked out again when they change. Offline people keep their place.
 - **It has to stay light on a phone.** Measure with `sim/phone.js` before and after changes to `core/`.
 - **Encryption:** always an old and a new method together (see `core/crypto.js`). No home-made cryptography.

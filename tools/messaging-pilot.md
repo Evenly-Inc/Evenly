@@ -14,7 +14,7 @@ node tools/preview.js 2
    `http://127.0.0.1:4101` in a separate browser session. Each operator uses only
    their own session and keeps it open.
 2. A selects **Create your profile** and **I don’t have one, start a new circle**.
-   Create a fictional adult profile, choose **No, only friends**, and select a
+   Create a fictional adult profile, choose **Not dating now**, and select a
    town from the list. **Amsterdam, NL** is one example.
 3. In **Friends**, A selects **Invite or add** and shares the copied invitation
    privately with B. B selects **Create your profile**, pastes the invitation
