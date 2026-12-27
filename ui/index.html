@@ -917,13 +917,16 @@ const act = {
       o.id = "once";
       o.setAttribute("role", "dialog");
       o.innerHTML = `<img alt="" src="${d}"><p>${sec ? `This photo closes after ${sec} seconds. Then it is gone.` : "This photo opens once. Tap to close it. Then it is gone."}</p>`;
+      let t = 0;
       o.onclick = () => {
+        if (!o.isConnected) return;
+        clearTimeout(t);
         o.remove();
         U.once = null;
         secure(false);
       };
       document.body.appendChild(o);
-      if (sec) setTimeout(o.onclick, sec * 1e3);
+      if (sec) t = setTimeout(o.onclick, sec * 1e3);
     }).catch((e) => toast(e.message));
   },
   usepic() {

@@ -52,6 +52,18 @@ test('a photo for 3 seconds closes by itself', async t => {
   await page.locator('#once').waitFor({ state: 'detached' }); assert.deepEqual(await page.evaluate(() => window.secured), [true, false]); assert.deepEqual(errors, [])
 })
 
+test('a timed photo that was closed by hand does not end the protection of the next photo', async t => {
+  const { page, sent, reply } = await chat(t, [{ s: 't', p: 'aabbccddeeff', o: 1, sec: 2, t: 1 }, { s: 't', p: '112233445566', o: 1, t: 2 }])
+  await page.getByRole('button', { name: 'Photo that opens once, for 2 seconds. Tap to open it.' }).click()
+  await reply({ re: (await sent('once'))[0].id, ok: JPG }); await page.locator('#once').click(); await page.locator('#once').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Photo that opens once. Tap to open it.' }).click()
+  await reply({ re: (await sent('once'))[1].id, ok: JPG }); await page.locator('#once img').waitFor()
+  await page.waitForTimeout(2300)
+  assert.equal(await page.locator('#once').count(), 1, 'the second photo is still open')
+  assert.deepEqual(await page.evaluate(() => window.secured), [true, false, true], 'and screenshots are still blocked')
+  await page.evaluate(() => window.shot()); assert.equal((await sent('shot')).length, 1, 'and a screenshot is still told')
+})
+
 test('an opened photo offers nothing to tap', async t => {
   const { page, errors } = await chat(t, [{ s: 't', p: 'aabbccddeeff', o: 2, t: 1 }])
   await page.getByText('Photo that opened once. It is gone.').waitFor()
