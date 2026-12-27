@@ -72,6 +72,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--main)}
 .dg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;font-size:25px;font-variant-numeric:tabular-nums;letter-spacing:1px;background:var(--tint);border-radius:20px;padding:18px 8px}
 /* the browser part Android 10 came with */
 @supports not (aspect-ratio:1){.pg>*,.ph.more{min-height:140px}}
+#crop{width:min(100%,(90vh - 365px)*.8);min-width:160px;aspect-ratio:4/5;margin:0 auto;border-radius:20px;overflow:hidden;position:relative;touch-action:none;cursor:grab;background:var(--tint);user-select:none;-webkit-user-select:none}#crop:active{cursor:grabbing}#crop img{position:absolute;left:0;top:0;max-width:none;height:auto;transform-origin:0 0;pointer-events:none;-webkit-user-drag:none}
 </style></head><body>
 <main id="find" hidden><div id="top"><b><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path class="l" d="M11.400 20.500C6 16.500 2 13 2 8.600A5.300 5.300 0 0 1 11.400 5.500Z"/><path class="r" d="M12.600 20.500C18 16.500 22 13 22 8.600A5.300 5.300 0 0 0 12.600 5.500Z"/></svg>Evenly</b><span class="row" style="gap:0"><button class="rnd" data-do="undo" id="undo" aria-label="Undo last pass"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a6 6 0 010 12h-3"/></svg></button><button class="rnd" data-do="filters" aria-label="Filters"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg></button></span></div><div id="deck"></div></main>
 <main id="chats" hidden></main><main id="friends" hidden></main><main id="chat" hidden></main><main id="you" hidden></main><main id="join" hidden></main>
@@ -361,6 +362,11 @@ $("dlg").addEventListener("click", (e) => {
 $("dlg").addEventListener("close", () => {
   U.bk = null;
   U.bkpw = "";
+  if (CROP) {
+    URL.revokeObjectURL(CROP.u);
+    CROP = null;
+    put($("dlg"), "");
+  }
 });
 function match(id) {
   const p = S.chats.find((c) => c.id == id).p;
@@ -867,6 +873,17 @@ const act = {
     U.pick = "chat";
     $("file").click();
   },
+  usepic() {
+    const o = CROP;
+    if (!o || !U.ed) return shut();
+    const c = document.createElement("canvas");
+    c.width = Math.round(Math.min(800, o.w));
+    c.height = Math.round(c.width * 5 / 4);
+    c.getContext("2d").drawImage(o.i, o.x, o.y, o.w, o.h, 0, 0, c.width, c.height);
+    U.ed.photos = [...U.ed.photos, jpeg(c, 165e3)].slice(0, 9);
+    shut();
+    render();
+  },
   addpic() {
     U.pick = "me";
     $("file").click();
@@ -1110,6 +1127,67 @@ const act = {
     await tell("erase");
   }
 };
+const jpeg = (c, cap) => {
+  let q = 0.84, d;
+  do {
+    d = c.toDataURL("image/jpeg", q);
+    q -= 0.1;
+  } while (d.length > cap && q > 0.1);
+  return d;
+};
+let CROP = null;
+function crop(i, u) {
+  const W = i.width, H = i.height, r = 4 / 5, w0 = Math.min(W, H * r), lim = (v, a, b) => Math.min(b, Math.max(a, v));
+  let z = 1, cx = W / 2, cy = (H - w0 / r) * 0.35 + w0 / r / 2;
+  sheet(`<div class="g"><h2>Choose what people see</h2><div id="crop" tabindex="0" role="img" aria-label="Your photo. Slide it, or use the arrow keys."><img alt="" src="${u}" draggable="false"></div><p class="s">Slide the photo until it fits.</p><label>Zoom in<input type="range" id="zoom" min="1" max="4" step="0.01" value="1"></label><button class="b w" data-do="usepic">Use this photo</button><button class="link" data-do="shut">Not this one</button></div>`);
+  const f = $("crop"), m = f.firstChild, P = /* @__PURE__ */ new Map(), size = () => w0 / z, draw = () => {
+    const w = size(), h = w / r, k = f.clientWidth / w;
+    cx = lim(cx, w / 2, W - w / 2);
+    cy = lim(cy, h / 2, H - h / 2);
+    m.style.width = W * k + "px";
+    m.style.transform = `translate(${(w / 2 - cx) * k}px,${(h / 2 - cy) * k}px)`;
+    CROP = { i, u, x: cx - w / 2, y: cy - h / 2, w, h };
+  }, zoom = (v) => {
+    z = lim(v, 1, 4);
+    $("zoom").value = z;
+    draw();
+  }, move = (x, y) => {
+    const k = size() / f.clientWidth;
+    cx -= x * k;
+    cy -= y * k;
+    draw();
+  };
+  new ResizeObserver(draw).observe(f);
+  draw();
+  $("zoom").oninput = (e) => zoom(+e.target.value);
+  f.onpointerdown = (e) => {
+    f.setPointerCapture(e.pointerId);
+    P.set(e.pointerId, [e.clientX, e.clientY]);
+  };
+  f.onpointerup = f.onpointercancel = (e) => P.delete(e.pointerId);
+  f.onpointermove = (e) => {
+    const a = P.get(e.pointerId);
+    if (!a) return;
+    const b = [e.clientX, e.clientY];
+    P.set(e.pointerId, b);
+    if (P.size == 1) return move(b[0] - a[0], b[1] - a[1]);
+    const o = [...P].find((p) => p[0] != e.pointerId)[1], d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) || 1;
+    move((b[0] - a[0]) / 2, (b[1] - a[1]) / 2);
+    zoom(z * d(b, o) / d(a, o));
+  };
+  f.onwheel = (e) => {
+    e.preventDefault();
+    zoom(z * Math.exp(-e.deltaY / 300));
+  };
+  f.onkeydown = (e) => {
+    const s = f.clientWidth / 12, k = { ArrowLeft: [s, 0], ArrowRight: [-s, 0], ArrowUp: [0, s], ArrowDown: [0, -s] }[e.key];
+    if (k) move(...k);
+    else if (e.key == "+" || e.key == "=") zoom(z * 1.15);
+    else if (e.key == "-") zoom(z / 1.15);
+    else return;
+    e.preventDefault();
+  };
+}
 const reachText = () => {
   const k = +$("st").value, n = S.within[k - 1];
   $("fl").textContent = (k > 6 ? "Everyone in your circle" : k == 2 ? "Friends of friends" : `Up to ${k} handshakes away`) + `: ${n} ${n == 1 ? "person" : "people"} right now`;
@@ -1194,28 +1272,13 @@ document.addEventListener("change", (e) => {
     i.onload = () => {
       const c = document.createElement("canvas"), g = c.getContext("2d");
       let W = i.width, H = i.height;
-      if (me) {
-        const r = 4 / 5, w = Math.min(W, H * r), h = w / r;
-        c.width = Math.min(800, w);
-        c.height = c.width / r;
-        g.drawImage(i, (W - w) / 2, (H - h) * 0.35, w, h, 0, 0, c.width, c.height);
-      } else {
-        const k = Math.min(1, 900 / Math.max(W, H));
-        c.width = W * k;
-        c.height = H * k;
-        g.drawImage(i, 0, 0, c.width, c.height);
-      }
+      if (me) return crop(i, u);
+      const k = Math.min(1, 900 / Math.max(W, H));
+      c.width = W * k;
+      c.height = H * k;
+      g.drawImage(i, 0, 0, c.width, c.height);
       URL.revokeObjectURL(u);
-      const cap = me ? 165e3 : 38e4;
-      let q = 0.84, d;
-      do {
-        d = c.toDataURL("image/jpeg", q);
-        q -= 0.1;
-      } while (d.length > cap && q > 0.1);
-      if (me) {
-        U.ed.photos = [...U.ed.photos, d].slice(0, 9);
-        render();
-      } else tell("photo", who, d);
+      tell("photo", who, jpeg(c, 38e4));
     };
     i.onerror = () => toast("This phone can’t open that photo.");
     i.src = u;
