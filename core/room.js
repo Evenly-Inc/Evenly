@@ -1069,9 +1069,12 @@ class Room {
     const had = i && ch.m.find(x => x.s === 't' && x.oi === i)
     if (!had) {
       // It only counts, and is only confirmed, when the photo and its place in the chat are really on this phone. If writing fails, nothing stays and the sender tries again.
-      let row = null; try { row = { s: 't', p: this._keepPhoto(b.p), t: this.now(), ...(i ? { oi: i } : {}) }; ch.m.push(row); ch.un = (ch.un || 0) + 1; this.save(true) } catch (e) { if (row) { const at = ch.m.indexOf(row); if (at >= 0) { ch.m.splice(at, 1); ch.un = Math.max(0, ch.un - 1) } try { fs.unlinkSync(path.join(this.dir, 'photos', row.p)) } catch {} } return }
+      let row = null; try { row = { s: 't', p: this._keepPhoto(b.p), t: this.now(), ...(i ? { oi: i } : {}) }; ch.m.push(row); ch.un = (ch.un || 0) + 1; this.save(true) } catch (e) { if (row) { const at = ch.m.indexOf(row); if (at >= 0) { ch.m.splice(at, 1); ch.un = Math.max(0, ch.un - 1) } delete this._saved[m.who]; try { fs.unlinkSync(path.join(this.dir, 'photos', row.p)) } catch {} } return }
       this.note('photo', m.who); this.changed()
-    } else if (!this._hasPhoto(had)) return // the row is here but the photo is not: no confirmation for something this phone does not have
+    } else if (!this._hasPhoto(had)) { // the row is here but the photo is not: put the photo back under the same row, and confirm only when that is written
+      try { fs.mkdirSync(path.join(this.dir, 'photos'), { recursive: true }); fs.writeFileSync(path.join(this.dir, 'photos', had.p), b.p); delete this._saved[m.who]; this.save(true) } catch { return }
+      this.changed()
+    }
     con = con || this.direct(m.who); if (i && con) this._send(con, { a: 'pgot', who: this.me.id, box: c.lock(this._lockKey(this.keysOf(m.who)[0], this.me.id, 'pgot'), { i }) }) // only after it is saved here
   }
   _hasPhoto (row) { return fs.existsSync(path.join(this.dir, 'photos', row.p)) }
