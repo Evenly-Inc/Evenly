@@ -51,7 +51,9 @@ async function main () {
 
   /* friends who get to know each other */
   assert.strictEqual(chatOf(Max, B0).mut, 0); assert.strictEqual(Eli.steps(A), 3); Max.introduce(A, B0); const it = await until('introduced', () => Anna.state().circle.intros[0] && Ben.state().circle.intros[0]); assert.strictEqual(it.n + it.by, 'AnnaMax'); assert(!Anna.S.friends[B0])
-  Ben.meet(A); await rest(1500); assert(!Anna.S.friends[B0] && !Ben.S.friends[A].ok); Anna.meet(B0); await until('they know each other', () => Ben.S.friends[A]?.ok && Anna.S.friends[B0]?.ok); await until('closer together', () => chatOf(Max, B0).mut === 1 && chatOf(Max, A).mut === 1 && Eli.steps(A) === 2); assert.throws(() => Max.introduce(A, B0), /already/); ok('you can introduce two friends: both have to agree, and the group grows closer')
+  Ben.meet(A); await rest(1500); assert(!Anna.S.friends[B0] && !Ben.S.friends[A].ok); Anna.meet(B0); await until('they know each other', () => Ben.S.friends[A]?.ok && Anna.S.friends[B0]?.ok); await until('closer together', () => chatOf(Max, B0).mut === 1 && chatOf(Max, A).mut === 1 && Eli.steps(A) === 2); ok('you can introduce two friends: both have to agree, and the group grows closer')
+  // Max introduces them once more. The answer may not tell him that they know each other already, and nobody notices anything (#216).
+  { const said = (r, who) => r.S.chats[who].m.filter(x => x.s === 'n').at(-1).m; const before = said(Max, A); assert.doesNotThrow(() => Max.introduce(A, B0)); assert.strictEqual(said(Max, A), before); assert.strictEqual(Max.S.chats[A].m.filter(x => x.m === before).length, 2); await until('it arrived', () => !Object.keys(Max.S.chats[A].box).length && !Object.keys(Max.S.chats[B0].box).length); assert(!Anna.S.intros?.[B0] && !Ben.S.intros?.[A] && Anna.S.friends[B0].ok && Ben.S.friends[A].ok); ok('introducing two friends gives the same answer when they already know each other') }
   Ben.unfriend(A); await until('apart', () => !Anna.S.friends[B0] && Eli.steps(A) === 3); delete Ben.S.chats[A]; delete Anna.S.chats[B0]; Ben.changed(); Anna.changed()
 
   /* photos, looks, first messages */
