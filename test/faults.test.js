@@ -48,6 +48,15 @@ async function main () {
   const b2 = make(dir2); l = got(b2); for (const w in b2.S.chats) b2._expect(w); assert.strictEqual(b2.S.chats[who].in, 70)
   b2._mail(mail(40, 'Nr 40'), con); assert.deepStrictEqual(l, ['got']); assert.strictEqual(b2.S.chats[who].m.length, 70); ok('a message that comes again after a restart gets its receipt, and is not shown twice')
 
+  // The disk is full just when a message comes in. Nobody may hear that it arrived before it is kept.
+  const d5 = tmp(); const b5 = make(d5); await b5.signup(prof('Bas'), 'x1', null); b5.S.chats[who] = chat(); b5._expect(who); b5.rm = 'x1'; b5.save(true); const k5 = b5.keysOf(who)[0]
+  const text = { k: 'm', rm: 'x1', t: now, w: 0, tag: R.tagOf(c.hex(b5._pre(k5, who, 0))), box: c.lock(b5._lockKey(k5, who, 0), { t: now, b: { m: 'Only once' } }) }; const said = got(b5); const done = []; b5._delivered = (pre) => done.push(pre)
+  const later = b5.later; let again; b5.later = function (ms, f) { if (ms === 10e3) { again = f; return 1 } return later.call(this, ms, f) }; const write = b5._write; let full = 'chats/'; b5._write = function (f, v) { if (f.startsWith(full)) throw Object.assign(Error('no space left'), { code: 'ENOSPC' }); return write.call(this, f, v) }
+  const onDisk = () => { const f = path.join(d5, 'chats', who); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')).filter(m => m.m === 'Only once').length : 0 }
+  assert.strictEqual(b5.put(text), 'new'); assert.strictEqual(onDisk(), 0); b5._mail(text, con); b5._mail(text, null); assert.deepStrictEqual([said, done], [[], []]); assert(b5.store.has(R.keyOf(text)))
+  full = 'me.json'; again(); assert.deepStrictEqual(done, []); full = '-'; again(); assert.strictEqual(done.length, 1); assert.strictEqual(onDisk(), 1); b5._mail(text, con); assert.deepStrictEqual(said, ['got'])
+  b5.closed = true; const b6 = make(d5); assert.strictEqual(b6.S.chats[who].in, 1); assert.deepStrictEqual(b6.state().chats.find(x => x.id === who).m.map(m => m.m), ['Only once']); ok('with a full disk nobody hears that a message arrived, until it is kept. Then it is there once')
+
   // A phone that passes messages on keeps one back.
   now += DAY; b2._mail(mail(71, 'Nr 71'), con); const chatOf = (r) => r.state().chats.find(x => x.id === who); assert(!chatOf(b2).gap); now += 4 * 60e3; assert.strictEqual(chatOf(b2).gap, 1); assert.strictEqual(chatOf(b2).m.at(-1).m, 'Nr 69'); b2.save(true)
   const b3 = make(dir2); got(b3); b3._expect(who); assert.strictEqual(chatOf(b3).gap, 1); b3._mail(mail(70, 'Nr 70'), con); assert.strictEqual(chatOf(b3).gap, 0); assert.strictEqual(chatOf(b3).m.at(-1).m, 'Nr 71'); ok('the reader hears that an earlier message is still on its way, until it is there')
