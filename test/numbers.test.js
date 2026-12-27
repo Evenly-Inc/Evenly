@@ -15,7 +15,7 @@ async function main () {
   // What they write goes to Mal and on to the other, so in the chat nobody notices.
   const Cas = await make('Cas'); const Dee = await make('Dee'); const cas = await make('Cas'); const dee = await make('Dee'); date(Cas, dee); date(Dee, cas)
   assert.notStrictEqual(Cas.digits(dee.me.id), Dee.digits(cas.me.id)); ok('with someone in between, the numbers differ')
-  Cas.checked(dee.me.id, false); assert(Cas.S.blocked.includes(dee.me.id) && Cas.S.chats[dee.me.id].end); assert.throws(() => Cas.digits(dee.me.id)); ok('saying that they differ blocks them and ends the chat')
+  Cas.checked(dee.me.id, true); assert.strictEqual(row(Cas, dee).sure, 1); Cas.checked(dee.me.id, false); assert.strictEqual(row(Cas, dee).sure, 0); assert(Cas.S.blocked.includes(dee.me.id) && Cas.S.chats[dee.me.id].end); assert.throws(() => Cas.digits(dee.me.id)); ok('saying that they differ blocks them and ends the chat')
 
   Anna._restarted({ pk: B, ck: c.hex(c.random(32)), t: Date.now() + 1 }); assert.strictEqual(row(Anna, Ben).sure, 0); assert(/Compare your numbers again/.test(Anna.S.chats[B].m.at(-1).m)); ok('after a backup was put back, it has to be done again')
   Anna.checked(B, true); Anna._befriend(B); assert(Anna.S.friends[B].sure && !Anna.S.chats[B].sure); assert.strictEqual(row(Anna, Ben).sure, 1); ok('a date who becomes a friend stays checked')
