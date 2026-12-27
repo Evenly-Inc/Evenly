@@ -1128,14 +1128,14 @@ const act = {
   },
   intro() {
     U.two = [];
-    sheet(`<div class="g"><h2>Who should meet?</h2><p>Choose two friends. Both get your introduction and decide for themselves.</p><div class="opts v">${S.chats.filter((c) => c.fr && !c.end).map((c) => `<button data-two="${c.id}" aria-pressed="false">${esc(c.p.n)}</button>`).join("")}</div><button class="b w" id="ing" data-do="doint" disabled>Introduce them</button><button class="link" data-do="shut">Cancel</button></div>`);
+    sheet(`<div class="g"><h2>Who should meet?</h2><p>Choose two friends. If they don’t know each other yet, both get your introduction and decide for themselves.</p><div class="opts v">${S.chats.filter((c) => c.fr && !c.end).map((c) => `<button data-two="${c.id}" aria-pressed="false">${esc(c.p.n)}</button>`).join("")}</div><button class="b w" id="ing" data-do="doint" disabled>Introduce them</button><button class="link" data-do="shut">Cancel</button></div>`);
   },
   async doint() {
     const [a, b] = U.two;
     shut();
     try {
       await ask("introduce", a, b);
-      toast("Introduced. They decide for themselves.");
+      toast("If they don’t know each other yet, they now get your introduction.");
     } catch (e) {
       toast(e.message);
     }

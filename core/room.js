@@ -558,8 +558,8 @@ class Room {
   // other by, so they reach the right person without a code. They are friends once both agree.
   introduce (a, b) {
     if (a === b || !this.S.friends[a]?.ok || !this.S.friends[b]?.ok || !this.S.chats[a] || !this.S.chats[b]) throw Error('Choose two of your friends.')
-    if (this.linkedFriends(a, b)) throw Error('They already know each other.')
-    for (const [to, who] of [[a, b], [b, a]]) { this.S.chats[to].m.push({ s: 'n', m: 'You introduced ' + this.name(who) + '.', t: this.now() }); this._mailOut(to, { k: 'intro', id: who, n: this.name(who), ok: this.S.friends[who].sure ? 1 : 0 }) }
+    // Not refused when they already know each other: that answer would tell me whether they do. Their phones leave it out, see _intro.
+    for (const [to, who] of [[a, b], [b, a]]) { this.S.chats[to].m.push({ s: 'n', m: 'You introduced ' + this.name(who) + ', if they didn’t know each other yet.', t: this.now() }); this._mailOut(to, { k: 'intro', id: who, n: this.name(who), ok: this.S.friends[who].sure ? 1 : 0 }) }
     this.save(); this.changed()
   }
 
