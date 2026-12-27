@@ -1,6 +1,6 @@
 # Working on Evenly
 
-A dating app through people you know, without a company or a server. Read README.md first.
+A dating app through people you know, without a company or a server. Read README.md first, then [docs/architecture.md](docs/architecture.md): which part does what.
 
 ## Rules from the owner
 
