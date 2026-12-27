@@ -4,7 +4,7 @@ d,o=sys.argv[sys.argv.index('--')+1:];fs=sorted(f for f in os.listdir(d) if f.en
 se=s.sequence_editor_create();st=se.strips if hasattr(se,'strips') else se.sequences
 im=st.new_image('b',os.path.join(d,fs[0]),1,1)
 for f in fs[1:]:im.elements.append(f)
-st.new_sound('g',os.path.join(os.path.dirname(os.path.abspath(__file__)),'sound.wav'),2,1)
+st.new_sound('g',os.path.join(os.path.dirname(os.path.abspath(__file__)),os.environ.get('SOUND','sound.wav')),2,1)
 s.frame_start=1;s.frame_end=len(fs);r=s.render;r.fps=30;r.resolution_x=1080;r.resolution_y=1920;r.resolution_percentage=100
 s.view_settings.view_transform='Standard';s.sequencer_colorspace_settings.name='sRGB'
 i=r.image_settings
