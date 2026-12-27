@@ -10,6 +10,7 @@ const R = require('./records')
 const T = require('./trust')
 const { Sync } = require('./sync')
 const { search } = require('./chat-search')
+const { Pics, JPEG } = require('./pics')
 
 const { DAY, PHOTOS, FRIENDS, nightOf } = R
 const WINDOW = 30  // cards handed to the screen at a time, more follow while you swipe
@@ -19,15 +20,12 @@ const NEAR = 8   // friends whose friends I also look for
 const PROOF = 15 // milliseconds of checking at a time
 const FRAME = 4 * 1024 * 1024
 const PHOTO = 400 * 1024 // in a chat
-const PIC = 170 * 1024 // on a profile
 const PIECE = 1024 * 1024 // read and write the storage in parts of this size
 // Whoever passes a message on can not read it, but could tell a warning or an introduction from an ordinary message by its size.
 // So they are all filled up to one of a few sizes. Nearly everything fits in the first.
 const SIZES = [2048, 4096, 8192, 16384, 22000]
 const fill = (o) => { const n = b4a.byteLength(JSON.stringify({ ...o, z: '' })); const to = SIZES.find(x => x >= n); return to ? { ...o, z: ' '.repeat(to - n) } : o }
 const GAP = 3 * 60e3 // messages often arrive in another order for a moment. After this I say that one is missing
-const PIC_SPACE = 80 * 1024 * 1024 // most that other people's photos may take up here
-const JPEG = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/
 
 class Room {
   constructor (opts) {
@@ -52,7 +50,7 @@ class Room {
     this.cl = new Map() // person -> (hello id -> what happened to it)
     this.orphans = new Map() // person -> records that arrived before their profile
     this.letters = new Map() // sealed records for me whose sender is not known yet
-    this.asked = new Map() // photo hash -> waiting requests
+    this.pics = new Pics({ dir: this.dir, store: !this.keeper, lines: () => [...this.conns].filter(x => x.hi), send: (con, m) => this._send(con, m), later: (ms, f) => this.later(ms, f) })
     this.writing = new WeakSet() // what a letter is being made for now: a friend, a first message or a like. Never saved: after a restart it has to be made again
     this.dirty = false
     this.closed = false
@@ -286,7 +284,7 @@ class Room {
       const give = (d) => { con.photos.delete(m.h); if (d && this.conns.has(con) && con.pics <= 200) { con.pics++; this._send(con, { a: 'pic', h: m.h, d }) } }
       const d = this._pic(m.h); if (d) give(d)
       else if (!m.on && [...this.of('p')].some(k => this.get(k).ph.includes(m.h))) { con.budget -= 20; con.photos.add(m.h); this.img(m.h, con).then(give) } // those two may not reach each other. One step only, so a question never goes round
-    } else if (m.a === 'pic' && c.isHex(m.h, 32)) { if (this.asked.has(m.h) && !this._keepPic(m.h, m.d)) con.bad++ } else if (m.a === 'here' && this.me && Array.isArray(m.t)) { // direct line for a chat
+    } else if (m.a === 'pic' && c.isHex(m.h, 32)) { if (this.pics.asked.has(m.h) && !this._keepPic(m.h, m.d)) con.bad++ } else if (m.a === 'here' && this.me && Array.isArray(m.t)) { // direct line for a chat
       if (m.g) con.rcpt = 1; if (m.o) con.once = 1
       for (const who in this.S.chats) {
         if (this.keysOf(who).some(k => m.t.includes(this._here(k, con.pk))) && !con.chats.has(who)) { con.chats.add(who); this._announceChats(con); this._resend(false, who); this._photosOut(who); this._onceOut(who); this.save(); this.changed() }
@@ -1151,31 +1149,15 @@ class Room {
   }
 
   /* ---------- profile photos: shared between phones, checked by their hash ---------- */
-  _pp (h) { return path.join(this.dir, 'pics', h) }
-  _pic (h) { if (this.keeper) return null; try { return fs.readFileSync(this._pp(h), 'utf8') } catch { return null } }
-  _keepPic (h, d) {
-    if (typeof d !== 'string' || d.length > PIC || !JPEG.test(d) || c.hex(c.hash('photo', d)) !== h) return false
-    if (!this.keeper) { fs.mkdirSync(path.join(this.dir, 'pics'), { recursive: true }); fs.writeFileSync(this._pp(h), d) } // a keeper passes a photo on and keeps none
-    for (const done of this.asked.get(h) || []) done(d)
-    this.asked.delete(h); return true
-  }
+  _pic (h) { return this.pics.get(h) }
+  _keepPic (h, d) { return this.pics.keep(h, d) }
+  img (h, con) { return this.pics.find(h, con) }
 
   _ownPhotos (p) {
     if (!p.photos) return p
     const { photos, ...rest } = p
-    rest.ph = [...new Set(photos.slice(0, PHOTOS).map(d => { if (c.isHex(d, 32)) return d; const h = c.hex(c.hash('photo', String(d))); if (!this._keepPic(h, d)) throw Error('That photo could not be used.'); return h }))]
+    rest.ph = [...new Set(photos.slice(0, PHOTOS).map(d => c.isHex(d, 32) ? d : this.pics.add(d)))]
     return rest
-  }
-
-  // From this phone, or from whichever phone nearby has it. con: the line of the phone that wants it, when it is not for me.
-  img (h, con) {
-    if (!c.isHex(h, 32)) return null
-    const d = this._pic(h); if (d) return d
-    return new Promise(resolve => {
-      const all = [...this.conns].filter(x => x.hi && x !== con); push(this.asked, h, resolve)
-      const next = () => { if (!this.asked.has(h)) return; const some = all.splice(0, 3); if (!some.length) { this.later(15000, () => { for (const done of this.asked.get(h) || []) done(null); this.asked.delete(h) }); return } for (const x of some) this._send(x, con ? { a: 'want', h, on: 1 } : { a: 'want', h }); this.later(4000, next) }
-      next()
-    })
   }
 
   // Each phone carries the photos of the people it shows today, so profiles stay visible when their owner is offline.
@@ -1183,16 +1165,15 @@ class Room {
     if (this._carrying || this.closed || this.keeper) return
     this._carrying = true
     try {
-      const mine = new Set(this.S?.profile.ph || []); const used = new Set(mine); const chats = Object.values(this.S?.chats || {}).flatMap(x => x.p?.ph || []); for (const h of chats) used.add(h)
+      const mine = new Set(this.S?.profile.ph || []); const used = new Set(mine)
+      for (const x of Object.values(this.S?.chats || {})) for (const h of x.p?.ph || []) used.add(h)
       for (const k of this.of('p')) for (const h of this.get(k).ph) used.add(h)
-      let size = 0; let have = []; try { have = fs.readdirSync(path.join(this.dir, 'pics')) } catch {}
-      const files = have.map(h => { const s = fs.statSync(this._pp(h)); return { h, s: s.size, t: s.mtimeMs } }).sort((a, b) => b.t - a.t)
-      const space = PIC_SPACE
-      for (const f of files) { size += f.s; if (!mine.has(f.h) && (!used.has(f.h) || size > space)) fs.unlinkSync(this._pp(f.h)) }
+      const kept = this.pics.tidy(mine, used)
       const list = this.me ? this.people().tonight : [...this.of('p')].map(k => this.get(k))
-      const kept = new Set(have)
-      for (const p of list) for (const h of p.ph) { if (this.closed) return; if (kept.has(h)) continue
-        await this.img(h) }
+      for (const p of list) for (const h of p.ph) {
+        if (this.closed) return
+        if (!kept.has(h)) await this.img(h)
+      }
     } catch {} finally { this._carrying = false }
   }
 
