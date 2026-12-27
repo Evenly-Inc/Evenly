@@ -183,6 +183,20 @@ test('the chat says that an earlier message is still on its way', async t => {
   assert.ok(Math.abs((await earlier.boundingBox()).y - top) <= 1, 'whoever reads something older stays there')
 })
 
+test('a photo that waits has its own line right under it, with a way to cancel it', async t => {
+  const { log, append, requested, chat } = await friendChat(t, { width: 390, height: 810 })
+  chat.live = false
+  await append({ p: 'aaaaaaaaaaaa', wait: 1 }, 'm')
+  await append({ m: 'Sent after the photo' }, 'm')
+  const line = log.getByText('Not sent yet. It goes when Bowen Preview is online.')
+  await line.waitFor()
+  assert.equal(await line.count(), 1)
+  const order = await log.locator('p').evaluateAll(all => all.slice(-3).map(p => p.querySelector('img') ? 'photo' : p.innerText.slice(0, 8)))
+  assert.deepEqual(order, ['photo', 'Not sent', 'Sent aft'], 'the line stays under its photo when a message follows')
+  await line.getByRole('button', { name: 'Cancel this photo' }).click()
+  assert.deepEqual((await requested('unphoto', chat.id)).args, [chat.id, 'aaaaaaaaaaaa'])
+})
+
 test('a phone with the wrong time says so on the first screen', async t => {
   const { page, refresh, state } = await friendChat(t, { width: 390, height: 810 })
   await page.getByRole('button', { name: 'Back' }).click()
