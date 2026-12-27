@@ -615,8 +615,10 @@ class Room {
   knownBy (id) { return this.neighbours().filter(f => f !== id && this.linkedFriends(f, id)).length }
 
   // Both phones show the same digits: twelve for each person. Read aloud, they prove that nobody sits in between.
-  digits (who) { if (!this.S.friends[who]) throw Error('You’re not friends yet.'); return [this.me.id, who].sort().map(c.digits).join('') }
-  checked (who, same) { const f = this.S.friends[who]; if (!f) return; if (same) f.sure = this.now(); else return this.block(who); this.save(); this.changed() }
+  // Also with a date: whoever copies two people and passes on what they write has two numbers of their own, so then they differ.
+  _talking (who) { const ch = this.S.chats[who]; return ch && !ch.end ? ch : null }
+  digits (who) { if (!this.S.friends[who] && !this._talking(who)) throw Error('You can compare numbers with someone you chat with.'); return [this.me.id, who].sort().map(c.digits).join('') }
+  checked (who, same) { const f = this.S.friends[who] || this._talking(who); if (!f) return; if (same) f.sure = this.now(); else return this.block(who); this.save(); this.changed() }
 
   // Keep my own chain, so I can show it anywhere, also when the people above me are offline.
   _keepChain () {
@@ -630,7 +632,7 @@ class Room {
 
   /* ---------- friends ---------- */
   _befriend (id) {
-    if (!this.S.friends[id]) { this.S.friends[id] = { t: this.now(), ck: c.hex(c.random(32)) }; this.S.grow = { who: id, t: this.now(), was: this._within().at(this.S.prefs.steps - 1) }; this.save(); this.publishCard(); this.sync.again(true) }
+    if (!this.S.friends[id]) { this.S.friends[id] = { t: this.now(), ck: c.hex(c.random(32)) }; const ch = this._talking(id); if (ch?.sure) { this.S.friends[id].sure = ch.sure; delete ch.sure } this.S.grow = { who: id, t: this.now(), was: this._within().at(this.S.prefs.steps - 1) }; this.save(); this.publishCard(); this.sync.again(true) }
     this._friendLetters()
   }
 
@@ -679,14 +681,14 @@ class Room {
   }
 
   // Someone I chat with put back a backup. Go on with their fresh key, count from the start, and send again what had not
-  // arrived yet. Whoever has the file and the password is that person, so a friend has to be checked again.
+  // arrived yet. Whoever has the file and the password is that person, so they have to be checked again.
   _restarted (m) {
     const who = m.pk; const ch = this.S.chats[who]; if (!ch || ch.end || !(m.t > (ch.re || 0)) || !(m.t <= this.now() + R.SKEW)) return // an old letter must not turn a chat back, also not one from before this chat began. And a date that still has to come would keep every later one out
     const wait = Object.keys(ch.box).map(Number).sort((a, b) => a - b).map(i => [i, ch.box[i].body])
     ch.old = [...(ch.old || []), ...ch.ks]; ch.ks = [m.ck]; ch.in = 0; ch.out = 0; ch.box = {}; ch.re = m.t; ch.rs = 1; delete ch.got; delete ch.gap; delete ch.again
     for (const [t, w] of this.tagWanted) if (w.who === who) this.tagWanted.delete(t)
     this._upto = null // make them again, see _expect
-    const f = this.S.friends[who]; const sure = f?.sure; if (f) delete f.sure
+    const f = this.S.friends[who]; const sure = f?.sure || ch.sure; if (f) delete f.sure; delete ch.sure
     ch.m.push({ s: 'n', m: this.name(who) + ' put back a backup.' + (sure ? ' Compare your numbers again, to be sure it is them.' : ''), t: this.now() })
     const nr = new Map(wait.map(([i], n) => [i, n])); for (const x of ch.m) if (x.i !== undefined) { if (nr.has(x.i)) x.i = nr.get(x.i); else delete x.i }
     this.save(true); this._expect(who); this._meet(who); for (const [, body] of wait) this._mailOut(who, body)
@@ -1334,7 +1336,7 @@ class Room {
       night: nightOf(this.now()), blocked: this.S.blocked.map(id => ({ id, n: this.S.names?.[id] || this.name(id), warned: this.S.warn[id] ? 1 : 0 })), people: P.tonight, eligible: P.eligible, within: P.within, others: [...this.of('p')].filter(k => k.slice(2) !== this.me.id && this.linked(k.slice(2))).length, circle: this.circleState(),
       inbox: Object.values(this.S.inbox).map(h => ({ ...h, p: card(h.a), card: P.tonight.some(p => p.id === h.a) })), // card: their card really comes
       sent: Object.keys(this.S.sent).map(id => ({ id, p: this.S.sent[id].p })),
-      chats: Object.entries(this.S.chats).map(([id, x]) => ({ id, p: card(id), more: Math.max(0, x.m.length - (this._pages?.[id] || PAGE)), m: x.m.slice(-(this._pages?.[id] || PAGE)).map(m => (m.i !== undefined && x.box[m.i]) || m.w ? { ...m, wait: 1 } : m), un: x.un, end: x.end, fr: x.fr, sure: this.S.friends[id]?.sure ? 1 : 0, via: this.S.friends[id]?.via && this.name(this.S.friends[id].via), mut: x.fr && !x.end ? this.knownBy(id) : 0, gap: x.gap && !x.end && this.now() - x.gap > GAP ? 1 : 0, live: !!this.direct(id), t: x.m.at(-1)?.t || x.t })).sort((a, b) => b.t - a.t),
+      chats: Object.entries(this.S.chats).map(([id, x]) => ({ id, p: card(id), more: Math.max(0, x.m.length - (this._pages?.[id] || PAGE)), m: x.m.slice(-(this._pages?.[id] || PAGE)).map(m => (m.i !== undefined && x.box[m.i]) || m.w ? { ...m, wait: 1 } : m), un: x.un, end: x.end, fr: x.fr, sure: this.S.friends[id]?.sure || x.sure ? 1 : 0, via: this.S.friends[id]?.via && this.name(this.S.friends[id].via), mut: x.fr && !x.end ? this.knownBy(id) : 0, gap: x.gap && !x.end && this.now() - x.gap > GAP ? 1 : 0, live: !!this.direct(id), t: x.m.at(-1)?.t || x.t })).sort((a, b) => b.t - a.t),
       facts: { ...f, w: Object.keys(this.S.inbox).length, o: this.openChats(), st: this.startedWeek() }, looks: this.S.looks.filter(x => x[0] > this.now() - 7 * DAY).length, ranks: this.ranks()
     }
   }
