@@ -85,6 +85,8 @@ async function main () {
     await introRow(b, C).getByRole('button', { name: 'Become friends' }).click()
     await until('first acceptance recorded', () =>
       !!birch.room.S.friends[C] && !birch.room.state().circle.intros.some(k => k.id === C))
+    // Cedar's phone must have Birch's letter, or this would only show that nothing arrived yet. It puts the letter aside until Cedar agrees.
+    await until('the letter of Birch at Cedar, put aside', () => { const g = birch.room.S.friends[C].g; return !!g && [...cedar.room.letters.values()].some(r => r.box === g.box) })
     assert(!birch.room.S.friends[C].ok && !cedar.room.S.friends[B]?.ok, 'one-sided acceptance must not establish a friendship')
     assert(cedar.room.state().circle.intros.some(k => k.id === B), 'other friend still has the introduction')
     assert(!chat(birch, C) && !chat(cedar, B), 'one-sided acceptance must not establish a chat')
