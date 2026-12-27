@@ -163,7 +163,7 @@ class Room {
     city = city || this.S.city
     this.rm = String(city)
     this._loadRoom()
-    if (this.keeper) try { fs.rmSync(path.join(this.dir, 'pics'), { recursive: true, force: true }) } catch {} // earlier versions of a keeper stored photos
+    if (this.keeper) try { fs.rmSync(path.join(this.dir, 'pics'), { recursive: true, force: true }) } catch (e) { console.error('Old photos could not be erased. Please delete this folder yourself: ' + path.join(this.dir, 'pics') + ' (' + e.message + ')') } // earlier versions of a keeper stored photos
     if (this.me) for (const v of this.S.chain) this.put(v, null, true, R.TRUST)
     if (this.me) for (const who in this.S.chats) this._expect(who)
     this.swarm = new Hyperswarm({ maxPeers: this.keeper ? 64 : 24, ...this.swarmOpts })
@@ -1126,7 +1126,7 @@ class Room {
 
   /* ---------- profile photos: shared between phones, checked by their hash ---------- */
   _pp (h) { return path.join(this.dir, 'pics', h) }
-  _pic (h) { try { return fs.readFileSync(this._pp(h), 'utf8') } catch { return null } }
+  _pic (h) { if (this.keeper) return null; try { return fs.readFileSync(this._pp(h), 'utf8') } catch { return null } }
   _keepPic (h, d) {
     if (typeof d !== 'string' || d.length > PIC || !JPEG.test(d) || c.hex(c.hash('photo', d)) !== h) return false
     if (!this.keeper) { fs.mkdirSync(path.join(this.dir, 'pics'), { recursive: true }); fs.writeFileSync(this._pp(h), d) } // a keeper passes a photo on and keeps none
