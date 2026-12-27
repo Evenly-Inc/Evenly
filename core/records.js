@@ -36,7 +36,7 @@ const RULES = {
   // card: keys, name and friends. A friendship counts when both cards name the other
   f: (r, _, how) => str(r.n, 24, 1) && Array.isArray(r.fr) && r.fr.length <= FRIENDS && new Set(r.fr).size === r.fr.length && r.fr.every(x => c.isHex(x, 32)) && self(r, how) && signed(r, r.keys, how),
   // someone uses a code: to be let in, or to become friends
-  q: r => c.isHex(r.to, 32) && c.isHex(r.kh, 32) && by(r.by) && c.isHex(r.tag, 32) && c.checkWork(r, BITS.q),
+  q: r => c.isHex(r.to, 32) && c.isHex(r.kh, 32) && by(r.by) && c.isHex(r.tag, 32) && (r.u === undefined || (Number.isInteger(r.u) && r.u > 0 && r.u <= r.t)) && c.checkWork(r, BITS.q), // u: when the code was used, if this was asked again later
   // first message: everyone sees whom it is for (that is the crowd), nobody else sees whom it is from
   h: r => c.isHex(r.to, 32) && str(r.box, 14000, 1500) && c.checkWork(r, BITS.h),
   g: r => c.isHex(r.tag, 32) && sealed(r, 8000) && c.checkWork(r, BITS.g), // like, or a friend's first letter
@@ -46,7 +46,7 @@ const RULES = {
 }
 
 const FIELDS = {
-  p: 'n age g sk want tags job q bio ph rd w pk sig', s: 'o st cl pk sig', v: 'pk keys by who kh n sig', f: 'pk keys by n fr sig', q: 'to kh by tag w', h: 'to box w', g: 'tag hint box w', l: 'tag hint box w', m: 'tag box w', d: 'pre'
+  p: 'n age g sk want tags job q bio ph rd w pk sig', s: 'o st cl pk sig', v: 'pk keys by who kh n sig', f: 'pk keys by n fr sig', q: 'to kh by tag u w', h: 'to box w', g: 'tag hint box w', l: 'tag hint box w', m: 'tag box w', d: 'pre'
 }
 for (const k in FIELDS) FIELDS[k] = new Set(['k', 'rm', 't', ...FIELDS[k].split(' ')])
 const ANYWHERE = new Set(['v', 'q', 'f', 'g']) // not tied to one area

@@ -32,7 +32,7 @@ A dating app for Android and iPhone, to meet people through people you know. The
 The model follows the ideas of [TrustNet](https://github.com/cblgh/trustnet): no global score, trust passes along and fades, and each phone has its own view. Its library is not used, because TrustNet publishes who trusts whom, and warnings here are private.
 
 - **Invitations.** Someone's identity contains the identity of whoever invited them, so nobody can hide or change that. Someone can let in 10 new people, and 10 more every month. Newcomers wait one day before inviting. People only see each other when their chains lead to the same start.
-- **A code only asks.** The one who made it sees who used it and says yes or no. If two people use the same code, both are shown.
+- **A code works once, for 24 hours.** The first one to use it is shown to whoever made it, who says yes or no. Everyone after that reads that the code was used and whom to ask for a new one. After a no the code is dead. What counts is when the code is used: the yes may come later.
 - **Numbers.** Two friends see the same 24 digits, 12 for each identity, slowed down with Argon2id. Reading them to each other in person or on a call shows that nobody sits in between.
 - **Introductions.** You can bring two friends together through your encrypted chats. They get each other's identity from you, and both have to agree. A card shows how many of your friends know someone.
 - **Friends** shorten distances but let nobody in. A friendship counts when both sides signed it.
