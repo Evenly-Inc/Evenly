@@ -918,6 +918,7 @@ class Room {
       this.note('hello', a)
     }
     for (const id in this.S.inbox) if (this.S.inbox[id].t < this.now() - 14 * DAY) delete this.S.inbox[id]
+    for (const id of Object.keys(this.S.inbox)) { const a = this.S.inbox[id]?.a; if (a && this.S.glances[a]) { this.answer(id); this.note('glance', a) } } // a letter that waited from before, from someone you liked: that is a match too
     this.changed(true)
   }
 
