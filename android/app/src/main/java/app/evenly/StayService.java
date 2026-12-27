@@ -16,10 +16,7 @@ public class StayService extends Service {
     if (on) c.startForegroundService(i); else c.stopService(i);
   }
 
-  // Only when it is not running yet. Starting it again puts the line of Android up as if it were new: it jumps to the top, and
-  // comes back when someone swiped it away. That happened every time the app opened.
-  private static boolean running;
-  static void again(Context c) { if (!running && choice(c).getBoolean("on", false)) c.startForegroundService(new Intent(c, StayService.class)); }
+  static void again(Context c) { if (choice(c).getBoolean("on", false)) c.startForegroundService(new Intent(c, StayService.class)); }
 
   // The small picture in the status bar. Someone may not want a heart there, so it is their choice: one for matches, and
   // one for messages and the rest. Kept here, because notifications are also made when there is no screen.
@@ -34,9 +31,7 @@ public class StayService extends Service {
 
   static void icon(Context c, boolean match, String name) {
     c.getSharedPreferences("notice", Context.MODE_PRIVATE).edit().putString(match ? "match" : "message", name).apply();
-    // The line that says you are connected gets the new picture too, unless someone swiped it away.
-    NotificationManager m = c.getSystemService(NotificationManager.class);
-    if (running) for (android.service.notification.StatusBarNotification s : m.getActiveNotifications()) if (s.getId() == 1) m.notify(1, line(c));
+    again(c);
   }
 
   /** The phone restarted or the app was updated: connect again if that was switched on. */
@@ -85,24 +80,13 @@ public class StayService extends Service {
     channels(c).notify(text.hashCode(), new Notification.Builder(c, channel).setSmallIcon(icon(c, channel.equals("matches"))).setContentTitle("Evenly").setContentText(text).setContentIntent(open(c)).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).build());
   }
 
-  // Android wants this line as long as the app stays connected in the background. It is no news, so it carries no time and
-  // makes no sound.
-  private static Notification line(Context c) {
-    return new Notification.Builder(c, connected(channels(c))).setSmallIcon(icon(c, false)).setContentTitle("Staying connected").setContentText("So you hear about matches and messages.").setContentIntent(open(c)).setOngoing(true).setShowWhen(false).setOnlyAlertOnce(true).build();
-  }
-
-  /** The screen of Android where only this line can be switched off. The rest still comes in. */
-  static Intent hide(Context c) {
-    return new Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.getPackageName()).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, connected(channels(c)));
-  }
-
   @Override public int onStartCommand(Intent i, int flags, int id) {
-    Notification n = line(this); running = true;
+    Notification n = new Notification.Builder(this, connected(channels(this))).setSmallIcon(icon(this, false)).setContentTitle("Connected to people nearby").setContentText("You’ll hear about matches and messages.").setContentIntent(open(this)).setOngoing(true).build();
     if (android.os.Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); else startForeground(1, n);
     Core.get(this).staying(true);
     return START_STICKY;
   }
 
-  @Override public void onDestroy() { running = false; Core.get(this).staying(false); super.onDestroy(); }
+  @Override public void onDestroy() { Core.get(this).staying(false); super.onDestroy(); }
   @Override public IBinder onBind(Intent i) { return null; }
 }

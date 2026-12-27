@@ -60,7 +60,7 @@ jobs:
     needs: changed
     if: needs.changed.outputs.go == 'true' && contains(fromJSON('["everything", "android"]'), inputs.what || 'everything')
     uses: ./.github/workflows/emulator.yml
-    with: { api: "29" }
+    with: { api: "37.0" }
   internet:
     needs: changed
     if: needs.changed.outputs.go == 'true' && contains(fromJSON('["everything", "internet"]'), inputs.what || 'everything')
