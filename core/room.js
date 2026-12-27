@@ -1276,7 +1276,7 @@ class Room {
     const wrote = new Map(Object.values(this.S.inbox).map(h => [h.a, h])) // they answered your question: their card comes first, with the answer on it
     if (!this.inside()) return { eligible: 0, tonight: [], within: [] }
     const far = this.S.prefs.steps || 6; const within = Array(7).fill(0) // how many people each distance would show
-    const shade = this.shade()
+    const shade = this.shade(); const part = this.shares().s
     if (this._draws?.n !== night) this._draws = { n: night, m: new Map() }
     for (const k of this.of('p')) {
       const r = this.get(k); if (r.pk === this.me.id) continue
@@ -1291,11 +1291,13 @@ class Room {
       const share = both / Math.sqrt(Math.max(1, r.tags.length) * Math.max(1, me.tags.length)) // ticking every interest does not help
       const fit = Math.min(1, 0.3 + share * 0.6 + (r.want === me.want ? 0.2 : 0))
       // Today's order. Who fits comes earlier, who is already busy later, so attention spreads without forbidding anything.
-      // The seed is the same on both phones, so if you see them they probably see you.
+      // Then the way to them counts, see T.chance. The seed is the same on both phones, so if you see them they often see you.
       let seed = this._draws.m.get(r.pk)
       if (seed === undefined) this._draws.m.set(r.pk, seed = parseInt(c.hex(c.hash('draw', String(night), ...[r.pk, this.me.id].sort()).subarray(0, 6)), 16) / 2 ** 48)
-      out.push({ id: r.pk, n: r.n, age: r.age, g: r.g, want: r.want, tags: r.tags, job: r.job, q: r.q, bio: r.bio, ph: r.ph, ...f, fit, warned: (shade.base.get(r.pk) || 0) >= 0.25, steps, branch: this.branch(r.pk), ...(ans ? { ans: ans.m, aid: ans.id, at: ans.t } : {}), draw: ans ? 2 : Math.pow(seed, 1 / ((0.4 + fit) / (1 + f.w / 3 + f.o / 6))) * (1 - (shade.reach.get(r.pk) || 0)) })
+      out.push({ id: r.pk, n: r.n, age: r.age, g: r.g, want: r.want, tags: r.tags, job: r.job, q: r.q, bio: r.bio, ph: r.ph, ...f, fit, warned: (shade.base.get(r.pk) || 0) >= 0.25, steps, branch: this.branch(r.pk), ...(ans ? { ans: ans.m, aid: ans.id, at: ans.t } : {}), draw: { seed: seed || 2 ** -48, w: (0.4 + fit) / (1 + f.w / 3 + f.o / 6), part: part.get(r.pk) || 0 } })
     }
+    const chance = T.chance(out.map(p => p.draw.part)) // the logarithm of what it was: a number this small would become 0
+    for (const p of out) p.draw = Math.log(p.draw.seed) / (p.draw.w * chance(p.draw.part)) + Math.log(1 - (shade.reach.get(p.id) || 0))
     const eligible = out.length
     // People who answered come first, and take turns per branch: one from each, then the next. So a pile of fakes under one person can not push everyone else back.
     const turn = new Map(); for (const p of out.filter(p => p.ans).sort((a, b) => a.at - b.at)) { const n = turn.get(p.branch) || 0; turn.set(p.branch, n + 1); p.draw = 2 + 1 / (1 + n) + 1e-3 / (1 + p.at / 1e12) }
