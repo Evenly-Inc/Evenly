@@ -58,6 +58,14 @@ async function main () {
   const hi = (t, text) => cy.put({ k: 'h', rm: 'x1', t: now, w: 0, to: cy.me.id, box: c.seal(c.sign({ k: 'hello', pk: w1.id, to: cy.me.id, m: text, ck: c.hex(c.random(32)), t }, w1), cy.me.keys) })
   hi(now - 20 * DAY, 'Long ago'); cy._readInbox(); assert.strictEqual(Object.keys(cy.S.inbox).length, 0); hi(now - 10 * DAY, 'Last week'); cy._readInbox(); assert.deepStrictEqual(Object.values(cy.S.inbox).map(h => h.m), ['Last week']); ok('a first message that expired does not come back as a new one')
 
+  // A photo waited, the app starts again, and the other phone is there before anything was saved.
+  const d1 = tmp(); const p1 = make(d1); await p1.signup(prof('Pia'), 'x1', null); const w2 = 'ab'.repeat(32); p1._startChat(w2, [{ s: 'n', m: 'x' }], ['cd'.repeat(32)], 1); p1.photo(w2, 'data:image/jpeg;base64,' + Buffer.from('x').toString('base64')); p1.save(true); p1.closed = true
+  const p2 = make(d1); const line = { stream: {}, budget: 100, chats: new Set(), pk: 'aa'.repeat(32) }; const went = []; p2._send = (_, m) => went.push(m.a); p2._resend = () => {}; p2.swarm = { keyPair: { publicKey: Buffer.alloc(32) } }; p2.conns.add(line)
+  p2._message(line, { a: 'here', g: 1, t: p2.keysOf(w2).map(k => p2._here(k, line.pk)) }); assert(went.includes('photo')); p2.conns.delete(line); p2.swarm = null; ok('a photo that waited also goes when the other phone is there right after the app started')
+
+  // One request to become friends ends and another one begins: as many names as before, but not the same ones.
+  const s1 = '11'.repeat(32); const s2 = '22'.repeat(32); p2.S.adds = [{ to: s1, t: now }]; p2.save(); assert(p2.sync.names().has(s1.slice(0, 12))); p2.S.adds = [{ to: s2, t: now }]; p2.save(); assert(p2.sync.names().has(s2.slice(0, 12)) && !p2.sync.names().has(s1.slice(0, 12))); ok('whom I know is worked out again when somebody takes the place of another')
+
   for (const r of all) r.closed = true; await rest(50); for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); console.log('faults: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })

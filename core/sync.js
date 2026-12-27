@@ -91,7 +91,13 @@ class Sync {
   }
   spare (id) { return this.count < this.max && !(id && this.far.has(id)) ? 1 : 0 }
 
-  names () { const S = this.room.S; if (!S) return new Set(); const asks = S.invites.flatMap(i => i.asks || []).map(a => a.who); const int = Object.keys(S.intros || {}); const n = int.length + Object.keys(S.friends).length + Object.keys(S.chats).length + S.adds.length + asks.length; if (this._n !== n || !this._names) { this._n = n; this._names = new Set([S.by, ...Object.keys(S.friends), ...Object.keys(S.chats), ...S.adds.map(a => a.to), ...asks, ...int].filter(Boolean).map(short)) } return this._names }
+  // Everyone I have something to do with, in short. Made once, and again after something was saved.
+  names () {
+    if (this._names) return this._names
+    const S = this.room.S; if (!S) return new Set()
+    const asks = S.invites.flatMap(i => i.asks || []).map(a => a.who)
+    return (this._names = new Set([S.by, ...Object.keys(S.friends), ...Object.keys(S.chats), ...S.adds.map(a => a.to), ...asks, ...Object.keys(S.intros || {})].filter(Boolean).map(short)))
+  }
 
   // Waiting letters and messages for others. A full phone keeps its own random choice of them: if every phone kept the same
   // ones, the rest would be nowhere. What I sent stays until it arrived, and so does what is for me. Of the rest that is not

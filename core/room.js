@@ -27,6 +27,7 @@ const SIZES = [2048, 4096, 8192, 16384, 22000]
 const fill = (o) => { const n = b4a.byteLength(JSON.stringify({ ...o, z: '' })); const to = SIZES.find(x => x >= n); return to ? { ...o, z: ' '.repeat(to - n) } : o }
 const GAP = 3 * 60e3 // messages often arrive in another order for a moment. After this I say that one is missing
 const PIC_SPACE = 80 * 1024 * 1024 // most that other people's photos may take up here
+const KEPT = new Set(['p', 's', 'v', 'f', 'x']) // about people. The rest are letters
 const JPEG = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/
 
 class Room {
@@ -55,6 +56,7 @@ class Room {
     this.asked = new Map() // photo hash -> waiting requests
     this.writing = new WeakSet() // what a letter is being made for now: a friend, a first message or a like. Never saved: after a restart it has to be made again
     this.dirty = false
+    this._saved = {} // chat -> how many of its messages are on disk
     this.closed = false
     this.timers = new Set()
     fs.mkdirSync(this.dir, { recursive: true })
@@ -69,10 +71,11 @@ class Room {
   _write (f, v) { const p = path.join(this.dir, f); fs.writeFileSync(p + '.tmp', JSON.stringify(v)); fs.renameSync(p + '.tmp', p) }
   // Small changes are gathered for a moment. What must not be lost is written at once.
   save (now) {
+    this.sync._names = null // whom I know may have changed
     if (!now) { if (!this._saving && this.S) this._saving = this.later(400, () => this.save(true)); return }
     if (this._saving) { clearTimeout(this._saving); this._saving = null }
     if (!this.S) return
-    const chats = {}; this._saved = this._saved || {} // messages have a file per chat, written when something was added
+    const chats = {} // messages have a file per chat, written when something was added
     for (const id in this.S.chats) { const { m, ...x } = this.S.chats[id]; chats[id] = x; if (this._saved[id] !== m.length) { fs.mkdirSync(path.join(this.dir, 'chats'), { recursive: true }); this._write('chats/' + id, m); this._saved[id] = m.length } }
     this._write('me.json', { ...this.S, chats })
   }
@@ -114,6 +117,7 @@ class Room {
     const ring = new Map(); this._wrote = new Set(); this._lines = 0
     for (const l of this._read('room.log')) {
       let x; try { x = JSON.parse(l) } catch { continue }
+      if (!x?.h && !x?.r) continue // damaged
       this._lines++
       if (x.h) { if (c.keyHash(x.keys) === x.h) { ring.set(x.h, x.keys); this._wrote.add(x.h) } continue }
       if (x.r.keys) x.r.keys = ring.get(x.r.keys)
@@ -386,7 +390,9 @@ class Room {
     if (r.k === 'x') for (const k of ['p:', 's:']) this._drop(k + r.pk)
     if (!quiet) this.sync.announce(key, e, from)
     if (this.me && r.pk === this.me.id && (r.k === 'f' || r.k === 'v')) this._mine(r, from)
-    if (this.me) this._react(r, id, quiet)
+    // It is stored already. If reading it went wrong and that came out here, every start would stumble over it again, and this
+    // phone would never get on the network any more. So a letter that can not be read goes.
+    if (this.me) try { this._react(r, id, quiet) } catch (e) { this.emit('error', String(e?.stack || e)); if (!KEPT.has(r.k)) { this._drop(key); return 'bad' } }
     if (r.k === 'f' && this.orphans.has(r.pk)) { const o = this.orphans.get(r.pk); this.orphans.delete(r.pk); for (const k of ['p', 's']) if (o[k]) this.put(o[k], from, quiet, how) }
     if (!quiet) this.changed(!!from)
     return 'new'
@@ -526,7 +532,7 @@ class Room {
     const who = c.idFrom(q.kh, q.by); if (who === this.me.id || this.S.blocked.includes(who) || i.who === who || this.S.friends[who]?.ok) return
     if (i.who) return
     i.asks = i.asks || []; if (i.asks.some(a => a.who === who) || i.asks.length >= 5) return
-    i.asks.push({ who, kh: q.kh, nw: q.by === this.me.id && !this.S.invites.some(x => x.v?.who === who) ? 1 : 0, t: this.now() }); this.sync._names = null; this.save(); this.changed()
+    i.asks.push({ who, kh: q.kh, nw: q.by === this.me.id && !this.S.invites.some(x => x.v?.who === who) ? 1 : 0, t: this.now() }); this.save(); this.changed()
     this.later(1500, () => { if (i.asks?.some(a => a.who === who)) this.note('knock', who) }) // their name is still on its way
   }
 
@@ -557,7 +563,7 @@ class Room {
   _intro (from, b) {
     if (!this.S.friends[from] || !c.isHex(b.id, 32) || typeof b.n !== 'string' || b.id === this.me.id || this.S.friends[b.id] || this.S.blocked.includes(b.id)) return
     this.S.intros = this.S.intros || {}; if (Object.keys(this.S.intros).length >= 300) return
-    this.S.intros[b.id] = { n: b.n.slice(0, 24), by: from, ok: b.ok ? 1 : 0, t: this.now() }; this.sync._names = null; this.sync.scan(); this.save(); this.note('intro', from, { other: b.n.slice(0, 24) }); this.changed()
+    this.S.intros[b.id] = { n: b.n.slice(0, 24), by: from, ok: b.ok ? 1 : 0, t: this.now() }; this.sync.scan(); this.save(); this.note('intro', from, { other: b.n.slice(0, 24) }); this.changed()
   }
 
   meet (id) { const i = this.S.intros?.[id]; if (!i) return; delete this.S.intros[id]; this.S.adds = this.S.adds.filter(a => a.to !== id); this._befriend(id); Object.assign(this.S.friends[id], { n: i.n, via: i.by }); this.save(); this._letters(); this.changed() }
@@ -724,8 +730,9 @@ class Room {
   _letter (r, id) {
     if (r.hint !== c.hint(this.me.id, nightOf(r.t))) return
     const m = c.unseal(r.box, this.me); if (!m) return
+    const fits = c.isHex(m.pre, 32) && R.tagOf(m.pre) === r.tag // whoever wrote this decides what is in it, so look before using it
     if (r.k === 'l') {
-      if (R.tagOf(m.pre || '') !== r.tag) return
+      if (!fits) return
       this.S.looks.push([r.t, id]); this.S.looks = this.S.looks.filter(x => x[0] > this.now() - 7 * DAY); this.save(); this._delivered(m.pre); return
     }
     if (m.to !== this.me.id || !c.isHex(m.pk, 32) || !['like', 'friend', 'again'].includes(m.k)) return
@@ -734,7 +741,7 @@ class Room {
     if (m.k === 'friend' && !this.S.friends[m.pk] && (this.S.intros?.[m.pk] || !this.S.adds.some(a => a.to === m.pk))) { this._aside(id, r); return }
     const keys = this.keysFor(m.pk)
     if (!keys) { this._aside(id, r); return }
-    if (!c.verify(m, keys) || !c.isHex(m.ck, 32) || R.tagOf(m.pre || '') !== r.tag || this.S.blocked.includes(m.pk)) return
+    if (!c.verify(m, keys) || !c.isHex(m.ck, 32) || !fits || this.S.blocked.includes(m.pk)) return
     if (m.k === 'like') { this.S.liked[m.pk] = { t: r.t, ck: m.ck }; this.save(); this._delivered(m.pre); this._checkGlance(m.pk); return }
     if (m.k === 'again') { if (this._early(m)) return; this._delivered(m.pre); return this._restarted(m) } // from a phone whose time was wrong. It sends another one
     this.S.adds = this.S.adds.filter(a => a.to !== m.pk); this._befriend(m.pk); const f = this.S.friends[m.pk]; this._delivered(m.pre)
