@@ -1,0 +1,39 @@
+name: Temporary private Android canary
+# The real Android app on a test phone: join a friend, chat, restart the phone, and get a message in the background.
+# Other workflows start this one: the merge queue (checks.yml), a label or by hand (apps.yml), and every night (nightly.yml).
+on:
+  push:
+    branches: [qa/private-android-canary-9604c43]
+permissions: { contents: read }
+jobs:
+  test:
+    name: Android 37.0
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          # Gradle and what it downloads, as saved by the build of main
+          cache: gradle
+          cache-read-only: true
+          cache-dependency-path: "android/**/*.gradle\nandroid/gradle.properties\nandroid/gradle/wrapper/gradle-wrapper.properties"
+          cache-jdk: false # already on the machine
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      # The app for the test phone. It is not kept.
+      - run: cd android && ./gradlew -q assembleDebug -Pabi=x86_64
+      # The test phone wants 7.4 GB. The machines for private repositories have about 6 GB free, so large tools we do not use go first.
+      - name: Make room for the test phone
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/powershell /usr/local/share/chromium /usr/local/lib/android/sdk/ndk
+          FREE=$(df --output=avail -BM "$HOME" | tail -1 | tr -dc 0-9); echo "$FREE MB free"
+          # The phone and its system image come after this, together about 10 GB
+          [ "$FREE" -ge 12000 ] || { echo "::error::Only $FREE MB free, too little for the test phone"; sudo du -xh -d3 / 2>/dev/null | sort -rh | head -40; exit 1; }
+      - name: Let the emulator use the processor directly
+        run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with: { api-level: "37.0", target: google_apis, arch: x86_64, profile: pixel_6, disable-animations: true, script: "test/private-android-canary.sh" }
