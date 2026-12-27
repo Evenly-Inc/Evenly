@@ -907,6 +907,7 @@ class Room {
         bad(); continue
       }
       if (!this.shown(a) || this.S.chats[a] || this.S.no[a]) { this._closeHello(id, 'n'); continue }
+      const theirs = this.get('p:' + a); if (theirs && (!wants(this.S.profile.sk, theirs.g) || !wants(theirs.sk, this.S.profile.g))) { this._closeHello(id, 'n'); continue } // their card would never come, so they hear it now and do not wait
       if (this.S.sent[a] && !this.S.sent[a].id) continue // mine is still being made, and they need it too
       if (this.S.sent[a]) { // you both said hello
         const mine = this.S.sent[a]; delete this.S.sent[a]
@@ -1230,8 +1231,9 @@ class Room {
     if (this._draws?.n !== night) this._draws = { n: night, m: new Map() }
     for (const k of this.of('p')) {
       const r = this.get(k); if (r.pk === this.me.id) continue
-      if (!this.shown(r.pk) || this.S.hidden[r.pk] || this.S.chats[r.pk] || this.S.sent[r.pk] || this.S.friends[r.pk] || this.S.glances[r.pk] || this.S.skipped?.[r.pk] || (this.S.passed[r.pk] || 0) > this.now() - 14 * DAY || this.S.chats[r.pk]?.end) continue
-      const ans = wrote.get(r.pk) // someone who answered you is shown, also outside the ages and the distance you chose: you decide on the card
+      if (!this.shown(r.pk) || this.S.hidden[r.pk] || this.S.chats[r.pk] || this.S.sent[r.pk] || this.S.friends[r.pk] || this.S.glances[r.pk] || this.S.chats[r.pk]?.end) continue
+      const ans = wrote.get(r.pk); if (!ans && (this.S.skipped?.[r.pk] || (this.S.passed[r.pk] || 0) > this.now() - 14 * DAY)) continue // an answer is something new, so it brings a card you passed back once
+      // someone who answered you is shown, also outside the ages and the distance you chose: you decide on the card
       if (!wants(me.sk, r.g) || !wants(r.sk, me.g) || (!ans && (r.age < this.S.prefs.min || r.age > this.S.prefs.max))) continue
       const steps = this.steps(r.pk); if (!ans && steps > r.rd && r.rd < 7) continue // they are looking closer to home
       for (let i = Math.min(steps, 7); i <= 7; i++) within[i - 1]++
@@ -1243,9 +1245,11 @@ class Room {
       // The seed is the same on both phones, so if you see them they probably see you.
       let seed = this._draws.m.get(r.pk)
       if (seed === undefined) this._draws.m.set(r.pk, seed = parseInt(c.hex(c.hash('draw', String(night), ...[r.pk, this.me.id].sort()).subarray(0, 6)), 16) / 2 ** 48)
-      out.push({ id: r.pk, n: r.n, age: r.age, g: r.g, want: r.want, tags: r.tags, job: r.job, q: r.q, bio: r.bio, ph: r.ph, ...f, fit, warned: (shade.base.get(r.pk) || 0) >= 0.25, steps, branch: this.branch(r.pk), ...(ans ? { ans: ans.m, aid: ans.id } : {}), draw: ans ? 2 : Math.pow(seed, 1 / ((0.4 + fit) / (1 + f.w / 3 + f.o / 6))) * (1 - (shade.reach.get(r.pk) || 0)) })
+      out.push({ id: r.pk, n: r.n, age: r.age, g: r.g, want: r.want, tags: r.tags, job: r.job, q: r.q, bio: r.bio, ph: r.ph, ...f, fit, warned: (shade.base.get(r.pk) || 0) >= 0.25, steps, branch: this.branch(r.pk), ...(ans ? { ans: ans.m, aid: ans.id, at: ans.t } : {}), draw: ans ? 2 : Math.pow(seed, 1 / ((0.4 + fit) / (1 + f.w / 3 + f.o / 6))) * (1 - (shade.reach.get(r.pk) || 0)) })
     }
     const eligible = out.length
+    // People who answered come first, and take turns per branch: one from each, then the next. So a pile of fakes under one person can not push everyone else back.
+    const turn = new Map(); for (const p of out.filter(p => p.ans).sort((a, b) => a.at - b.at)) { const n = turn.get(p.branch) || 0; turn.set(p.branch, n + 1); p.draw = 2 + 1 / (1 + n) + 1e-3 / (1 + p.at / 1e12) }
     // No branch gets more than a third of the day while others are waiting, so a pile of fakes under one person stays small.
     const count = new Map(); const later = []; const first = []
     for (const p of out.sort((a, b) => b.draw - a.draw)) { const n = (count.get(p.branch) || 0) + 1; count.set(p.branch, n); (p.ans || n <= WINDOW / 3 ? first : later).push(p) }
@@ -1288,7 +1292,7 @@ class Room {
       back: this.S.restored ? { lost: (this.S.lost || []).map(id => ({ id, n: this.name(id), ph: this.get('p:' + id)?.ph || [] })), wait: this.unsure() ? 1 : 0 } : null, // after a backup: friends to add again, and whether letting new people in still has to wait
       passed: Object.keys(this.S.skipped || {}).filter(id => this.get('p:' + id) && this.shown(id) && !this.S.chats[id]).sort((a, b) => this.S.skipped[b] - this.S.skipped[a]).slice(0, 200).map(id => { const p = this.get('p:' + id); return { id, n: p.n, age: p.age, ph: p.ph } }),
       night: nightOf(this.now()), blocked: this.S.blocked.map(id => ({ id, n: this.S.names?.[id] || this.name(id), warned: this.S.warn[id] ? 1 : 0 })), people: P.tonight, eligible: P.eligible, within: P.within, others: [...this.of('p')].filter(k => k.slice(2) !== this.me.id && this.linked(k.slice(2))).length, circle: this.circleState(),
-      inbox: Object.values(this.S.inbox).map(h => ({ ...h, p: card(h.a) })),
+      inbox: Object.values(this.S.inbox).map(h => ({ ...h, p: card(h.a), card: P.tonight.some(p => p.id === h.a) })), // card: their card really comes
       sent: Object.keys(this.S.sent).map(id => ({ id, p: this.S.sent[id].p })),
       chats: Object.entries(this.S.chats).map(([id, x]) => ({ id, p: card(id), more: Math.max(0, x.m.length - (this._pages?.[id] || PAGE)), m: x.m.slice(-(this._pages?.[id] || PAGE)).map(m => (m.i !== undefined && x.box[m.i]) || m.w ? { ...m, wait: 1 } : m), un: x.un, end: x.end, fr: x.fr, sure: this.S.friends[id]?.sure ? 1 : 0, via: this.S.friends[id]?.via && this.name(this.S.friends[id].via), mut: x.fr && !x.end ? this.knownBy(id) : 0, gap: x.gap && !x.end && this.now() - x.gap > GAP ? 1 : 0, live: !!this.direct(id), t: x.m.at(-1)?.t || x.t })).sort((a, b) => b.t - a.t),
       facts: { ...f, w: Object.keys(this.S.inbox).length, o: this.openChats(), st: this.startedWeek() }, looks: this.S.looks.filter(x => x[0] > this.now() - 7 * DAY).length, ranks: this.ranks()

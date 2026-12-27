@@ -179,6 +179,7 @@ function put(el, html) {
   }
 }
 const passed = () => `${S.passed.map((p) => `<div class="it">${av(p)}<div style="flex:1"><h3>${esc(p.n)}, ${p.age}</h3></div><button class="link" data-do="again" data-i="${p.id}" style="color:var(--main)">Show again</button></div>`).join("")}<p class="s">They stay off your cards until you choose Show again. Nobody else sees this list.</p>`;
+const ans = () => S.inbox.filter((h) => h.card).length;
 function onceOr(m) {
   if (!m.o || m.wait) return im(m.p, "photoData");
   if (m.s == "m") return m.o == 2 ? "Photo that opens once. Opened." : "Photo that opens once. Not opened yet.";
@@ -395,8 +396,8 @@ function match(id) {
 const wrote = (c) => c.m.some((m) => m.s != "n");
 function chats() {
   const on = S.chats.filter((c) => !c.end && !c.fr), old = S.chats.filter((c) => c.end), fresh = on.filter((c) => !wrote(c)), talk = S.chats.filter((c) => !c.end && wrote(c)), n = talk.length;
-  put($("chats"), `<h1>Chats</h1>${clock()}${fresh.length ? `<section><h2>New matches</h2><div class="fresh">${fresh.map((c) => `<button id="c-${c.id}" data-do="chat" data-i="${c.id}"><span class="ring">${av(c.p)}</span><span>${esc(c.p.n)}</span></button>`).join("")}</div></section>` : ""}${S.inbox.length ? `<section><h2>Answers to your question</h2><p>${S.inbox.length == 1 ? "One person" : S.inbox.length + " people"} answered your question. Their card${S.inbox.length == 1 ? " comes" : "s come"} first in Dating, with the answer on it. Like them or write back, and you can chat.</p><button class="b" data-do="tofind">Look at ${S.inbox.length == 1 ? "the card" : "the cards"}</button></section>` : ""}
- <section><h2>Your chats</h2>${n ? talk.map(li).join("") : `<p class="s">${fresh.length ? "Pick a new match and say something." : S.inbox.length ? "Someone answered your question. Look at their card in Dating." : S.me.sk == "x" ? "When you or a friend writes, the chat appears here." : "When you or a friend writes, or you and someone like each other, the chat appears here."}</p>`}</section>
+  put($("chats"), `<h1>Chats</h1>${clock()}${fresh.length ? `<section><h2>New matches</h2><div class="fresh">${fresh.map((c) => `<button id="c-${c.id}" data-do="chat" data-i="${c.id}"><span class="ring">${av(c.p)}</span><span>${esc(c.p.n)}</span></button>`).join("")}</div></section>` : ""}${ans() ? `<section><h2>Answers to your question</h2><p>${ans() == 1 ? "One person" : ans() + " people"} answered your question. Their card${ans() == 1 ? " comes" : "s come"} first in Dating, with the answer on it. Like them or write back, and you can chat.</p><button class="b" data-do="tofind">Look at ${ans() == 1 ? "the card" : "the cards"}</button></section>` : ""}
+ <section><h2>Your chats</h2>${n ? talk.map(li).join("") : `<p class="s">${fresh.length ? "Pick a new match and say something." : ans() ? "Someone answered your question. Look at their card in Dating." : S.me.sk == "x" ? "When you or a friend writes, the chat appears here." : "When you or a friend writes, or you and someone like each other, the chat appears here."}</p>`}</section>
  ${S.sent.length ? `<section><h2>You answered their question</h2>${S.sent.map((s) => `<div class="it">${av({ ...s.p, id: s.id })}<div><h3>${esc(s.p.n)}, ${s.p.age}</h3><p class="s">Your answer is on your card for them</p></div></div>`).join("")}</section>` : ""}${old.length ? `<section><h2>Ended</h2>${old.map(li).join("")}</section>` : ""}`);
 }
 const OKAY = ' <svg class="ck" viewBox="0 0 24 24" role="img" aria-label="Checked"><circle cx="12" cy="12" r="11"/><path d="M7 12.500l3.500 3.500L17 9"/></svg>';
@@ -600,7 +601,7 @@ function render() {
     match(m);
   }
   V[S.me ? U.tab : "join"]();
-  if (S.me) $("badge").textContent = S.inbox.length + S.chats.filter((c) => c.un && !c.end && (!c.fr || wrote(c))).length || "", $("fb").textContent = S.circle.knocks.filter((k) => !k.yes).length + S.chats.filter((c) => c.un && !c.end && c.fr && !wrote(c)).length || "";
+  if (S.me) $("badge").textContent = ans() + S.chats.filter((c) => c.un && !c.end && (!c.fr || wrote(c))).length || "", $("fb").textContent = S.circle.knocks.filter((k) => !k.yes).length + S.chats.filter((c) => c.un && !c.end && c.fr && !wrote(c)).length || "";
 }
 function route() {
   const h = location.hash.slice(1);

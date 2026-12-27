@@ -27,7 +27,7 @@ async function open (t, hash, data) {
 
 test('the answer to your question is on their card, with your question above it', async t => {
   const p = person({ ans: 'We go bowling.', aid: 'h1' })
-  const { page, errors } = await open(t, 'find', state([p], [{ id: 'h1', a: p.id, m: 'We go bowling.', p }]))
+  const { page, errors } = await open(t, 'find', state([p], [{ id: 'h1', a: p.id, m: 'We go bowling.', p, card: true }]))
   await page.getByText('Mila answered your question').waitFor()
   await page.getByText('You plan our second date. What do we do?').waitFor(); await page.getByText('We go bowling.').waitFor()
   assert.deepEqual(errors, [])
@@ -41,9 +41,16 @@ test('a card without an answer has no such part', async t => {
 
 test('chats no longer show the answer as a message, and point to the card', async t => {
   const p = person({ ans: 'We go bowling.', aid: 'h1' })
-  const { page, errors } = await open(t, 'chats', state([p], [{ id: 'h1', a: p.id, m: 'We go bowling.', p }]))
+  const { page, errors } = await open(t, 'chats', state([p], [{ id: 'h1', a: p.id, m: 'We go bowling.', p, card: true }]))
   await page.getByText('One person answered your question.').waitFor()
   assert.equal(await page.getByText('We go bowling.').count(), 0); assert.equal(await page.getByRole('button', { name: 'Answer', exact: true }).count(), 0)
   await page.getByRole('button', { name: 'Look at the card' }).click(); await page.getByText('Mila answered your question').waitFor()
   assert.deepEqual(errors, [])
+})
+
+test('an answer whose card does not come is not announced', async t => {
+  const p = person()
+  const { page, errors } = await open(t, 'chats', state([], [{ id: 'h1', a: p.id, m: 'We go bowling.', p, card: false }]))
+  await page.getByRole('heading', { name: 'Your chats' }).waitFor()
+  assert.equal(await page.getByText('answered your question').count(), 0); assert.equal(await page.locator('#badge').textContent(), ''); assert.deepEqual(errors, [])
 })
