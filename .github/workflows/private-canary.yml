@@ -9,7 +9,7 @@ jobs:
   test:
     name: Android 37.0
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -32,6 +32,18 @@ jobs:
           cd android && ./gradlew -q assembleDebug -Pabi=x86_64
           cd ..
           git checkout -- core/phone.js
+      - name: Build exact PR 214 candidate
+        run: |
+          git fetch --depth=1 origin 91c66f4ea9504bdfaa4b42aa1df692e1e6628124
+          git worktree add --detach "$RUNNER_TEMP/candidate" 91c66f4ea9504bdfaa4b42aa1df692e1e6628124
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/candidate/node_modules"
+          cp android/app/src/debug/AndroidManifest.xml "$RUNNER_TEMP/candidate/android/app/src/debug/AndroidManifest.xml"
+          cp android/app/src/debug/java/app/evenly/CanaryUdpReceiver.java "$RUNNER_TEMP/candidate/android/app/src/debug/java/app/evenly/CanaryUdpReceiver.java"
+          cp test/private-instrument-phone.js "$RUNNER_TEMP/candidate/test/private-instrument-phone.js"
+          cd "$RUNNER_TEMP/candidate"
+          node test/private-instrument-phone.js
+          cd android && ./gradlew -q assembleDebug -Pabi=x86_64
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/candidate.apk"
       # The test phone wants 7.4 GB. The machines for private repositories have about 6 GB free, so large tools we do not use go first.
       - name: Make room for the test phone
         run: |
@@ -42,4 +54,4 @@ jobs:
       - name: Let the emulator use the processor directly
         run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        with: { api-level: "37.0", target: google_apis, arch: x86_64, profile: pixel_6, disable-animations: true, script: "test/private-android-canary.sh" }
+        with: { api-level: "37.0", target: google_apis, arch: x86_64, profile: pixel_6, disable-animations: true, script: "test/private-permission-pass.sh" }
