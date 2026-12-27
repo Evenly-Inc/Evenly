@@ -87,3 +87,24 @@ test('zooming in keeps the photo inside the frame, and stopping adds nothing', a
   await frame.waitFor({ state: 'detached' })
   assert.equal((await saved()).count, 1)
 })
+
+test('zooming out shows the whole photo, with a soft background around it', async t => {
+  const { page, choose, use } = await editor(t)
+  await choose()
+  await page.locator('#zoom').fill(await page.locator('#zoom').getAttribute('min'))
+  const fits = await page.evaluate(() => {
+    const f = document.querySelector('#crop').getBoundingClientRect(); const m = document.querySelector('#crop img').getBoundingClientRect()
+    return Math.abs(m.left - f.left) <= 1 && Math.abs(m.right - f.right) <= 1 && m.top > f.top + 20 && m.bottom < f.bottom - 20
+  })
+  assert.ok(fits)
+  await use.click()
+  const seen = await page.evaluate(async () => {
+    const img = document.querySelector('#you .pg img'); await img.decode()
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0)
+    const at = (x, y) => { const [r, gr, b] = g.getImageData(x, y, 1, 1).data; return r > 200 && gr < 60 ? 'red' : gr > 200 && r < 60 ? 'green' : b > 200 && r < 60 ? 'blue' : 'soft' }
+    const y = c.height >> 1
+    return { size: [c.width, c.height], left: at(20, y), middle: at(c.width >> 1, y), right: at(c.width - 20, y), top: at(20, 20) }
+  })
+  assert.deepEqual(seen, { size: [800, 1000], left: 'red', middle: 'green', right: 'blue', top: 'soft' }) // around it: the middle of the photo, made darker
+})
