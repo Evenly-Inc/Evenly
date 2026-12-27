@@ -39,6 +39,7 @@ The model follows the ideas of [TrustNet](https://github.com/cblgh/trustnet): no
 - **Friends** shorten distances but let nobody in. A friendship counts when both sides signed it.
 - **Blocking** affects one person. **Warning** also tells your friends, inside the encrypted chats. A bad experience counts half for people that person invited, a quarter for whoever invited them, and less with every step. One friend's warnings alone cannot make somebody disappear, also not by warning about the people around them. When a friendship ends, your phone changes the key by which friends find it, so an ex-friend cannot see any more when you are online.
 - No branch of the invitation tree gets more than a third of your day while others are waiting.
+- **The cards follow the routes from you.** Everyone passes on one part of your attention, divided over the people one step further. So thousands of fakes have to share the parts of the few real people who let them in, also when their own network looks human. Whoever gets less than an eighth of what is usual comes later on the cards. Nobody is hidden. `sim/cards.cpp` compares this with other ways, and shows what it can not do: far away in a small network there are hardly any real people, so there the cards are mostly fakes either way.
 - An invitation used for two people is proof of cheating, and every phone then drops the cheater.
 
 ## Encryption
