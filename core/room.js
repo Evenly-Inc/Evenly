@@ -27,7 +27,7 @@ const SIZES = [2048, 4096, 8192, 16384, 22000]
 const fill = (o) => { const n = b4a.byteLength(JSON.stringify({ ...o, z: '' })); const to = SIZES.find(x => x >= n); return to ? { ...o, z: ' '.repeat(to - n) } : o }
 const GAP = 3 * 60e3 // messages often arrive in another order for a moment. After this I say that one is missing
 const PIC_SPACE = 80 * 1024 * 1024 // most that other people's photos may take up here
-const KEPT = new Set(['p', 's', 'v', 'f', 'x']) // about people. The rest are letters
+const KEPT = new Set(['p', 's', 'v', 'f']) // about people. The rest are letters
 const JPEG = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/
 
 class Room {
@@ -154,11 +154,11 @@ class Room {
     await this.open()
   }
 
-  // Someone who started alone and then gets an invitation starts again with the same profile.
+  // Someone who started alone and then gets an invitation starts again with the same profile. So does someone whose invitation went to another person first.
   async rejoin (code) {
     const i = Code.read(code); if (!i) throw Error(Code.why(code, 'That invitation is not complete. Copy the whole message.'))
     if (i.id === this.me?.id) throw Error('That is your own code.') // this account is erased next, so nobody would ever answer
-    if (!this.alone()) throw Error('You already belong to a circle.')
+    if (!this.alone() && !(this.S.late && !this.inside())) throw Error('You already belong to a circle.')
   }
 
   async edit (profile) { this.S.profile = { ...this.S.profile, ...this._ownPhotos(profile) }; this.save(); await this.publishProfile(); this.changed() }
@@ -360,24 +360,24 @@ class Room {
     if (this.ids.has(id)) return 'have'
     const ok = R.valid(r, this.rm, this.now(), (pk) => this.keysFor(pk), how ?? (from ? R.QUICK : R.FULL))
     if (!ok) return r?.t < this.now() - (R.TTL[r.k] || 0) ? 'old' : r?.t > this.now() + R.SKEW ? 'early' : 'bad' // early: one of us has the wrong time, that is no cheating
-    if (r.pk && this.store.has('x:' + r.pk) && r.k !== 'v') return 'old' // caught cheating
     if (ok === 'wait') { // we do not know this person yet
       if (this.orphans.size > 500) this.orphans.clear()
       const o = this.orphans.get(r.pk) || {}; if (!o[r.k] || o[r.k].t < r.t) o[r.k] = r; this.orphans.set(r.pk, o); return 'wait'
     }
     const key = R.keyOf(r, id); const cur = this.get(key); let full = !from && how === undefined
     if (this.store.has('d:' + r.tag) && (r.k === 'm' || r.k === 'g' || r.k === 'l')) return 'old'
-    if (cur) {
-      const cheat = r.k === 'v' && cur.who !== r.who
-      if (cheat && !this._deep(key)) return this.put(r, from, quiet, how) // what I had was forged
-      if (cheat) { const [one, two] = [cur, r].sort((x, y) => x.who < y.who ? -1 : 1); return this.put({ k: 'x', rm: '*', t: Math.max(r.t, cur.t), pk: r.pk, keys: r.keys, by: r.by, a: one, b: two }, null) } // everyone who finds it makes the same one
+    if (cur && r.k === 'v' && cur.who !== r.who) { // one invitation for two people: the earliest counts on every phone, whichever came here first. Nobody is punished for it
+      if (!this._deep(key)) return this.put(r, from, quiet, how) // what I had was forged
+      if (r.t > cur.t || (r.t === cur.t && r.who > cur.who)) { this._late(r.who); return 'old' }
+      if (!c.verify(r, r.keys)) return 'bad'
+      full = true; this._drop(key); this._late(cur.who)
+    } else if (cur) {
       if (r.k !== 'p' && r.k !== 's' && r.k !== 'f') return 'old' // first one stands
       if (cur.t > r.t || (cur.t === r.t && c.canon(cur) >= c.canon(r))) { if (from && r.k === 'f' && this.S?.restored && r.pk === this.me?.id) this._mine(r, from); return 'old' } // after a backup: a card of the phone I lost, that came in after my new one
       // Whoever is on my screen, and whoever I already know, is only replaced after the full check.
       if (from && (r.k !== 's' || this._today?.has(r.pk) || this.sync.special(r.pk))) { if (!c.verify(r, this.keysFor(r.pk))) return 'bad'; full = true }
       this._drop(key)
     }
-    if (r.k === 'x' && from && !this.sync.keeps(r.pk)) return 'old'
     if (r.k === 'h' && from && r.to !== this.me?.id) { const out = this.sync.crowd(r.to, id); if (out === id) return 'old'; if (out) this._drop('h:' + out) } // one person cannot be buried in fakes
     if (r.keys) { const h = r.keys.slice(0, 40); const k = this.keyring.get(h); if (k === r.keys) r.keys = k; else this.keyring.set(h, r.keys) }
     const e = { r, id, at: this.now(), deep: full ? 1 : 0 }
@@ -390,7 +390,6 @@ class Room {
     if (r.k === 's') this.cl.set(r.pk, new Map(r.cl))
     if (r.k === 'v' || r.k === 'f') this._circle = null
     if (r.k === 'd') { const tag = R.tagOf(r.pre); for (const k of [...(this.tagged.get(tag) || [])]) this._drop(k); if (this.me) this._acked(r.pre) }
-    if (r.k === 'x') for (const k of ['p:', 's:']) this._drop(k + r.pk)
     if (!quiet) this.sync.announce(key, e, from)
     if (this.me && r.pk === this.me.id && (r.k === 'f' || r.k === 'v')) this._mine(r, from)
     // It is stored already. If reading it went wrong and that came out here, every start would stumble over it again, and this
@@ -400,6 +399,9 @@ class Room {
     if (!quiet) this.changed(!!from)
     return 'new'
   }
+
+  // My own invitation number went to someone else first, so I am not in by it. The screen says to ask for a new one.
+  _late (who) { if (this.me && who === this.me.id) this.later(0, () => { if (this.S && !this.inside() && !this.S.late) { this.S.late = 1; this.save(); this.changed() } }) }
 
   _drop (key) {
     const e = this.store.get(key); if (!e) return
@@ -545,11 +547,15 @@ class Room {
     const q = i.asks.find(a => a.who === who)
     if (q.nw && !i.v) { // new here: costs an invitation
       if (this.unsure()) { q.yes = 1; if (!q.told) { q.told = 1; this.note('restoring', who) } this.save(); this.changed(); return } // see _mine
-      const a = this.allowance(); const used = new Set(this.S.invites.filter(x => x.v).map(x => x.v.n)); let n = 0; while (used.has(n)) n++
+      const a = this.allowance(); const used = new Set(this.S.invites.filter(x => x.v).map(x => x.v.n))
+      // After a backup the phone I lost may still be in use, and give out the same numbers. So this one counts from the other end.
+      // Whoever started the circle first counts down from the first ten: a phone that only knows a later invitation of theirs refuses a higher number.
+      const low = this.S.by ? a.total : Math.min(a.total, T.RULE.first); const free = (from, to) => { for (let x = from; x >= to; x--) if (!used.has(x)) return x; return -1 }
+      let n = 0; if (this.S.restored) { n = free(low - 1, 0); if (n < 0) n = free(a.total - 1, low); if (n < 0) n = a.total } else while (used.has(n)) n++
       if (this.now() < a.from || n >= a.total) { q.yes = 1; if (!q.told) { q.told = 1; this.note('noroom', who, { days: Math.ceil((a.from - this.now()) / DAY) }) } this.save(); this.changed(); return }
       i.v = c.sign({ k: 'v', rm: '*', t: this.now(), pk: this.me.id, keys: this.me.keys, by: this.me.by, who, kh: q.kh, n }, this.me)
     }
-    i.who = who; i.at = this.now(); delete i.asks; this.save(true) // on disk before anyone gets it: a number that is forgotten would be used twice, and that counts as cheating
+    i.who = who; i.at = this.now(); delete i.asks; this.save(true) // on disk before anyone gets it: a number that is forgotten would be used twice, and then one of the two is not in
     if (i.v) this.put(i.v)
     this._befriend(who)
   }
@@ -657,7 +663,7 @@ class Room {
   // A backup is from an earlier moment. Friends made after it and invitations given after it are not in it, but other
   // phones still hold my last card and my invitations, both signed by me. Until those are read:
   // - my card is not published again, because the new one would wipe out the list of friends in the old one
-  // - nobody new is let in, because an invitation number used twice counts as cheating, and that ends an account
+  // - nobody new is let in, because of two people with the same invitation number only one is in
   // If my card does not come within three days, nobody near me has it, and the phone goes on with what it has.
   _holding () { return !!this.S?.restored && !this.S.read }
   // An older card of mine can arrive before the newest one, from a phone that was off for a while. So I do not write a card
@@ -895,7 +901,7 @@ class Room {
       if (this.S.inbox[id] || done.has(id)) continue
       const r = this.get('h:' + id); const m = opened.get(id) || c.unseal(r.box, this.me)
       const bad = () => this._closeHello(id, 'v')
-      if (!m || m.k !== 'hello' || m.to !== me || !c.isHex(m.pk, 32) || !c.isHex(m.ck, 32) || typeof m.m !== 'string' || m.pk === me || this.store.has('x:' + m.pk)) { bad(); continue }
+      if (!m || m.k !== 'hello' || m.to !== me || !c.isHex(m.pk, 32) || !c.isHex(m.ck, 32) || typeof m.m !== 'string' || m.pk === me) { bad(); continue }
       if (!(m.t > this.now() - R.TTL.h - DAY && m.t <= this.now() + R.SKEW)) { bad(); continue } // expired long ago, and someone sends it on again as if it were new
       const a = m.pk; const keys = this.keysFor(a)
       if (!keys || !this.linked(a) || !this.get('p:' + a)) { if (r.t < this.now() - 3 * DAY) bad(); else { this.waiting++; this._opened.set(id, m) } continue } // their profile or their chain has not reached us yet
@@ -1266,7 +1272,7 @@ class Room {
 
   circleState () {
     const a = this.allowance(); const now = this.now()
-    return { inside: this.inside(), by: this.S.by ? (this.get('p:' + this.S.by)?.n || this.S.byName || this.S.claim?.name || 'Someone') : null, alone: this.alone(),
+    return { inside: this.inside(), by: this.S.by ? (this.get('p:' + this.S.by)?.n || this.S.byName || this.S.claim?.name || 'Someone') : null, alone: this.alone(), late: this.S.late && !this.inside() ? 1 : 0,
       left: this.inside() ? Math.max(0, a.total - this.S.invites.filter(i => i.v).length) : 0, wait: Math.max(0, Math.ceil((a.from - now) / DAY)),
       intros: Object.entries(this.S.intros || {}).map(([id, i]) => { const p = this.get('p:' + id); return { id, n: i.n, age: p?.age || 0, ph: p?.ph || [], by: this.name(i.by), ok: i.ok } }),
       knocks: this.S.invites.filter(i => !i.who && i.asks).flatMap(i => i.asks.map(a => { const p = this.get('p:' + a.who); return { id: a.who, n: this.name(a.who), age: p?.age || 0, job: p?.job || '', ph: p?.ph || [], nw: a.nw, yes: a.yes || 0, more: i.asks.length > 1 } })),

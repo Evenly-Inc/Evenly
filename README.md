@@ -38,7 +38,7 @@ The model follows the ideas of [TrustNet](https://github.com/cblgh/trustnet): no
 - **Friends** shorten distances but let nobody in. A friendship counts when both sides signed it.
 - **Blocking** affects one person. **Warning** also tells your friends, inside the encrypted chats. A bad experience counts half for people that person invited, a quarter for whoever invited them, and less with every step. One friend's warnings alone cannot make somebody disappear, also not by warning about the people around them. When a friendship ends, your phone changes the key by which friends find it, so an ex-friend cannot see any more when you are online.
 - No branch of the invitation tree gets more than a third of your day while others are waiting.
-- An invitation used for two people is proof of cheating, and every phone then drops the cheater.
+- **One invitation, one person.** If the same invitation is ever used for two people, the earliest one counts on every phone. The other reads that they need a new one. Nobody is expelled for it.
 
 ## Encryption
 

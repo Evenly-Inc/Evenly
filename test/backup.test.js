@@ -88,7 +88,7 @@ async function main () {
   await until('lost friend', () => Anna2.state().back.lost.some(p => p.id === C && p.n === 'Carl')); await until('own invitation', () => Anna2.S.invites.some(i => i.v && i.who === C)); await until('sure', () => !Anna2.unsure())
   assert(Anna2.get('f:' + A).fr.includes(C) && Carl.get('f:' + A).fr.includes(C)); ok('a friend from after the backup is proposed again, and stays on the card until then')
   Anna2.refriend(C); await until('Carl hears', () => Carl.S.chats[A].m.some(x => /put back a backup/.test(x.m))); await Anna2.say(C, 'Hi again'); await Carl.say(A, 'There you are'); await until('again both ways', () => has(Carl, A, 'Hi again') && has(Anna2, C, 'There you are')); assert.deepStrictEqual(Anna2.state().back.lost, []); ok('and after a yes they chat again')
-  const Dee = live('Dee'); await Dee.signup(prof('Dee', 'w', 'm'), 'x1', Anna2.invite()); await until('Dee in', () => Dee.inside(), 60000); const nrs = Anna2.S.invites.filter(i => i.v).map(i => i.v.n).sort(); assert.deepStrictEqual(nrs, [0, 1]); await rest(1500); assert(all.every(r => r.closed || !r.store.has('x:' + A)))
+  const Dee = live('Dee'); await Dee.signup(prof('Dee', 'w', 'm'), 'x1', Anna2.invite()); await until('Dee in', () => Dee.inside(), 60000); const nrs = Anna2.S.invites.filter(i => i.v).map(i => i.v.n).sort(); assert.deepStrictEqual(nrs, [0, 9]); await rest(1500); assert(all.every(r => r.closed || r.shown(A) || r.me.id === A))
   ok('an invitation given after the backup is found, so the next one gets a new number')
   for (const r of all) await r.close(); await net.destroy(); fs.rmSync(root, { recursive: true, force: true }); console.log('backup: all passed'); process.exit(0)
 }

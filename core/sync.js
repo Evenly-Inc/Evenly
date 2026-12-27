@@ -10,7 +10,7 @@ const c = require('./crypto')
 // takes a little more of them every day, so nobody has to download it all at once.
 // More makes the phone heavy: a person takes about 23 KB. Measure with sim/phone.js before raising it.
 const PEOPLE = { first: 1500, daily: 500, most: 5000 }
-const CAP = { h: 3000, m: 700, g: 700, l: 300, d: 3000, q: 300, x: 500 }
+const CAP = { h: 3000, m: 700, g: 700, l: 300, d: 3000, q: 300 }
 const LOT = new Set(['m', 'h', 'g', 'l']) // of these, a full phone keeps a random choice
 const PART = ['v', 'f', 'p', 's']   // what there is to know about one person
 const ASK = 30                      // people per request; the next request waits for the answer
@@ -126,16 +126,12 @@ class Sync {
     const own = new Set(Object.values(R.S?.sent || {}).map(h => h.id)); return l.concat(id).filter(x => !own.has(x)).reduce((a, b) => this.lot(b) > this.lot(a) ? b : a)
   }
 
-  // Anyone can make up people and proofs about them. So a proof about someone near me never gives way to those.
-  linked (who) { const R = this.room; return !!R.me && R.dist().has(who) }
-  keeps (who) { return this.linked(who) || this.room.of('x').size < this.space('x') }
-
   tidy () {
     const R = this.room
     for (const k in CAP) {
       const s = R.of(k); const over = s.size - this.space(k); if (over <= 0) continue
       const own = LOT.has(k) ? this.own() : null
-      const l = [...s].map(x => { const e = R.store.get(x); return [x, own ? this.rank(e, own) : k === 'x' && this.linked(e.r.pk) ? e.at + 1e15 : e.at] }).sort((a, b) => a[1] - b[1])
+      const l = [...s].map(x => { const e = R.store.get(x); return [x, own ? this.rank(e, own) : e.at] }).sort((a, b) => a[1] - b[1])
       for (const [x] of l.slice(0, over)) { const e = R.store.get(x); if (k === 'g' || k === 'l') { if (this.seen.size > 20000) this.seen.clear(); this.seen.add(short(e.id)) } R._drop(x) }
       if (own) this.bar[k] = l[over] ? Math.max(0, -l[over][1]) * 2 ** 32 : 0
     }
@@ -187,7 +183,6 @@ class Sync {
     const full = R.of(k).size >= this.space(k); const me = R.me ? short(R.me.id) : ''
     if (k === 'h') return aux === me || (this.pk.has(aux) && this.fits(k, id))
     if (k === 'q') return aux === me || !full
-    if (k === 'x') { const who = this.pk.get(aux); return !!who && !R.store.has('x:' + who) && this.keeps(who) }
     if (k === 'm') return R.tagShort.has(aux) || this.fits(k, id)
     return !this.seen.has(id) // letters for me look like any other, so I look at each of them once
   }
