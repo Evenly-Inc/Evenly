@@ -25,7 +25,13 @@ jobs:
           java-version: 17
       - run: npm ci
       # The app for the test phone. It is not kept.
-      - run: cd android && ./gradlew -q assembleDebug -Pabi=x86_64
+      - name: Build instrumented debug APK and restore source
+        run: |
+          trap 'git checkout -- core/phone.js' EXIT
+          node test/private-instrument-phone.js
+          cd android && ./gradlew -q assembleDebug -Pabi=x86_64
+          cd ..
+          git checkout -- core/phone.js
       # The test phone wants 7.4 GB. The machines for private repositories have about 6 GB free, so large tools we do not use go first.
       - name: Make room for the test phone
         run: |
