@@ -1,8 +1,8 @@
-# RFC: friends and dating each get a layer of their own
+# Friends and dating each get a layer of their own
 
-Status: proposal for the owner, Jeroen and Kevin. It changes nothing in `core/`. Issue: #161. This replaces the earlier version of this document, in which one locked profile travelled four handshakes from friend to friend.
+Status: the plan, with the owner's decisions of 26 and 27 December 2026. **Nothing of it is built yet**, apart from comparing numbers. Before the core changes, someone who did not write this has to check the protocol. Issue: #161. This replaces the earlier version of this document, in which one locked profile travelled four handshakes from friend to friend.
 
-**In short.** Friends and dating look separate in the app, but underneath they share one profile, one list of friends and one way of sending. Any device can collect all of it, without an invitation. The proposal:
+**In short.** Friends and dating look separate in the app, but underneath they share one profile, one list of friends and one way of sending. Any device can collect all of it, without an invitation. The plan:
 
 - **Friends:** private and slower. Only friends can read your profile, and only friends carry what you send.
 - **Dating:** open to each other and fast. Everyone who dates can read each other's dating card. **Every phone helps to pass things on, also of friends who do not date**, but in locked boxes without a name. So the friend in between is the link, and does not find out for whom or what.
@@ -17,6 +17,8 @@ Status: proposal for the owner, Jeroen and Kevin. It changes nothing in `core/`.
 | 4 | A clean start, with everyone on the new version at once | 26 December |
 | 5 | Dating is liberal: profiles are available and matching is fast. It is a different trust boundary than friends, family or colleagues, for messages and photos too | 27 December, as his proposal |
 | 6 | Phones of friends who do not date do help to pass on what people who date send. An earlier version of this document left them out. That was a mistake | 27 December |
+| 7 | A code works once, for at most 24 hours. The earliest registration wins. Nobody is expelled when a number was used twice (#235) | 27 December |
+| 8 | Evenly is for people who date. So do not count on many phones of people who do not (agreed with Jeroen) | 27 December |
 
 The way someone could find out: change the app, and turn on dating, because then they get the key that opens the cards.
 
@@ -65,13 +67,11 @@ What changes: a first message may no longer show who it is for, as it does now. 
 
 | Way to find out | What it shows | Now |
 | --- | --- | --- |
-| **Compare numbers with a date** | In the test Anna and Ben see different numbers, so it is caught | Exists, but only for friends. A date gets "You're not friends yet" |
+| **Compare numbers with a date** | In the test Anna and Ben see different numbers, so it is caught | Existed for friends only. For dates in #227 |
 | **"These photos are also used by someone else"** | Anna's phone held both Bens, with the same photo. It is a warning, no proof: a photo that was changed a little is missed | Does not exist |
 | Show that each step in between has compared numbers | More about the way to someone, not about the person | Not now: people would have to publish whom they checked |
 
-I suggest the first two. Compare numbers in person, on the first date, or in a call where you see each other. **Not in the chat**, because whoever is in the middle can change them there. Matching numbers mean that nobody is in between. They do not mean that someone is honest about who they are.
-
-The first one is small and changes nothing in what phones exchange, so it does not have to wait for the rest.
+The first two are in the plan. Compare numbers in person, on the first date, or in a call where you see each other. **Not in the chat**, because whoever is in the middle can change them there. Matching numbers mean that nobody is in between. They do not mean that someone is honest about who they are.
 
 ## Numbers
 
@@ -120,11 +120,11 @@ Tried: an old phone calls a record in a new form bad, and hangs up after more th
 
 ## Order
 
-1. Compare numbers with a date. Small, on its own.
-2. The owner's answer to the open question, and a check of this protocol by someone who did not write it.
+1. Compare numbers with a date (#227).
+2. A check of this protocol by someone who did not write it, with the three points that are not solved yet.
 3. Protocol: boxes without names, the dating key, and cards that only open with it. It keeps most of today's way of passing on.
 4. Protocol: the locked profile for friends, together with the carriers of #157.
 5. The warning about photos.
 6. Later: close the list of friendships.
 
-`core/room.js` is needed for all of them, and #188, #189 and #192 are open on it. So one at a time.
+`core/room.js` is needed for all of them, so one at a time, and together with the clean-up steps of #229.
