@@ -44,6 +44,14 @@ async function main () {
   const net = await createTestnet(6); const real = (n) => { const r = new Room({ dir: tmp(), fast: 6, swarm: { bootstrap: net.bootstrap } }); return r }
   const M = real(); await M.signup(prof('Max'), 'x1', null); for (const id of ids) M.put(a.get('f:' + id), null, true, R.TRUST); const N = real(); await N.signup(prof('Nel'), 'x1', null)
   await until('all', () => ids.every(i => N.store.has('f:' + i))); assert([...M.conns].every(x => typeof x.host === 'string' && x.host)); assert([...M.conns].every(x => x.budget > 6000)); ok('a new phone still gets everyone over a real line')
+
+  // Two phones that refuse each other, so that there is no direct line, and a keeper that both reach.
+  const wired = (o) => new Room({ dir: tmp(), fast: 6, ...o, swarm: { bootstrap: net.bootstrap, ...o.swarm } }); const key = (r) => c.hex(r.swarm.keyPair.publicKey); const no = new Set(); const firewall = (pk) => no.has(c.hex(pk))
+  const [P, Q] = [wired({ swarm: { firewall } }), wired({ swarm: { firewall } })]; const Kp = wired({ keeper: true }); await Kp.open('x2')
+  await P.signup({ ...prof('Pia'), photos: [photo] }, 'x2', null); no.add(key(P)); await Q.signup(prof('Quin'), 'x2', null); no.add(key(Q))
+  await until('the keeper knows both', () => Kp.store.has('p:' + P.me.id) && Kp.store.has('p:' + Q.me.id)); await until('and tells', () => Q.store.has('p:' + P.me.id))
+  assert(![...Q.conns].some(x => x.pk === key(P)) && ![...P.conns].some(x => x.pk === key(Q))); assert.strictEqual(await Q.img(h), photo); assert(!fs.existsSync(path.join(Kp.dir, 'pics'))); ok('a photo gets from one phone to another through a keeper, which keeps nothing')
+  for (const r of [P, Q, Kp]) await r.close()
   await M.close(); await N.close(); await net.destroy(); for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); console.log('load: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })
