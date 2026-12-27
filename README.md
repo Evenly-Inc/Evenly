@@ -5,7 +5,8 @@ An app for Android and iPhone to meet people through people you know, for dating
 ## What people get
 
 - You join through a friend's invitation. Your friend sees who used the code and decides.
-- Friends can chat, compare numbers to be sure nobody sits in between, and introduce friends to each other.
+- Friends can chat and introduce friends to each other.
+- Anyone you chat with, friend or date, can compare numbers with you, to be sure nobody sits in between.
 - Dating is a separate option. Only people who turned it on see each other on the cards.
 - You choose how far to look, counted in handshakes from you: friends of friends, up to 3, 4, 5 or 6 away, or your whole circle. Every new friendship changes the distances by itself.
 - Photo profiles you swipe through. Likes stay secret until they are returned, and then it is a match.
@@ -33,7 +34,7 @@ The model follows the ideas of [TrustNet](https://github.com/cblgh/trustnet): no
 
 - **Invitations.** Someone's identity contains the identity of whoever invited them, so nobody can hide or change that. Someone can let in 10 new people, and 10 more every month. Newcomers wait one day before inviting. People only see each other when their chains lead to the same start.
 - **A code only asks.** The one who made it sees who used it and says yes or no. If two people use the same code, both are shown.
-- **Numbers.** Two friends see the same 24 digits, 12 for each identity, slowed down with Argon2id. Reading them to each other in person or on a call shows that nobody sits in between.
+- **Numbers.** Two people who chat see the same 24 digits, 12 for each identity, slowed down with Argon2id. Reading them to each other in person or on a call shows that nobody sits in between. It does not show that a date is honest about who they are.
 - **Introductions.** You can bring two friends together through your encrypted chats. They get each other's identity from you, and both have to agree. A card shows how many of your friends know someone.
 - **Friends** shorten distances but let nobody in. A friendship counts when both sides signed it.
 - **Blocking** affects one person. **Warning** also tells your friends, inside the encrypted chats. A bad experience counts half for people that person invited, a quarter for whoever invited them, and less with every step. One friend's warnings alone cannot make somebody disappear, also not by warning about the people around them. When a friendship ends, your phone changes the key by which friends find it, so an ex-friend cannot see any more when you are online.
