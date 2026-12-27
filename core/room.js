@@ -914,11 +914,11 @@ class Room {
         this._closeHello(id, 'a'); this._startChat(a, [{ s: 'n', m: 'You both wrote first.' }, { s: 't', m: m.m.slice(0, 1000), t: r.t }, { s: 'm', m: mine.text, t: mine.t }], [m.ck, mine.ck]); this.note('answered', a); continue
       }
       this.S.inbox[id] = { id, a: a, m: m.m.slice(0, 1000), t: r.t, ck: m.ck, s: m.t }
-      this.save(); if (this.S.glances[a]) { this.answer(id); this.note('glance', a); continue } // you liked them already
+      this.save(); if (this._likes(a)) { this.answer(id); this.note('glance', a); continue } // you liked them already
       this.note('hello', a)
     }
     for (const id in this.S.inbox) if (this.S.inbox[id].t < this.now() - 14 * DAY) delete this.S.inbox[id]
-    for (const id of Object.keys(this.S.inbox)) { const a = this.S.inbox[id]?.a; if (a && this.S.glances[a]) { this.answer(id); this.note('glance', a) } } // a letter that waited from before, from someone you liked: that is a match too
+    for (const id of Object.keys(this.S.inbox)) { const a = this.S.inbox[id]?.a; if (a && this._likes(a)) { this.answer(id); this.note('glance', a) } } // a letter that waited from before, from someone you liked: that is a match too
     this.changed(true)
   }
 
@@ -936,7 +936,8 @@ class Room {
   }
 
   pass (id) { if (!this.S.inbox[id]) return; const h = this.S.inbox[id]; this._skipped(h.a); this.S.no[h.a] = this.now(); this._closeInbox(h, 'n'); this.save(); this.changed() }
-  _expireSent () { for (const w in this.S.glances) if (this.S.glances[w].t < this.now() - 60 * DAY) delete this.S.glances[w]
+  _likes (w) { const g = this.S.glances[w]; return !!g && !(g.t < this.now() - 60 * DAY) } // a like counts for 60 days; this is the one place that says so
+  _expireSent () { for (const w in this.S.glances) if (!this._likes(w)) delete this.S.glances[w]
     for (const w in this.S.liked) if (this.S.liked[w].t < this.now() - 60 * DAY) delete this.S.liked[w]
     for (const to in this.S.sent) if (this.S.sent[to].t < this.now() - 14 * DAY) { delete this.S.sent[to]; this.S.passed[to] = this.now(); this.note('expired', to); this.save() } }
 
