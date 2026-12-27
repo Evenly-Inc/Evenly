@@ -1049,9 +1049,11 @@ class Room {
       if (!m.w || !m.p) continue
       if (con.pout?.has(m.p)) continue // sent over this connection already
       let data = null; try { data = this.photoData(m.p) } catch {} // after a backup the photo itself is not here any more
-      if (data) this._send(con, { a: 'photo', who: this.me.id, box: c.lock(this._lockKey(this.keysOf(who)[0], this.me.id, 'photo'), { p: data, i: m.p }) })
       // A phone that confirms photos gets it again on the next connection, until it says it has it. An older phone gets it once, as before.
-      if (data && con.rcpt) { (con.pout = con.pout || new Set()).add(m.p); if (!m.out) { m.out = 1; delete this._saved[who] } continue }
+      // That it left is written down before it leaves: after that it may be there, so it can not be taken back, also if the app stops right now.
+      if (data && con.rcpt && !m.out) { m.out = 1; delete this._saved[who]; try { this.save(true) } catch { delete m.out; continue } }
+      if (data) this._send(con, { a: 'photo', who: this.me.id, box: c.lock(this._lockKey(this.keysOf(who)[0], this.me.id, 'photo'), { p: data, i: m.p }) })
+      if (data && con.rcpt) { (con.pout = con.pout || new Set()).add(m.p); continue }
       delete m.w; delete m.out; delete this._saved[who] // otherwise the file of this chat is not written, because no message was added
     }
   }
@@ -1064,9 +1066,15 @@ class Room {
     let b = null; for (const k of this.keysOf(m.who)) b = b || c.unlock(this._lockKey(k, m.who, 'photo'), m.box)
     if (!b || typeof b.p !== 'string' || !JPEG.test(b.p) || b.p.length > PHOTO) return
     const i = c.isHex(b.i, 12) ? b.i : null // the sender's name for this photo, so a second copy is seen as the same one
-    if (!i || !ch.m.some(x => x.s === 't' && x.oi === i)) { ch.m.push({ s: 't', p: this._keepPhoto(b.p), t: this.now(), ...(i ? { oi: i } : {}) }); ch.un = (ch.un || 0) + 1; this.save(true); this.note('photo', m.who); this.changed() }
+    const had = i && ch.m.find(x => x.s === 't' && x.oi === i)
+    if (!had) {
+      // It only counts, and is only confirmed, when the photo and its place in the chat are really on this phone. If writing fails, nothing stays and the sender tries again.
+      let row = null; try { row = { s: 't', p: this._keepPhoto(b.p), t: this.now(), ...(i ? { oi: i } : {}) }; ch.m.push(row); ch.un = (ch.un || 0) + 1; this.save(true) } catch (e) { if (row) { const at = ch.m.indexOf(row); if (at >= 0) { ch.m.splice(at, 1); ch.un = Math.max(0, ch.un - 1) } try { fs.unlinkSync(path.join(this.dir, 'photos', row.p)) } catch {} } return }
+      this.note('photo', m.who); this.changed()
+    } else if (!this._hasPhoto(had)) return // the row is here but the photo is not: no confirmation for something this phone does not have
     con = con || this.direct(m.who); if (i && con) this._send(con, { a: 'pgot', who: this.me.id, box: c.lock(this._lockKey(this.keysOf(m.who)[0], this.me.id, 'pgot'), { i }) }) // only after it is saved here
   }
+  _hasPhoto (row) { return fs.existsSync(path.join(this.dir, 'photos', row.p)) }
   _photoGot (m) {
     const ch = this.S.chats[m.who]; if (!ch || typeof m.box !== 'string' || m.box.length > 500) return
     let b = null; for (const k of this.keysOf(m.who)) b = b || c.unlock(this._lockKey(k, m.who, 'pgot'), m.box)
