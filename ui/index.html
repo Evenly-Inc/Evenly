@@ -255,7 +255,8 @@ const long = (ms) => {
   const m = Math.round(Math.abs(ms) / 6e4), h = Math.round(m / 60), d = Math.round(h / 24);
   return m < 90 ? m + " minutes" : h < 36 ? h + " hours" : d + " days";
 };
-const clock = () => S.net && S.net.off ? `<p class="warn">The time on this phone is about ${long(S.net.off)} ${S.net.off > 0 ? "behind" : "ahead of"} the phones around you. Set the date and time to automatic in your phone’s settings. Until then, people and messages can stay away.</p>` : "";
+const clock = () => (S.net && S.net.off ? `<p class="warn">The time on this phone is about ${long(S.net.off)} ${S.net.off > 0 ? "behind" : "ahead of"} the phones around you. Set the date and time to automatic in your phone’s settings. Until then, people and messages can stay away.</p>` : "") + wifi();
+const wifi = () => S.net && !S.net.peers && noWifi() && (U.tab == "find" || U.tab == "friends" && !S.circle.inside) ? `<p class="warn">Is your friend on the same Wi-Fi? Your phones can’t reach each other there yet. If Android doesn’t ask, allow “Nearby devices” for Evenly in your phone’s settings.</p><button class="link" data-do="near">Allow phones on the same Wi-Fi</button>` : "";
 let looked;
 function find() {
   const l = deck(), p = l[0], d = $("deck");
@@ -669,7 +670,7 @@ const invitation = (c) => `Join me on Evenly, an app for meeting people through 
 ${c}`;
 const noWifi = () => !!(window.EvenlyNative && EvenlyNative.near && !EvenlyNative.near());
 const askNear = () => {
-  if (U.near || !S.me || !S.circle.inside || $("dlg").open || !noWifi()) return;
+  if (U.near || !S.me || $("dlg").open || !noWifi()) return;
   U.near = 1;
   keep();
   sheet(`<div class="g"><h2>Phones on the same Wi-Fi</h2><p>Evenly connects phones directly. To reach someone on the same Wi-Fi as you, it needs your permission. Android calls this “nearby devices”.</p><p class="s">Without it you can still reach people over the internet. You can change this under You.</p><button class="b w" data-do="near">Continue</button><button class="link" data-do="shut">Not now</button></div>`);
