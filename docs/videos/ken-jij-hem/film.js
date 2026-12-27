@@ -1,4 +1,4 @@
-// "Ken jij hem?", a short video for Evenly. frame(t) draws the picture at second t.
+// "Ken jij hem?", a short video for Evenly. frame(t) draws the picture at second t. ../crisisoverleg uses the same people.
 const W=1080,H=1920,DUR=32
 const C={cherry:'#d4145a',tang:'#ff8a3d',plum:'#2a0d1f',tint:'#fff0f3',soft:'#75566a',wall:'#7a2c3c',peach:'#ffc98a',teal:'#2d7f86',mint:'#6fb7a8',yellow:'#ffcf5a',line:'#f1dde5'}
 const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),seg=(t,a,b)=>cl((t-a)/(b-a))
@@ -15,16 +15,20 @@ const HL='M11.4 20.5C6 16.5 2 13 2 8.6A5.3 5.3 0 0 1 11.4 5.5Z',HR='M12.6 20.5C1
 const logo=(x,y,s,l=C.cherry,r=C.tang)=>`<g transform="translate(${x} ${y}) scale(${s/24}) translate(-12 -12)"><path d="${HL}" fill="${l}"/><path d="${HR}" fill="${r}"/></g>`
 
 // ---------- people, after the drawings of the look ----------
-const back={messy:'',curls:c=>[[215,330],[205,260],[250,195],[320,160],[395,160],[465,195],[512,260],[505,330],[196,410],[524,410],[190,490],[530,490]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="62" fill="${c}"/>`).join(''),
+const back={messy:'',short:'',side:'',bun:c=>`<circle cx="360" cy="135" r="78" fill="${c}"/>`,curls:c=>[[215,330],[205,260],[250,195],[320,160],[395,160],[465,195],[512,260],[505,330],[196,410],[524,410],[190,490],[530,490]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="62" fill="${c}"/>`).join(''),
  pony:c=>`<path d="M470 210Q640 190 620 420 610 560 540 610 570 440 480 330Z" fill="${shade(c,.85)}"/>`,
  long:c=>`<path d="M190 380Q170 150 360 150T530 380L560 760H160Z" fill="${c}"/>`,
  bob:c=>`<path d="M185 380Q170 150 360 150T535 380L545 570Q540 600 500 600H220Q180 600 175 570Z" fill="${c}"/>`}
-const front={messy:c=>`<path d="M212 350Q190 180 300 165L330 130 360 160 410 125 430 165Q540 190 508 350 490 300 470 270 420 290 380 255 330 300 270 270 230 300 212 350Z" fill="${c}"/>`,
+const front={short:c=>`<path d="M212 350Q200 170 360 165T508 350Q500 290 470 255 360 220 250 255 220 290 212 350Z" fill="${c}"/>`,
+ side:c=>`<path d="M212 360Q190 165 370 160 530 165 508 360 500 300 480 270 360 280 290 215 270 270 235 285 220 310 212 360Z" fill="${c}"/>`,
+ bun:c=>`<path d="M210 360Q200 160 360 160T510 360Q490 250 360 225 230 250 210 360Z" fill="${c}"/>`,messy:c=>`<path d="M212 350Q190 180 300 165L330 130 360 160 410 125 430 165Q540 190 508 350 490 300 470 270 420 290 380 255 330 300 270 270 230 300 212 350Z" fill="${c}"/>`,
  curls:c=>[[270,225],[330,205],[395,205],[450,230]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="42" fill="${c}"/>`).join(''),
  pony:c=>`<path d="M210 370Q195 165 360 162T510 370Q505 280 440 235 330 290 240 285 218 310 210 370Z" fill="${c}"/>`,
  long:c=>`<path d="M205 420Q190 165 360 162T515 420Q510 280 362 215 210 280 205 420Z" fill="${c}"/>`,
  bob:c=>`<path d="M205 400Q195 160 360 158T515 400L505 310Q360 330 215 310Z" fill="${c}"/>`}
 const M='#6b1026',mouths={
+ sad:`<path d="M308 540q52-40 104 0" stroke="${M}" stroke-width="12" fill="none" stroke-linecap="round"/>`,
+ praat:`<ellipse cx="360" cy="530" rx="44" ry="24" fill="${M}"/><path d="M326 517q34-14 68 0v6h-68Z" fill="#fff"/>`,
  grin:'<path d="M295 505h130q-8 72-65 72t-65-72Z" fill="#6b1026"/><path d="M302 505h116l-5 20H307Z" fill="#fff"/>',
  smile:`<path d="M305 515q55 50 110 0" stroke="${M}" stroke-width="12" fill="none" stroke-linecap="round"/>`,
  flat:`<path d="M318 528h84" stroke="${M}" stroke-width="12" fill="none" stroke-linecap="round"/>`,
@@ -37,15 +41,15 @@ const NOOR={skin:'#b97a50',hair:'#2a1518',shirt:C.mint,h:'long',ear:1},EMMA={ski
 // e: lx,ly where they look; bl/br eyebrows up; lid eyes closing; wide big eyes; m mouth; r head tilted
 function person(p,e={}){const {lx=0,ly=0,bl=0,br=0,tilt=0,lid=0,wide=0,m='smile',r=0,dy=0,extra='',blush=0,happy=0}=e,d=shade(p.skin,.84),hb=shade(p.hair,.8),ry=Math.max(2.5,19*(1-lid)*(1+wide*.3)),rx=14*(1+wide*.22),fx=lx*13,fy=ly*11
  const eye=x=>happy?`<path d="M${x-24} 400q24-32 48 0" stroke="${C.plum}" stroke-width="12" fill="none" stroke-linecap="round"/>`:`<ellipse cx="${x}" cy="392" rx="${rx}" ry="${ry}" fill="${C.plum}"/>${ry>9?`<circle cx="${x+5+lx*3}" cy="${385+ly*3}" r="5.500" fill="#fff"/>`:''}`
- return `<path d="M70 1160Q60 740 270 700H450Q660 740 650 1160Z" fill="${p.shirt}"/><path d="M450 700Q660 740 650 1160H500Q520 800 450 700Z" fill="${shade(p.shirt,.85)}"/>${extra}
+ return `<path d="M70 1160Q60 740 270 700H450Q660 740 650 1160Z" fill="${p.shirt}"/><path d="M450 700Q660 740 650 1160H500Q520 800 450 700Z" fill="${shade(p.shirt,.85)}"/>${extra}${p.pak?`<path d="M285 700L360 880 435 700Z" fill="#fff"/><path d="M268 700L352 900 300 900 232 760ZM452 700L368 900 420 900 488 760Z" fill="${shade(p.shirt,.75)}"/>`:''}${p.das?`<path d="M340 745h40l-8 34 14 96-26 34-26-34 14-96Z" fill="${p.das}"/>`:''}
 <g transform="translate(0 ${dy}) rotate(${r} 360 640)">${back[p.h]?back[p.h](p.hair):''}<path d="M290 560h140v140q-70 90-140 0Z" fill="${d}"/>
 <circle cx="205" cy="400" r="34" fill="${p.skin}"/><circle cx="515" cy="400" r="34" fill="${d}"/>
 <path d="M210 340Q210 200 360 200T510 340V430Q500 610 360 620 220 610 210 430Z" fill="${p.skin}"/><path d="M430 210Q510 240 510 340V430Q500 600 380 619 470 520 460 380Z" fill="${d}" opacity=".45"/>
-${p.ear?`<circle cx="200" cy="445" r="15" fill="none" stroke="#ffcf5a" stroke-width="8"/><circle cx="520" cy="445" r="15" fill="none" stroke="#ffcf5a" stroke-width="8"/>`:''}
+${p.beard?`<path d="M210 420Q225 470 270 465 360 440 450 465 495 470 510 420 512 620 360 645 208 620 210 420Z" fill="${p.hair}"/>`:''}${p.ear?`<circle cx="200" cy="445" r="15" fill="none" stroke="#ffcf5a" stroke-width="8"/><circle cx="520" cy="445" r="15" fill="none" stroke="#ffcf5a" stroke-width="8"/>`:''}
 ${front[p.h](p.hair)}<g transform="translate(${fx} ${fy})">
 <g stroke="${hb}" stroke-width="13" stroke-linecap="round" fill="none"><path transform="translate(0 ${-bl*24}) rotate(${-tilt} 294 335)" d="M262 345q32-22 64-4"/><path transform="translate(0 ${-br*24}) rotate(${tilt} 426 335)" d="M394 341q32-18 64 4"/></g>
 ${eye(295)}${eye(425)}<path d="M365 400q18 45-12 54" stroke="${shade(p.skin,.7)}" stroke-width="8" fill="none" stroke-linecap="round"/>
-<circle cx="255" cy="460" r="26" fill="#ff5a6b" opacity="${.28+blush*.3}"/><circle cx="465" cy="460" r="26" fill="#ff5a6b" opacity="${.28+blush*.3}"/>${mouths[m]}</g></g>`}
+<circle cx="255" cy="460" r="26" fill="#ff5a6b" opacity="${.28+blush*.3}"/><circle cx="465" cy="460" r="26" fill="#ff5a6b" opacity="${.28+blush*.3}"/>${mouths[m]}${p.glasses?'<g fill="none" stroke="#2a0d1f" stroke-width="9"><circle cx="295" cy="392" r="46"/><circle cx="425" cy="392" r="46"/><path d="M341 385q19-10 38 0M249 385l-36-8M471 385l36-8"/></g>':''}</g></g>`}
 const blink=(t,k=0)=>{const x=(t+k)%2.7;return x<.14?1:0}
 const hills='<rect width="720" height="1200" fill="#ffd9a8"/><circle cx="560" cy="200" r="82" fill="#ff8a3d"/><path d="M0 470L190 250 360 460 540 300 720 480V1200H0Z" fill="#5d9c97"/><path d="M0 600Q200 470 400 600T720 560V1200H0Z" fill="#2d6b62"/>'
 function avatar(p,x,y,r,bg,e){const i='a'+uid++;return `<clipPath id="${i}"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath><g clip-path="url(#${i})"><rect x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}" fill="${bg}"/>${at(x-360*r/300,y-405*r/300,r/300,person(p,e))}</g>`}
