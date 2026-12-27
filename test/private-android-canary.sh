@@ -53,4 +53,12 @@ adb logcat -d -s Evenly:V '*:S' | grep CANARY_ || true
 adb logcat -d -s Evenly:V '*:S' | grep -q CANARY_DHT_PING_OK || { echo 'FAIL: Android Bare DHT bootstrap ping'; exit 1; }
 sudo iptables -L OUTPUT -v -n -x | head -5
 printf 'UDP roundtrip and Android DHT ping passed before signup\n'
-test/android.sh "private-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}"
+# The probe starts the app. Reset its state and restore the bootstrap before the UI journey.
+adb shell am force-stop app.evenly
+adb shell pm clear app.evenly | grep -q Success
+adb shell run-as app.evenly mkdir -p files/evenly
+adb shell 'run-as app.evenly sh -c "cat > files/evenly/bootstrap.json"' < canary-android-bootstrap.json
+adb exec-out run-as app.evenly cat files/evenly/bootstrap.json | cmp - canary-android-bootstrap.json
+# The APK was already installed above; avoid reinstalling and killing the fresh process.
+node test/private-make-journey.js
+bash test/private-journey-local.sh "private-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}"
