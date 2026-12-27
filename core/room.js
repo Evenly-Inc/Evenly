@@ -621,7 +621,7 @@ class Room {
   digits (who) { if (!this.S.friends[who] && !this._talking(who)) throw Error('You can compare numbers with someone you chat with.'); this.compared.add(who); return [this.me.id, who].sort().map(c.digits).join('') }
   checked (who, same) {
     const f = this.S.friends[who] || this._talking(who)
-    if (!same) { if (f) delete f.sure; if (f || this.S.chats[who]) this.block(who); return }
+    if (!same) { const ch = this.S.chats[who]; if (f) delete f.sure; if (ch) delete ch.sure; if (f || ch) this.block(who); return } // also when the chat ended in the meantime
     // The numbers can still be on the screen from before a backup was put back or the chat ended. That comparison says nothing about now.
     if (!f || !this.compared.has(who)) throw Error('Something changed in this chat. Compare the numbers once more.')
     f.sure = this.now(); this.save(); this.changed()

@@ -24,6 +24,7 @@ async function main () {
   Anna._befriend(B); assert(Anna.S.friends[B].sure && !Anna.S.chats[B].sure); assert.strictEqual(row(Anna, Ben).sure, 1); ok('a date who becomes a friend stays checked')
   Anna.digits(B); Anna._restarted({ pk: B, ck: c.hex(c.random(32)), t: Date.now() + 2 }); assert.throws(() => Anna.checked(B, true), /once more/); assert(!Anna.S.friends[B].sure); ok('the same goes for a friend')
   date(Ben, Dee); Ben.digits(Dee.me.id); Ben.wrap(Dee.me.id); assert.throws(() => Ben.checked(Dee.me.id, true), /once more/); assert.strictEqual(row(Ben, Dee).sure, 0); ok('and a chat that ended can not be marked')
+  date(Ben, cas); const K = cas.me.id; Ben.digits(K); Ben.checked(K, true); Ben.wrap(K); assert.strictEqual(row(Ben, cas).sure, 1); Ben.checked(K, false); assert.strictEqual(row(Ben, cas).sure, 0); assert(Ben.S.blocked.includes(K)); ok('they do not match, said after the chat ended: the mark goes and they are blocked')
   for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); console.log('numbers: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })
