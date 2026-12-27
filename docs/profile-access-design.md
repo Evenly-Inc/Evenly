@@ -13,12 +13,12 @@ Status: proposal for the owner, Jeroen and Kevin. It changes nothing in `core/`.
 | --- | --- | --- |
 | 1 | Between friends, only friends carry, and they keep copies for each other | 27 December 2026 |
 | 2 | On the cards you look 4 handshakes far, and everyone can change it | 26 December |
-| 3 | Friends in between may not find out that someone dates. This is core | 26 December |
+| 3 | The normal app never shows a friend that you date. It is no promise: someone who changes the app can find out. The owner accepts that as a low risk, and the app says so plainly (softer than on 26 December) | 27 December |
 | 4 | A clean start, with everyone on the new version at once | 26 December |
 | 5 | Dating is liberal: profiles are available and matching is fast. It is a different trust boundary than friends, family or colleagues, for messages and photos too | 27 December, as his proposal |
 | 6 | Phones of friends who do not date do help to pass on what people who date send. An earlier version of this document left them out. That was a mistake | 27 December |
 
-**Still open for the owner.** 3 and 5 meet in one place. A friend who does not date only carries closed boxes. The normal app never shows friends to each other on the cards. But **a friend who turns on dating themselves, with a changed app, can find you**, as on any dating app. Is that acceptable? The alternative is that your phone decides for each person who gets your card. That hides you better, but every step has to wait until both of you are online.
+The way someone could find out: change the app, and turn on dating, because then they get the key that opens the cards.
 
 ## What is wrong now
 
@@ -82,12 +82,13 @@ Models, not measurements on phones. They take for granted that phones find each 
 | In the area | Who passes it on | A card or a like arrives | Like, like back and first message |
 | --- | --- | --- | --- |
 | any number | nobody, both have to be online | 24 / 89 | 102 / 190 |
-| 10 people who date | only their phones | 13 / 26 | 45 / 64 |
-| **10 who date and 90 who do not** | **all 100 phones** | **1 / 10** | **14 / 22** |
-| 30 people who date | only their phones | 3 / 16 | 22 / 28 |
-| 10 who date and 90 who do not, and only 60% of pairs can connect | all 100 phones | 1 / 10 | 15 / 23 |
+| 10 people who date, nobody else | those 10 phones | 13 / 26 | 45 / 64 |
+| 10 who date and 10 who do not | all 20 | 4 / 18 | 26 / 41 |
+| 10 who date and 30 who do not | all 40 | 2 / 12 | 19 / 25 |
+| 10 who date and 90 who do not | all 100 | 1 / 10 | 14 / 22 |
+| 10 who date, and only 60% of pairs can connect | those 10 phones | 22 / 41 | 61 / 78 |
 
-So the friends who do not date matter most at the start, when few people date. With 1,000 or 10,000 phones it is about the same as with 100. The time that is left is mostly people who have to open the app. **Not measured:** the data and battery this costs a phone of someone who does not date.
+**Plan with the row of 10 people who date and nobody else.** Jeroen expects that almost nobody has Evenly without dating. The design does not need them: what counts is how many phones there are, not who dates. 20 people who date do as well as 10 who date and 10 who do not. The model treats every phone the same, and assumes that each is opened as often and wants to help. Above 100 phones it hardly gets faster. The time that is left is mostly people who have to open the app. **Not measured:** the data and battery this costs.
 
 **Friends** (`sim/readers.c`): a friend can read a change after 1 day in 56% of cases when it only goes directly, and in 86% when friends keep copies. After 3 days that is 96 and 100%. `sim/carry.c` compares other ways.
 

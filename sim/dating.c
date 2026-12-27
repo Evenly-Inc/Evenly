@@ -25,8 +25,8 @@ static int reach(int a,int b,int t,int all,u64*s,u8*has,int*l,int*pr,int*start){
   return T;}
 static int cmp(const void*a,const void*b){double x=*(double*)a,y=*(double*)b;return x<y?-1:x>y;}
 int main(void){
-  int ns[]={5,10,30,100,1000};double oks[]={1,.6};printf("%-7s| %-10s| %-26s| one step: 1 d, 3 d, half, 90%%   | like, like back, first message: 1 d, 3 d, half, 90%%\n","phones","lines work","who passes it on");
-  for(int q=0;q<2;q++)for(int z=0;z<5;z++){N=ns[z];ok=oks[q];on=calloc((long)T*N,1);
+  int ns[]={5,10,20,40,100,1000};double oks[]={1,.6};printf("%-7s| %-10s| %-26s| one step: 1 d, 3 d, half, 90%%   | like, like back, first message: 1 d, 3 d, half, 90%%\n","phones","lines work","who passes it on");
+  for(int q=0;q<2;q++)for(int z=0;z<6;z++){N=ns[z];ok=oks[q];on=calloc((long)T*N,1);
     for(int i=0;i<N;i++){u64 s=mix(i*77ull+5);for(int d=0;d<DAYS;d++)for(int k=0;k<8;k++){int t=d*DAY+480+uni(&s)*895;for(int x=0;x<5;x++)on[(long)(t+x)*N+i]=1;}}
     for(int all=0;all<2;all++){enum{P=400};static double g[2][P];
       #pragma omp parallel
