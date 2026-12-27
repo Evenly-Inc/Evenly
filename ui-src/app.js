@@ -121,7 +121,7 @@ function chat(){const c=S.chats.find(c=>c.id==U.cur);if(!c){$('chat')._id=null;r
  // The first retained message can move when the core drops older rows from its window.
  const first=`[data-message="${c.more}"]`;
  const oldTop=!follow&&c.m.length?log.querySelector(first)?.offsetTop:undefined;
- put(log,(c.more?`<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>`:'')+c.m.map((m,i)=>`<p data-message="${c.more+i}" class="${m.s}${m.wait?' wait':''}">${m.p?im(m.p,'photoData'):esc(m.m)}</p>`).join('')+(c.m.some(m=>m.wait&&(!m.p||m.out))?'<p class="n">Faded messages are still on their way.</p>':'')+(c.m.some(m=>m.wait&&m.p&&!m.out)?`<p class="n">The faded photo goes out when ${esc(c.p.n)} is online. Photos only go straight from your phone to theirs. <button class="link" data-do="unphoto" data-i="${c.m.find(m=>m.wait&&m.p&&!m.out).p}">Don’t send it</button></p>`:'')+(c.gap?'<p class="n">An earlier message from them is still on its way.</p>':''));
+ put(log,(c.more?`<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>`:'')+c.m.map((m,i)=>`<p data-message="${c.more+i}" class="${m.s}${m.wait?' wait':''}">${m.p?im(m.p,'photoData'):esc(m.m)}</p>${m.wait&&m.p&&!m.out?`<p class="n mine">Not sent yet. It goes when ${esc(c.p.n)} is online. <button class="link" data-do="unphoto" data-i="${m.p}">Cancel this photo</button></p>`:''}`).join('')+(c.m.some(m=>m.wait&&(!m.p||m.out))?'<p class="n">Faded messages are still on their way.</p>':'')+(c.gap?'<p class="n">An earlier message from them is still on its way.</p>':''));
  if(follow)log.scrollTop=log.scrollHeight;
  else if(oldTop!==undefined)log.scrollTop=scroll+log.querySelector(first).offsetTop-oldTop;
 }
