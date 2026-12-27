@@ -7,7 +7,7 @@ const row = (r, who) => r.state().chats.find(x => x.id === who.me.id)
 
 async function main () {
   const Anna = await make('Anna'); const Ben = await make('Ben'); const A = Anna.me.id; const B = Ben.me.id
-  assert.throws(() => Anna.digits(B), /someone you chat with/); Anna.checked(B, true); assert(!Anna.S.chats[B]); ok('there are no numbers for someone you do not chat with')
+  assert.throws(() => Anna.digits(B), /someone you chat with/); assert.throws(() => Anna.checked(B, true), /once more/); assert(!Anna.S.chats[B]); ok('there are no numbers for someone you do not chat with')
   date(Anna, Ben); assert(!Anna.S.friends[B]); assert(/^\d{24}$/.test(Anna.digits(B))); assert.strictEqual(Anna.digits(B), Ben.digits(A)); ok('two people who date see the same numbers')
   assert.strictEqual(row(Anna, Ben).sure, 0); Anna.checked(B, true); assert.strictEqual(row(Anna, Ben).sure, 1); assert.strictEqual(row(Ben, Anna).sure, 0); ok('each of them says for themselves that they match')
   Anna.save(true); const Again = new Room({ dir: Anna.dir, fast: 50, swarm: { bootstrap: [] } }); assert(Again.S.chats[B].sure); ok('that stays after the app was closed')
@@ -18,7 +18,12 @@ async function main () {
   Cas.checked(dee.me.id, true); assert.strictEqual(row(Cas, dee).sure, 1); Cas.checked(dee.me.id, false); assert.strictEqual(row(Cas, dee).sure, 0); assert(Cas.S.blocked.includes(dee.me.id) && Cas.S.chats[dee.me.id].end); assert.throws(() => Cas.digits(dee.me.id)); ok('saying that they differ blocks them and ends the chat')
 
   Anna._restarted({ pk: B, ck: c.hex(c.random(32)), t: Date.now() + 1 }); assert.strictEqual(row(Anna, Ben).sure, 0); assert(/Compare your numbers again/.test(Anna.S.chats[B].m.at(-1).m)); ok('after a backup was put back, it has to be done again')
-  Anna.checked(B, true); Anna._befriend(B); assert(Anna.S.friends[B].sure && !Anna.S.chats[B].sure); assert.strictEqual(row(Anna, Ben).sure, 1); ok('a date who becomes a friend stays checked')
+  // The numbers were still on the screen when that backup was put back. That comparison does not count any more.
+  assert.throws(() => Anna.checked(B, true), /once more/); assert.strictEqual(row(Anna, Ben).sure, 0); ok('numbers that were on the screen before that do not count')
+  Anna.digits(B); Anna.checked(B, true); assert.strictEqual(row(Anna, Ben).sure, 1); ok('comparing them once more does')
+  Anna._befriend(B); assert(Anna.S.friends[B].sure && !Anna.S.chats[B].sure); assert.strictEqual(row(Anna, Ben).sure, 1); ok('a date who becomes a friend stays checked')
+  Anna.digits(B); Anna._restarted({ pk: B, ck: c.hex(c.random(32)), t: Date.now() + 2 }); assert.throws(() => Anna.checked(B, true), /once more/); assert(!Anna.S.friends[B].sure); ok('the same goes for a friend')
+  date(Ben, Dee); Ben.digits(Dee.me.id); Ben.wrap(Dee.me.id); assert.throws(() => Ben.checked(Dee.me.id, true), /once more/); assert.strictEqual(row(Ben, Dee).sure, 0); ok('and a chat that ended can not be marked')
   for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); console.log('numbers: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })

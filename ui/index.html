@@ -1165,7 +1165,7 @@ const act = {
     tell("unblock", i);
     toast("Unblocked");
   },
-  async check(i) {
+  async check(i, _, why) {
     const n = esc(person(i).n), fr = S.chats.some((c) => c.id == i && c.fr);
     let d;
     try {
@@ -1173,11 +1173,16 @@ const act = {
     } catch (e) {
       return toast(e.message);
     }
-    sheet(`<div class="g"><h2>${fr ? `Is it really ${n}?` : `Is anybody between you and ${n}?`}</h2><p>${fr ? `Meet or call ${n}, and read` : `Meet ${n}, or call with your cameras on. Then read`} these numbers to each other. Don’t send them in a message.</p><div class="dg">${d.match(/.{4}/g).map((x) => `<b>${x}</b>`).join("")}</div><p class="s">${n} finds the same numbers in your chat, under More. ${fr ? "If they match and you recognise the voice or face, nobody is in between." : "If they match, nobody reads along or changes what you write. It doesn’t tell you whether someone is honest about who they are."}</p><button class="b w" data-do="same" data-i="${i}">They match</button><button class="b o w" data-do="diff" data-i="${i}">They don’t match</button><button class="link" data-do="shut">Later</button></div>`);
+    sheet(`<div class="g"><h2>${fr ? `Is it really ${n}?` : `Is anybody between you and ${n}?`}</h2>${why ? `<p><b>${esc(why)}</b></p>` : ""}<p>${fr ? `Meet or call ${n}, and read` : `Meet ${n}, or call with your cameras on. Then read`} these numbers to each other. Don’t send them in a message.</p><div class="dg">${d.match(/.{4}/g).map((x) => `<b>${x}</b>`).join("")}</div><p class="s">${n} finds the same numbers in your chat, under More. ${fr ? "If they match and you recognise the voice or face, nobody is in between." : "If they match, nobody reads along or changes what you write. It doesn’t tell you whether someone is honest about who they are."}</p><button class="b w" data-do="same" data-i="${i}">They match</button><button class="b o w" data-do="diff" data-i="${i}">They don’t match</button><button class="link" data-do="shut">Later</button></div>`);
   },
-  same(i) {
+  async same(i) {
     shut();
-    tell("checked", i, true);
+    try {
+      await ask("checked", i, true);
+    } catch (e) {
+      const c = S.chats.find((c2) => c2.id == i);
+      return c && !c.end ? act.check(i, 0, e.message) : toast("This chat has ended.");
+    }
     toast("Checked");
   },
   diff(i) {
