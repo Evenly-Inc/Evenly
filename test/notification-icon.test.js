@@ -34,7 +34,7 @@ test('matches and messages each get their own icon while Stay connected is on, a
   await messages.getByRole('button', { name: 'Bell' }).click()
   assert.deepEqual(await chosen(), ['Heart', 'Bell'], 'the other one stays as it was')
   await matches.getByRole('button', { name: 'Dot' }).click()
-  await page.getByRole('button', { name: 'Sound, or on and off' }).click()
+  await page.getByRole('button', { name: 'Choose sounds, or turn off' }).click()
   assert.deepEqual(await page.evaluate(() => window.icons), [['message', 'bell'], ['match', 'dot'], 'settings'], 'the phone is told')
   if (process.env.SHOT) { await messages.scrollIntoViewIfNeeded(); await page.screenshot({ path: process.env.SHOT }) }
 
