@@ -1,4 +1,4 @@
-// If only people within some handshakes can read a profile: how many are that, how sure is it, and how long until they can?
+// If a profile could be read within some handshakes: how many people are that, how sure is it, and how long until they can?
 // gcc -O3 -march=native -fopenmp sim/readers.c -o readers -lm && ./readers 200000 8
 // A model, not the app. Friendships as in scale.c. Phones open the app 8 times a day for 5 minutes between 8:00 and 23:00, and a part stays connected all day (as in the numbers in #157).
 // The key of a profile goes from friend to friend. Either only when both phones are on in the same minute, or also as a sealed letter that the sender's own friends carry (the rule of #157).
