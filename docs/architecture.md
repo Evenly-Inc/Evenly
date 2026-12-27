@@ -90,7 +90,7 @@ The core is JavaScript and runs in Bare, a small engine inside both apps, away f
 A screen sends `{ id, cmd, args }` and gets `{ re: id, ok }` or `{ re: id, err }`. The commands are listed in `api.js`. From the core come:
 
 - `state`: everything the screens show, whole, each time something changed;
-- `note`: something for a notification, with a `kind`: hello, answered, passed, expired, glance, message, photo, ended, knock, noroom, in, friend, intro, reach, restoring;
+- `note`: something for a notification, with a `kind`: `hello`, `answered`, `passed`, `expired`, `glance`, `message`, `photo`, `ended`, `knock`, `noroom`, `in`, `friend`, `intro`, `reach`, `restoring`;
 - `error`: something went wrong inside.
 
 `init`, `sleep` and `wake` come from the shell, not from a screen. The core answers `asleep` once it has left the network.
