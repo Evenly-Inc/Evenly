@@ -35,7 +35,7 @@ async function editor (t) {
     open: () => page.getByRole('button', { name: 'Edit profile' }).click(),
     question: page.getByRole('textbox', { name: 'A question for people who write to you' }),
     job: page.getByRole('textbox', { name: 'What you do' }),
-    off: page.getByRole('button', { name: 'No, only friends' }),
+    off: page.getByRole('button', { name: 'Not dating now' }),
     save: page.locator('[data-do="saveme"]'),
     toast: page.locator('#toast'),
     edits: () => page.evaluate(() => window.edits),

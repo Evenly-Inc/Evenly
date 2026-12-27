@@ -1,12 +1,12 @@
 # Evenly
 
-An app for Android and iPhone to meet people through people you know, for dating or as friends. There is no company and no server: every phone that installs it stores, checks and passes on a share of the network. No accounts, ads or fees.
+A dating app for Android and iPhone, to meet people through people you know. There is no company and no server: every phone that installs it stores, checks and passes on a share of the network. No accounts, ads or fees.
 
 ## What people get
 
 - You join through a friend's invitation. Your friend sees who used the code and decides.
 - Friends can chat, compare numbers to be sure nobody sits in between, and introduce friends to each other.
-- Dating is a separate option. Only people who turned it on see each other on the cards.
+- Dating is the default, and a choice: "Not dating now" is always there. Only people who date see each other on the cards. Friends never see each other there, but someone with a modified app could find out that a friend dates, so we do not promise that they can't.
 - You choose how far to look, counted in handshakes from you: friends of friends, up to 3, 4, 5 or 6 away, or your whole circle. Every new friendship changes the distances by itself.
 - Photo profiles you swipe through. Likes stay secret until they are returned, and then it is a match.
 - On every profile: how many people are waiting for an answer, open chats, chats started this week, and how often the person answers.
