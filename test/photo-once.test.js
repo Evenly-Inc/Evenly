@@ -64,6 +64,28 @@ test('a timed photo that was closed by hand does not end the protection of the n
   await page.evaluate(() => window.shot()); assert.equal((await sent('shot')).length, 1, 'and a screenshot is still told')
 })
 
+test('a second photo cannot be opened while one is being opened or is open', async t => {
+  const { page, sent, reply } = await chat(t, [{ s: 't', p: 'aabbccddeeff', o: 1, sec: 2, t: 1 }, { s: 't', p: '112233445566', o: 1, t: 2 }])
+  await page.getByRole('button', { name: 'Photo that opens once, for 2 seconds. Tap to open it.' }).click()
+  await page.getByRole('button', { name: 'Photo that opens once. Tap to open it.' }).click()
+  assert.equal((await sent('once')).length, 1, 'the second photo is not used up while the first is on its way')
+  await reply({ re: (await sent('once'))[0].id, ok: JPG }); await page.locator('#once img').waitFor()
+  assert.equal(await page.locator('#once').count(), 1)
+  await page.evaluate(() => window.shot()); assert.equal((await sent('shot')).length, 1)
+  await page.locator('#once').waitFor({ state: 'detached' }); assert.deepEqual(await page.evaluate(() => window.secured), [true, false])
+  await page.getByRole('button', { name: 'Photo that opens once. Tap to open it.' }).click()
+  await reply({ re: (await sent('once'))[1].id, ok: JPG }); await page.locator('#once img').waitFor()
+  assert.deepEqual(await page.evaluate(() => window.secured), [true, false, true], 'after the first closed, the next one opens and is protected')
+})
+
+test('a photo that could not be opened leaves the next one free to open', async t => {
+  const { page, sent, reply } = await chat(t, [{ s: 't', p: 'aabbccddeeff', o: 1, t: 1 }, { s: 't', p: '112233445566', o: 1, sec: 3, t: 2 }])
+  await page.getByRole('button', { name: 'Photo that opens once. Tap to open it.' }).click()
+  await reply({ re: (await sent('once'))[0].id, ok: null }); await page.getByText('This photo is gone.').waitFor()
+  await page.getByRole('button', { name: 'Photo that opens once, for 3 seconds. Tap to open it.' }).click()
+  await reply({ re: (await sent('once'))[1].id, ok: JPG }); await page.locator('#once img').waitFor()
+})
+
 test('an opened photo offers nothing to tap', async t => {
   const { page, errors } = await chat(t, [{ s: 't', p: 'aabbccddeeff', o: 2, t: 1 }])
   await page.getByText('Photo that opened once. It is gone.').waitFor()
