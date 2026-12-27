@@ -11,7 +11,7 @@ test('matches and messages each get their own icon while Stay connected is on, a
   await page.route('http://evenly.test/', route => route.fulfill({ path: path.join(__dirname, '../ui/index.html') }))
   await page.addInitScript(() => {
     window.icons = []
-    window.EvenlyNative = { post () {}, stay () {}, icon: (what, name) => window.icons.push([what, name]), notices: () => window.icons.push('settings') }
+    window.EvenlyNative = { post () {}, stay () {}, icon: (what, name) => window.icons.push([what, name]), notices: () => window.icons.push('settings'), hideLine: () => window.icons.push('line') }
   })
   const open = async () => {
     await page.goto('http://evenly.test/')
@@ -36,6 +36,8 @@ test('matches and messages each get their own icon while Stay connected is on, a
   await matches.getByRole('button', { name: 'Dot' }).click()
   await page.getByRole('button', { name: 'Choose sounds, or turn off' }).click()
   assert.deepEqual(await page.evaluate(() => window.icons), [['message', 'bell'], ['match', 'dot'], 'settings'], 'the phone is told')
+  await page.getByRole('button', { name: 'Hide that line' }).click()
+  assert.equal(await page.evaluate(() => window.icons.at(-1)), 'line', 'the line that says you are connected can be hidden by itself')
   if (process.env.SHOT) { await messages.scrollIntoViewIfNeeded(); await page.screenshot({ path: process.env.SHOT }) }
 
   await open()
