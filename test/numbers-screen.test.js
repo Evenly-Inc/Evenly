@@ -17,5 +17,11 @@ test('comparing numbers with a friend and with a date', async t => {
 
   await open('a'); assert.equal(await check.innerText(), 'Check that it’s really Max'); await check.click(); await page.getByText('Is it really Max?').waitFor(); assert.match(await text(), /recognise the voice/); await page.locator('#dlg').getByRole('button', { name: 'Later' }).click()
   await open('c'); assert.equal(await check.count(), 0, 'a chat that ended has no numbers')
+
+  // Their backup was put back while the numbers were on the screen: the core refuses, and the numbers come again.
+  await page.locator('#dlg').getByRole('button', { name: 'Cancel' }).click(); await open('b'); await check.click(); await page.getByText('Is anybody between you and Ben?').waitFor()
+  await page.evaluate(() => { const post = window.EvenlyNative.post; window.asked = 0; window.EvenlyNative.post = v => { const m = JSON.parse(v); if (m.cmd === 'digits') window.asked++; if (m.cmd === 'checked' && m.args[1] && !window.refused) { window.refused = 1; return setTimeout(() => window.fromCore({ re: m.id, err: 'Something changed in this chat. Compare the numbers once more.' })) } post(v); if (m.cmd === 'checked') setTimeout(() => window.fromCore({ re: m.id, ok: null })) } })
+  await page.getByRole('button', { name: 'They match' }).click(); await page.locator('#dlg').getByText('Compare the numbers once more').waitFor(); assert.equal(await page.evaluate(() => window.asked), 1); assert.doesNotMatch(await page.locator('#toast').innerText(), /^Checked/)
+  await page.getByRole('button', { name: 'They match' }).click(); await page.locator('#toast').getByText('Checked').waitFor(); assert.equal(await page.locator('#dlg').evaluate(d => d.open), false); await open('b')
   if (process.env.SHOT) { await page.locator('#dlg').getByRole('button', { name: 'Cancel' }).click(); await page.setViewportSize({ width: 390, height: 780 }); await open('b'); await check.click(); await page.waitForTimeout(500); await page.screenshot({ path: process.env.SHOT }) }
 })

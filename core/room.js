@@ -53,6 +53,7 @@ class Room {
     this.orphans = new Map() // person -> records that arrived before their profile
     this.letters = new Map() // sealed records for me whose sender is not known yet
     this.asked = new Map() // photo hash -> waiting requests
+    this.compared = new Set() // people whose numbers were shown since the last time something changed. Never saved
     this.writing = new WeakSet() // what a letter is being made for now: a friend, a first message or a like. Never saved: after a restart it has to be made again
     this.dirty = false
     this.closed = false
@@ -569,8 +570,14 @@ class Room {
   // Both phones show the same digits: twelve for each person. Read aloud, they prove that nobody sits in between.
   // Also with a date: whoever copies two people and passes on what they write has two numbers of their own, so then they differ.
   _talking (who) { const ch = this.S.chats[who]; return ch && !ch.end ? ch : null }
-  digits (who) { if (!this.S.friends[who] && !this._talking(who)) throw Error('You can compare numbers with someone you chat with.'); return [this.me.id, who].sort().map(c.digits).join('') }
-  checked (who, same) { const f = this.S.friends[who] || this._talking(who); if (!f) return; if (same) f.sure = this.now(); else { delete f.sure; return this.block(who) } this.save(); this.changed() }
+  digits (who) { if (!this.S.friends[who] && !this._talking(who)) throw Error('You can compare numbers with someone you chat with.'); this.compared.add(who); return [this.me.id, who].sort().map(c.digits).join('') }
+  checked (who, same) {
+    const f = this.S.friends[who] || this._talking(who)
+    if (!same) { if (f) delete f.sure; if (f || this.S.chats[who]) this.block(who); return }
+    // The numbers can still be on the screen from before a backup was put back or the chat ended. That comparison says nothing about now.
+    if (!f || !this.compared.has(who)) throw Error('Something changed in this chat. Compare the numbers once more.')
+    f.sure = this.now(); this.save(); this.changed()
+  }
 
   // Keep my own chain, so I can show it anywhere, also when the people above me are offline.
   _keepChain () {
@@ -640,7 +647,7 @@ class Room {
     ch.old = [...(ch.old || []), ...ch.ks]; ch.ks = [m.ck]; ch.in = 0; ch.out = 0; ch.box = {}; ch.re = m.t; ch.rs = 1; delete ch.got; delete ch.gap; delete ch.again
     for (const [t, w] of this.tagWanted) if (w.who === who) this.tagWanted.delete(t)
     this._upto = null // make them again, see _expect
-    const f = this.S.friends[who]; const sure = f?.sure || ch.sure; if (f) delete f.sure; delete ch.sure
+    const f = this.S.friends[who]; const sure = f?.sure || ch.sure; if (f) delete f.sure; delete ch.sure; this.compared.delete(who)
     ch.m.push({ s: 'n', m: this.name(who) + ' put back a backup.' + (sure ? ' Compare your numbers again, to be sure it is them.' : ''), t: this.now() })
     const nr = new Map(wait.map(([i], n) => [i, n])); for (const x of ch.m) if (x.i !== undefined) { if (nr.has(x.i)) x.i = nr.get(x.i); else delete x.i }
     this.save(true); this._expect(who); this._meet(who); for (const [, body] of wait) this._mailOut(who, body)
