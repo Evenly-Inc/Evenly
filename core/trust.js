@@ -93,6 +93,16 @@ class Circle {
     return sum
   }
 }
+// How much chance someone gets on the cards, by the part of the attention that comes to them along the invitations and
+// friendships from me (see shares). A pile of fakes has to divide the parts of the few real people who let them in, however
+// many they are and however human their own network looks. What is usual: half of all parts go to people with at least that
+// much. From an eighth of it on, someone counts in full. Below it less, but never nothing: this is an order, nobody is hidden.
+function chance (parts) {
+  const l = [...parts].sort((a, b) => b - a); const half = l.reduce((a, b) => a + b, 0) / 2; let sum = 0; let usual = 0
+  for (const x of l) if ((sum += x) >= half) { usual = x; break }
+  return (part) => usual ? Math.max(1e-6, Math.min(1, 8 * part / usual)) : 1
+}
+
 const ME = '' // my own experiences, among what everyone told
 
 const slots = (age) => RULE.first + RULE.monthly * Math.floor(Math.max(0, age) / (30 * DAY))
@@ -124,4 +134,4 @@ function pass (mine, heard, to) {
   return [...out.values()].sort((a, b) => b[2] - a[2])
 }
 
-module.exports = { Circle, combine, parts, pass, slots, RULE, GONE, HEARD }
+module.exports = { Circle, chance, combine, parts, pass, slots, RULE, GONE, HEARD }
