@@ -67,6 +67,20 @@ async function main () {
   const Anna3 = new Room({ dir: Anna.dir, now: () => now, fast: 50, swarm: { bootstrap: [] } }); const row = Anna3.S.chats[M].m.at(-1); assert.strictEqual(Anna3.S.chats[M].m.length, n0 + 1); assert.strictEqual(Anna3.S.chats[M].un, un0 + 1); assert.strictEqual(Anna3.photoData(row.p), JPG); ok('after half a save and a second try, a restart finds one photo, and it is there')
   delete con.rcpt; delete con.pout
 
+  // A photo that opens once. It only goes to a phone that says it knows such photos, is erased on both phones, and the sender hears when it was opened.
+  const sentOne = () => Max.S.chats[A].m.at(-1); const file = (r, id) => fs.existsSync(path.join(r.dir, 'photos', id)); const fresh = () => { delete con.pout; Max.sent = []; Anna.sent = [] }
+  for (const m of Max.S.chats[A].m) { delete m.w; delete m.out } // nothing from the parts above is still waiting
+  fresh(); Max.photo(A, JPG, true); assert(!Max.sent.length && sentOne().w && sentOne().old); ok('a photo that opens once waits when the other phone has an older version')
+  con.once = 1; con.rcpt = 1; Max._photosOut(A); const once = Max.sent.find(x => x.a === 'photo'); assert(once && sentOne().w && sentOne().out && !sentOne().old && file(Max, sentOne().p)); ok('it goes when their phone knows it, and the sender keeps it until it is there')
+  Anna._photo(once); const hers = Anna.S.chats[M].m.at(-1); assert(hers.o === 1 && file(Anna, hers.p)); assert.strictEqual(Anna.state().chats.find(x => x.id === M).m.at(-1).o, 1)
+  Max._photoGot({ ...Anna.sent.find(x => x.a === 'pgot'), who: A }); assert(!sentOne().w && sentOne().o === 1 && !file(Max, sentOne().p)); ok('when it is there, the sender keeps no copy')
+  Anna.sent = []; assert.strictEqual(Anna.once(M, hers.p), JPG); assert(!file(Anna, hers.p) && hers.o === 2); assert.strictEqual(Anna.once(M, hers.p), null); ok('it opens one time and is then gone from the phone')
+  const seen = Anna.sent.find(x => x.a === 'seen'); Max._onceIn({ ...seen, who: A }); assert.strictEqual(sentOne().o, 2); ok('the sender sees that it was opened')
+  Max._onceIn({ ...seen, who: A, a: 'shot' }); assert(!sentOne().shot); Anna.sent = []; Anna.shot(M); const shot = Anna.sent.find(x => x.a === 'shot'); Max._onceIn({ ...shot, who: A }); assert(sentOne().shot && /screenshot/.test(sentOne().m)); Max._onceIn({ ...shot, who: A, box: seen.box }); ok('a screenshot is told to the sender, and one kind of notice can not pass for the other')
+  fresh(); Max.photo(A, JPG, true); const lost = sentOne().p; Anna._photo(Max.sent.find(x => x.a === 'photo')); Anna.sent = []; Anna.once(M, Anna.S.chats[M].m.at(-1).p); Max._onceIn({ ...Anna.sent.find(x => x.a === 'seen'), who: A }); assert(sentOne().o === 2 && !sentOne().w && !file(Max, lost)); ok('if only the news that it was opened comes through, the sender knows it arrived too')
+  fresh(); Max.photo(A, JPG, 3); Anna._photo(Max.sent.find(x => x.a === 'photo')); assert.strictEqual(Anna.state().chats.find(x => x.id === M).m.at(-1).sec, 3); fresh(); Max.photo(A, JPG, 9999); assert(!sentOne().sec); ok('the sender can say how many seconds it stays open')
+  delete con.once; delete con.rcpt; delete con.pout
+
   for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); console.log('bound: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })

@@ -45,6 +45,11 @@ final class Screen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
     web.uiDelegate = self
     view.addSubview(web)
     NotificationCenter.default.addObserver(self, selector: #selector(keyboardMoved(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+    // An iPhone can not stop a screenshot. It can hear of one. The page tells the sender when a photo that opens once was open.
+    NotificationCenter.default.addObserver(forName: UIApplication.userDidTakeScreenshotNotification, object: nil, queue: .main) { [weak self] _ in
+      guard let self = self, self.ready else { return }
+      self.web.evaluateJavaScript("shot()", completionHandler: nil)
+    }
 
     do {
       let core = try Core()

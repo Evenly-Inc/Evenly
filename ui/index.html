@@ -73,6 +73,8 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--main)}
 /* the browser part Android 10 came with */
 @supports not (aspect-ratio:1){.pg>*,.ph.more{min-height:140px}}
 #crop{width:min(100%,(90vh - 365px)*.8);min-width:160px;aspect-ratio:4/5;margin:0 auto;border-radius:20px;overflow:hidden;position:relative;touch-action:none;cursor:grab;background:var(--tint) center/cover;user-select:none;-webkit-user-select:none}#crop:active{cursor:grabbing}#crop img{position:absolute;left:0;top:0;max-width:none;height:auto;transform-origin:0 0;pointer-events:none;-webkit-user-drag:none}
+
+#once{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}#once img{max-width:100%;max-height:80%;object-fit:contain}#once p{color:#fff;text-align:center}
 </style></head><body>
 <main id="find" hidden><div id="top"><b><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path class="l" d="M11.400 20.500C6 16.500 2 13 2 8.600A5.300 5.300 0 0 1 11.400 5.500Z"/><path class="r" d="M12.600 20.500C18 16.500 22 13 22 8.600A5.300 5.300 0 0 0 12.600 5.500Z"/></svg>Evenly</b><span class="row" style="gap:0"><button class="rnd" data-do="undo" id="undo" aria-label="Undo last pass"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a6 6 0 010 12h-3"/></svg></button><button class="rnd" data-do="filters" aria-label="Filters"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg></button></span></div><div id="deck"></div></main>
 <main id="chats" hidden></main><main id="friends" hidden></main><main id="chat" hidden></main><main id="you" hidden></main><main id="join" hidden></main>
@@ -176,6 +178,21 @@ function put(el, html) {
   }
 }
 const passed = () => `${S.passed.map((p) => `<div class="it">${av(p)}<div style="flex:1"><h3>${esc(p.n)}, ${p.age}</h3></div><button class="link" data-do="again" data-i="${p.id}" style="color:var(--main)">Show again</button></div>`).join("")}<p class="s">They stay off your cards until you choose Show again. Nobody else sees this list.</p>`;
+function onceOr(m) {
+  if (!m.o || m.wait) return im(m.p, "photoData");
+  if (m.s == "m") return m.o == 2 ? "Photo that opens once. Opened." : "Photo that opens once. Not opened yet.";
+  return m.o == 2 ? "Photo that opened once. It is gone." : `<button class="link" data-do="once" data-i="${m.p}" data-sec="${m.sec || ""}">Photo that opens once${m.sec ? `, for ${m.sec} seconds` : ""}. Tap to open it.</button>`;
+}
+const secure = (on) => {
+  try {
+    if (window.EvenlyNative && EvenlyNative.secure) EvenlyNative.secure(!!on);
+    else if (window.webkit && webkit.messageHandlers && webkit.messageHandlers.secure) webkit.messageHandlers.secure.postMessage(on ? "1" : "");
+  } catch {
+  }
+};
+window.shot = () => {
+  if (U.once) tell("shot", U.once);
+};
 function im(h, kind = "img") {
   const photo = U.pics[h];
   const size = (photo == null ? void 0 : photo.width) ? ` width="${photo.width}" height="${photo.height}"` : "";
@@ -416,7 +433,7 @@ function chat() {
   log._gap = c.gap;
   const first = `[data-message="${c.more}"]`;
   const oldTop = !follow && c.m.length ? (_a = log.querySelector(first)) == null ? void 0 : _a.offsetTop : void 0;
-  put(log, (c.more ? `<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>` : "") + c.m.map((m, i) => `<p data-message="${c.more + i}" class="${m.s}${m.wait ? " wait" : ""}">${m.p ? im(m.p, "photoData") : esc(m.m)}</p>${m.wait && m.p && !m.out ? `<p class="n mine">Not sent yet. It goes when ${esc(c.p.n)} is online. <button class="link" data-do="unphoto" data-i="${m.p}">Cancel this photo</button></p>` : ""}`).join("") + (c.m.some((m) => m.wait && (!m.p || m.out)) ? '<p class="n">Faded messages are still on their way.</p>' : "") + (c.gap ? '<p class="n">An earlier message from them is still on its way.</p>' : ""));
+  put(log, (c.more ? `<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>` : "") + c.m.map((m, i) => `<p data-message="${c.more + i}" class="${m.s}${m.wait ? " wait" : ""}">${m.p ? onceOr(m) : esc(m.m)}</p>${m.wait && m.p && !m.out ? `<p class="n mine">Not sent yet. ${m.old ? `A photo that opens once only goes to the newest Evenly, and ${esc(c.p.n)} has an older one.` : `It goes when ${esc(c.p.n)} is online.`} <button class="link" data-do="unphoto" data-i="${m.p}">Cancel this photo</button></p>` : ""}`).join("") + (c.m.some((m) => m.wait && (!m.p || m.out)) ? '<p class="n">Faded messages are still on their way.</p>' : "") + (c.gap ? '<p class="n">An earlier message from them is still on its way.</p>' : "") + (U.photo && U.photo.who == c.id && !c.end ? `<p class="n">Your photo is ready.<span style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:6px 0"><button class="link" data-do="sendpic">Send it</button><button class="link" data-do="sendonce">Send to open once</button><button class="link" data-do="sendonce" data-i="3">Once, for 3 seconds</button><button class="link" data-do="sendonce" data-i="10">Once, for 10 seconds</button><button class="link" data-do="nopic">Don’t send</button></span>Once means: ${esc(c.p.n)} can open it one time, and then it is gone from both phones. Someone can still take a picture of their screen with another phone.</p>` : ""));
   if (follow) log.scrollTop = log.scrollHeight;
   else if (oldTop !== void 0) log.scrollTop = scroll + log.querySelector(first).offsetTop - oldTop;
 }
@@ -873,6 +890,41 @@ const act = {
     U.pick = "chat";
     $("file").click();
   },
+  sendpic() {
+    const p = U.photo;
+    U.photo = null;
+    if (p) tell("photo", p.who, p.d);
+    render();
+  },
+  sendonce(i) {
+    const p = U.photo;
+    U.photo = null;
+    if (p) tell("photo", p.who, p.d, +i || true);
+    render();
+  },
+  nopic() {
+    U.photo = null;
+    render();
+  },
+  once(i, d0) {
+    const who = U.cur, sec = +d0.sec || 0;
+    ask("once", who, i).then((d) => {
+      if (!/^data:image\/jpeg;base64,/.test(d || "")) return toast("This photo is gone.");
+      secure(true);
+      U.once = who;
+      const o = document.createElement("div");
+      o.id = "once";
+      o.setAttribute("role", "dialog");
+      o.innerHTML = `<img alt="" src="${d}"><p>${sec ? `This photo closes after ${sec} seconds. Then it is gone.` : "This photo opens once. Tap to close it. Then it is gone."}</p>`;
+      o.onclick = () => {
+        o.remove();
+        U.once = null;
+        secure(false);
+      };
+      document.body.appendChild(o);
+      if (sec) setTimeout(o.onclick, sec * 1e3);
+    }).catch((e) => toast(e.message));
+  },
   usepic() {
     const o = CROP;
     if (!o || !U.ed) return shut();
@@ -1291,7 +1343,8 @@ document.addEventListener("change", (e) => {
       c.height = H * k;
       g.drawImage(i, 0, 0, c.width, c.height);
       URL.revokeObjectURL(u);
-      tell("photo", who, jpeg(c, 38e4));
+      U.photo = { who, d: jpeg(c, 38e4) };
+      render();
     };
     i.onerror = () => toast("This phone can’t open that photo.");
     i.src = u;
