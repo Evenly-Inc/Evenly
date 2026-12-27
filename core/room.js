@@ -618,7 +618,7 @@ class Room {
   // Also with a date: whoever copies two people and passes on what they write has two numbers of their own, so then they differ.
   _talking (who) { const ch = this.S.chats[who]; return ch && !ch.end ? ch : null }
   digits (who) { if (!this.S.friends[who] && !this._talking(who)) throw Error('You can compare numbers with someone you chat with.'); return [this.me.id, who].sort().map(c.digits).join('') }
-  checked (who, same) { const f = this.S.friends[who] || this._talking(who); if (!f) return; if (same) f.sure = this.now(); else return this.block(who); this.save(); this.changed() }
+  checked (who, same) { const f = this.S.friends[who] || this._talking(who); if (!f) return; if (same) f.sure = this.now(); else { delete f.sure; return this.block(who) } this.save(); this.changed() }
 
   // Keep my own chain, so I can show it anywhere, also when the people above me are offline.
   _keepChain () {
