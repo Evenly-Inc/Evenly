@@ -163,6 +163,7 @@ class Room {
     city = city || this.S.city
     this.rm = String(city)
     this._loadRoom()
+    if (this.keeper) try { fs.rmSync(path.join(this.dir, 'pics'), { recursive: true, force: true }) } catch {} // earlier versions of a keeper stored photos
     if (this.me) for (const v of this.S.chain) this.put(v, null, true, R.TRUST)
     if (this.me) for (const who in this.S.chats) this._expect(who)
     this.swarm = new Hyperswarm({ maxPeers: this.keeper ? 64 : 24, ...this.swarmOpts })
@@ -1154,7 +1155,7 @@ class Room {
   _pic (h) { try { return fs.readFileSync(this._pp(h), 'utf8') } catch { return null } }
   _keepPic (h, d) {
     if (typeof d !== 'string' || d.length > PIC || !JPEG.test(d) || c.hex(c.hash('photo', d)) !== h) return false
-    fs.mkdirSync(path.join(this.dir, 'pics'), { recursive: true }); fs.writeFileSync(this._pp(h), d)
+    if (!this.keeper) { fs.mkdirSync(path.join(this.dir, 'pics'), { recursive: true }); fs.writeFileSync(this._pp(h), d) } // a keeper passes a photo on and keeps none
     for (const done of this.asked.get(h) || []) done(d)
     this.asked.delete(h); return true
   }
@@ -1179,20 +1180,19 @@ class Room {
 
   // Each phone carries the photos of the people it shows today, so profiles stay visible when their owner is offline.
   async _carryPhotos () {
-    if (this._carrying || this.closed) return
+    if (this._carrying || this.closed || this.keeper) return
     this._carrying = true
     try {
       const mine = new Set(this.S?.profile.ph || []); const used = new Set(mine); const chats = Object.values(this.S?.chats || {}).flatMap(x => x.p?.ph || []); for (const h of chats) used.add(h)
       for (const k of this.of('p')) for (const h of this.get(k).ph) used.add(h)
       let size = 0; let have = []; try { have = fs.readdirSync(path.join(this.dir, 'pics')) } catch {}
       const files = have.map(h => { const s = fs.statSync(this._pp(h)); return { h, s: s.size, t: s.mtimeMs } }).sort((a, b) => b.t - a.t)
-      const space = PIC_SPACE * (this.keeper ? 5 : 1); let kb = 0
-      for (const f of files) { size += f.s; if (!mine.has(f.h) && (!used.has(f.h) || size > space)) fs.unlinkSync(this._pp(f.h)); else kb += f.s }
+      const space = PIC_SPACE
+      for (const f of files) { size += f.s; if (!mine.has(f.h) && (!used.has(f.h) || size > space)) fs.unlinkSync(this._pp(f.h)) }
       const list = this.me ? this.people().tonight : [...this.of('p')].map(k => this.get(k))
       const kept = new Set(have)
       for (const p of list) for (const h of p.ph) { if (this.closed) return; if (kept.has(h)) continue
-        if (this.keeper && kb >= space) return // full. Another one would only push out one of these, and that one would come back the next time
-        await this.img(h); try { kb += fs.statSync(this._pp(h)).size } catch {} }
+        await this.img(h) }
     } catch {} finally { this._carrying = false }
   }
 

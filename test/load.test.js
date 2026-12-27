@@ -34,10 +34,11 @@ async function main () {
   c.unseal = (...x) => { opened++; return unseal(...x) }; for (let i = 0; i < 20; i++) b._readInbox(); c.unseal = unseal
   assert.strictEqual(b.waiting, 60); assert(opened <= 60, String(opened)); ok('a first message that has to wait is opened once')
 
-  // A keeper that is full keeps what it has, and does not fetch the same photos again and again.
-  const kp = make({ keeper: true }); let got = 0; const pics = path.join(kp.dir, 'pics'); fs.mkdirSync(pics, { recursive: true }); const hs = Array.from({ length: 30 }, () => c.hex(c.random(32)))
-  kp.get = (x) => ({ ph: hs }); kp.of = (x) => x === 'p' ? new Set(['p:1']) : new Set(); kp.img = async (h) => { got++; fs.writeFileSync(kp._pp(h), ''); fs.truncateSync(kp._pp(h), 20 * 1024 * 1024) } // 600 MB on offer, as empty files
-  for (let i = 0; i < 4; i++) await kp._carryPhotos(); assert(got >= 19 && got <= 21, String(got)); assert(fs.readdirSync(pics).length === got); ok('a full keeper stops fetching photos')
+  // A keeper passes a photo on, and has none on its disk: not from people it knows of, not from one it was asked for.
+  const kp = make({ keeper: true }); const photo = 'data:image/jpeg;base64,' + Buffer.from('k'.repeat(900)).toString('base64'); const h = c.hex(c.hash('photo', photo)); let sent = 0
+  kp.get = () => ({ ph: [h] }); kp.of = (x) => x === 'p' ? new Set(['p:1']) : new Set(); kp._send = (x, m) => { if (m.a === 'want') sent++ }; kp.conns.add({ hi: 1 })
+  await kp._carryPhotos(); assert.strictEqual(sent, 0)
+  const pass = kp.img(h); assert.strictEqual(sent, 1); assert(kp._keepPic(h, photo)); assert.strictEqual(await pass, photo); assert(!fs.existsSync(path.join(kp.dir, 'pics'))); assert.strictEqual(kp._pic(h), null); kp.conns.clear(); ok('a keeper passes photos on and stores none')
 
   // For real, over a line: the address is known, and an ordinary first day passes.
   const net = await createTestnet(6); const real = (n) => { const r = new Room({ dir: tmp(), fast: 6, swarm: { bootstrap: net.bootstrap } }); return r }
