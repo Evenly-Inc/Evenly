@@ -286,13 +286,14 @@ class Room {
       const d = this._pic(m.h); if (d) give(d)
       else if (!m.on && [...this.of('p')].some(k => this.get(k).ph.includes(m.h))) { con.budget -= 20; con.photos.add(m.h); this.img(m.h, con).then(give) } // those two may not reach each other. One step only, so a question never goes round
     } else if (m.a === 'pic' && c.isHex(m.h, 32)) { if (this.asked.has(m.h) && !this._keepPic(m.h, m.d)) con.bad++ } else if (m.a === 'here' && this.me && Array.isArray(m.t)) { // direct line for a chat
-      if (m.g) con.rcpt = 1
+      if (m.g) con.rcpt = 1; if (m.o) con.once = 1
       for (const who in this.S.chats) {
-        if (this.keysOf(who).some(k => m.t.includes(this._here(k, con.pk))) && !con.chats.has(who)) { con.chats.add(who); this._announceChats(con); this._resend(false, who); this._photosOut(who); this.save(); this.changed() }
+        if (this.keysOf(who).some(k => m.t.includes(this._here(k, con.pk))) && !con.chats.has(who)) { con.chats.add(who); this._announceChats(con); this._resend(false, who); this._photosOut(who); this._onceOut(who); this.save(); this.changed() }
       }
     } else if (m.a === 'mail' && m.r && this.me) { if (c.isHex(m.r.tag, 32) && R.valid(m.r, String(m.r.rm).slice(0, 20), this.now())) this._mail(m.r, con) } else if (m.a === 'got' && c.isHex(m.pre, 32)) this._acked(m.pre)
     else if (m.a === 'photo' && con.chats.has(m.who) && this.me) this._photo(m, con)
     else if (m.a === 'pgot' && con.chats.has(m.who) && this.me) this._photoGot(m)
+    else if ((m.a === 'seen' || m.a === 'shot') && con.chats.has(m.who) && this.me) this._onceIn(m)
   }
 
   /* ---------- the time ---------- */
@@ -968,7 +969,7 @@ class Room {
     for (const [k, d] of this.meets) if (!want.has(k)) { this.meets.delete(k); d.destroy().catch(() => {}) }
   }
 
-  _announceChats (con) { if (!this.me) return; const mine = c.hex(this.swarm.keyPair.publicKey); const t = Object.keys(this.S.chats).filter(w => !this.S.chats[w].end).slice(-200).flatMap(w => this.keysOf(w).map(k => this._here(k, mine))); if (t.length) this._send(con, { a: 'here', t, g: 1 }) } // g: this phone confirms a chat photo when it has it
+  _announceChats (con) { if (!this.me) return; const mine = c.hex(this.swarm.keyPair.publicKey); const t = Object.keys(this.S.chats).filter(w => !this.S.chats[w].end).slice(-200).flatMap(w => this.keysOf(w).map(k => this._here(k, mine))); if (t.length) this._send(con, { a: 'here', t, g: 1, o: 1 }) } // g: this phone confirms a chat photo when it has it. o: it knows photos that open once
   direct (who) { for (const con of this.conns) if (con.chats.has(who)) return con; return null }
 
   async _mailOut (who, body) {
@@ -1030,12 +1031,12 @@ class Room {
   wrap (who) { const ch = this.S.chats[who]; if (!ch || ch.end) return; if (this.S.friends[who]) return this.unfriend(who); ch.end = 1; ch.m.push({ s: 'n', m: 'You ended this chat.' }); this.publishSheet(); this.changed(); this.save(); for (const w in this.S.glances) this._checkGlance(w); return this._mailOut(who, { k: 'end' }) }
 
   // Photos never enter the shared storage. They go straight from one phone to the other.
-  photo (who, data) {
+  photo (who, data, once) { // once: true, or the number of seconds it stays open
     const con = this.direct(who); const ch = this.S.chats[who]
     if (!ch || ch.end) return
     if (typeof data !== 'string' || !JPEG.test(data) || data.length > PHOTO) throw Error('That photo is too large.')
     // Photos only travel directly between the two phones. When the other one is away, it waits here and goes when they are back.
-    ch.m.push({ s: 'm', p: this._keepPhoto(data), t: this.now(), w: 1 }); this._photosOut(who); this.save(); this.changed()
+    ch.m.push({ s: 'm', p: this._keepPhoto(data), t: this.now(), w: 1, ...(once ? { o: 1, ...(once > 1 && once <= 60 ? { sec: Math.round(once) } : {}) } : {}) }); this._photosOut(who); this.save(); this.changed()
   }
   // A photo that has not left yet can be taken back.
   unphoto (who, id) {
@@ -1048,11 +1049,12 @@ class Room {
     for (const m of ch.m) {
       if (!m.w || !m.p) continue
       if (con.pout?.has(m.p)) continue // sent over this connection already
+      if (m.o && !(con.once && con.rcpt)) { if (!m.old) { m.old = 1; delete this._saved[who] } continue } // an older version would show it as a normal photo, so it waits
       let data = null; try { data = this.photoData(m.p) } catch {} // after a backup the photo itself is not here any more
       // A phone that confirms photos gets it again on the next connection, until it says it has it. An older phone gets it once, as before.
       // That it left is written down before it leaves: after that it may be there, so it can not be taken back, also if the app stops right now.
-      if (data && con.rcpt && !m.out) { m.out = 1; delete this._saved[who]; try { this.save(true) } catch { delete m.out; continue } }
-      if (data) this._send(con, { a: 'photo', who: this.me.id, box: c.lock(this._lockKey(this.keysOf(who)[0], this.me.id, 'photo'), { p: data, i: m.p }) })
+      if (data && con.rcpt && !m.out) { m.out = 1; delete m.old; delete this._saved[who]; try { this.save(true) } catch { delete m.out; continue } }
+      if (data) this._send(con, { a: 'photo', who: this.me.id, box: c.lock(this._lockKey(this.keysOf(who)[0], this.me.id, 'photo'), { p: data, i: m.p, ...(m.o ? { o: 1, s: m.sec } : {}) }) })
       if (data && con.rcpt) { (con.pout = con.pout || new Set()).add(m.p); continue }
       delete m.w; delete m.out; delete this._saved[who] // otherwise the file of this chat is not written, because no message was added
     }
@@ -1069,7 +1071,7 @@ class Room {
     const had = i && ch.m.find(x => x.s === 't' && x.oi === i)
     if (!had) {
       // It only counts, and is only confirmed, when the photo and its place in the chat are really on this phone. If writing fails, nothing stays and the sender tries again.
-      let row = null; try { row = { s: 't', p: this._keepPhoto(b.p), t: this.now(), ...(i ? { oi: i } : {}) }; ch.m.push(row); ch.un = (ch.un || 0) + 1; this.save(true) } catch (e) { if (row) { const at = ch.m.indexOf(row); if (at >= 0) { ch.m.splice(at, 1); ch.un = Math.max(0, ch.un - 1) } delete this._saved[m.who]; try { fs.unlinkSync(path.join(this.dir, 'photos', row.p)) } catch {} } return }
+      let row = null; try { row = { s: 't', p: this._keepPhoto(b.p), t: this.now(), ...(i ? { oi: i } : {}), ...(b.o && i ? { o: 1, ...(b.s > 1 && b.s <= 60 ? { sec: Math.round(b.s) } : {}) } : {}) }; ch.m.push(row); ch.un = (ch.un || 0) + 1; this.save(true) } catch (e) { if (row) { const at = ch.m.indexOf(row); if (at >= 0) { ch.m.splice(at, 1); ch.un = Math.max(0, ch.un - 1) } delete this._saved[m.who]; try { fs.unlinkSync(path.join(this.dir, 'photos', row.p)) } catch {} } return }
       this.note('photo', m.who); this.changed()
     } else if (!this._hasPhoto(had)) { // the row is here but the photo is not: put the photo back under the same row, and confirm only when that is written
       try { fs.mkdirSync(path.join(this.dir, 'photos'), { recursive: true }); fs.writeFileSync(path.join(this.dir, 'photos', had.p), b.p); delete this._saved[m.who]; this.save(true) } catch { return }
@@ -1077,12 +1079,36 @@ class Room {
     }
     con = con || this.direct(m.who); if (i && con) this._send(con, { a: 'pgot', who: this.me.id, box: c.lock(this._lockKey(this.keysOf(m.who)[0], this.me.id, 'pgot'), { i }) }) // only after it is saved here
   }
-  _hasPhoto (row) { return fs.existsSync(path.join(this.dir, 'photos', row.p)) }
+  _hasPhoto (row) { return row.o === 2 || fs.existsSync(path.join(this.dir, 'photos', row.p)) } // a photo that was opened once was here, and is gone on purpose
   _photoGot (m) {
     const ch = this.S.chats[m.who]; if (!ch || typeof m.box !== 'string' || m.box.length > 500) return
     let b = null; for (const k of this.keysOf(m.who)) b = b || c.unlock(this._lockKey(k, m.who, 'pgot'), m.box)
     const x = b && ch.m.find(x => x.s === 'm' && x.w && x.p === b.i); if (!x) return
-    delete x.w; delete x.out; delete this._saved[m.who]; this.save(); this.changed()
+    delete x.w; delete x.out; delete this._saved[m.who]
+    if (x.o) { try { fs.unlinkSync(path.join(this.dir, 'photos', x.p)) } catch {} } // a photo that opens once: now that it is there, the sender keeps no copy
+    this.save(); this.changed()
+  }
+
+  /* A photo that opens once. The phone that receives it erases it when it is opened, and tells the sender.
+     This is a promise of the other person's app, not a lock: a changed app, or a second camera, can still keep it. */
+  once (who, id) {
+    const ch = this.S.chats[who]; const m = ch && ch.m.find(m => m.s === 't' && m.o === 1 && m.p === id); if (!m) return null
+    let data = null; try { data = this.photoData(id) } catch {}
+    try { fs.unlinkSync(path.join(this.dir, 'photos', id)) } catch {}
+    m.o = 2; m.tell = 1; delete this._saved[who]; this._onceOut(who); this.save(true); this.changed(); return data
+  }
+  shot (who) { const ch = this.S.chats[who]; if (!ch || ch.end) return; ch.shot = 1; this._onceOut(who); this.save(); this.changed() }
+  _onceOut (who) {
+    const con = this.direct(who); const ch = this.S.chats[who]; if (!con || !ch || ch.end) return
+    const key = (i) => this._lockKey(this.keysOf(who)[0], this.me.id, i)
+    for (const m of ch.m) if (m.tell) { this._send(con, { a: 'seen', who: this.me.id, box: c.lock(key('seen'), { i: m.oi }) }); delete m.tell; delete this._saved[who] }
+    if (ch.shot) { this._send(con, { a: 'shot', who: this.me.id, box: c.lock(key('shot'), { t: this.now() }) }); delete ch.shot }
+  }
+  _onceIn (m) {
+    const ch = this.S.chats[m.who]; if (!ch || ch.end || typeof m.box !== 'string' || m.box.length > 500) return
+    let b = null; for (const k of this.keysOf(m.who)) b = b || c.unlock(this._lockKey(k, m.who, m.a), m.box); if (!b) return
+    if (m.a === 'seen') { const x = ch.m.find(x => x.s === 'm' && x.o === 1 && x.p === b.i); if (!x) return; x.o = 2; delete x.w; delete x.out; try { fs.unlinkSync(path.join(this.dir, 'photos', x.p)) } catch {} /* opened, so it certainly arrived */ } else { if (ch.m.at(-1)?.shot) return; ch.m.push({ s: 'n', shot: 1, m: this.name(m.who) + ' took a screenshot while a photo that opens once was open.', t: this.now() }); ch.un = (ch.un || 0) + 1 }
+    delete this._saved[m.who]; this.save(); this.changed()
   }
 
   // My own no stays until I take it back, so the same people do not return to be passed again. It never leaves this phone.

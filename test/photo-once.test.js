@@ -1,0 +1,71 @@
+// A photo that opens once: the choice when sending, opening it one time, and screenshots while it is open.
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const { test } = require('node:test')
+const { chromium } = require('playwright-core')
+
+const JPG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AN//Z'
+const rank = { v: 0, pos: 1 }
+const state = (m) => ({
+  me: { id: 'preview', n: 'Nora', age: 30, g: 'w', sk: 'x', want: 0, q: 'Tea?', job: '', ph: [], prefs: { steps: 6 } }, inbox: [], sent: [], passed: [], blocked: [], looks: 0, net: { peers: 0 }, within: [0, 0, 0, 0, 0, 0, 0],
+  circle: { inside: 1, knocks: [], intros: [], adds: [], waiting: [], codes: [], wait: 0, left: 10 },
+  facts: { w: 0, o: 0, st: 0, ap: 0, a: 0, done: 0 }, ranks: { of: 1, ap: rank, st: rank, a: rank },
+  chats: [{ id: 'friend', p: { id: 'friend', n: 'Bowen', age: 0, job: '', tags: [], ph: [] }, fr: true, live: true, m, more: 0 }]
+})
+
+async function chat (t, m) {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
+  t.after(() => browser.close())
+  const page = await browser.newPage(); page.setDefaultTimeout(5000)
+  const errors = []; page.on('pageerror', e => errors.push(e.message))
+  await page.route('http://evenly.test/', route => route.fulfill({ path: path.join(__dirname, '../ui/index.html') }))
+  await page.addInitScript(() => {
+    window.sent = []; window.secured = []
+    window.EvenlyNative = { post: value => window.sent.push(JSON.parse(value)), secure: on => window.secured.push(on) }
+  })
+  await page.goto('http://evenly.test/#chats')
+  await page.evaluate(s => window.fromCore({ ev: 'state', data: s }), state(m))
+  await page.getByText('Bowen').first().click(); await page.locator('#log').waitFor()
+  return { page, errors, sent: cmd => page.evaluate(c => window.sent.filter(m => m.cmd === c), cmd), reply: r => page.evaluate(v => window.fromCore(v), r) }
+}
+
+test('a photo that opens once is not loaded into the chat, opens one time with screenshots blocked, and a screenshot is told only while it is open', async t => {
+  const { page, errors, sent, reply } = await chat(t, [{ s: 't', p: 'aabbccddeeff', o: 1, t: 1 }, { s: 'm', p: '112233445566', o: 1, t: 2 }, { s: 'm', p: '665544332211', o: 2, t: 3 }])
+  await page.getByText('Photo that opens once. Not opened yet.').waitFor(); await page.getByText('Photo that opens once. Opened.').waitFor()
+  assert.equal((await sent('photoData')).length, 0)
+  await page.evaluate(() => window.shot()); assert.equal((await sent('shot')).length, 0)
+  await page.getByRole('button', { name: 'Photo that opens once. Tap to open it.' }).click()
+  const [{ id, args }] = await sent('once'); assert.deepEqual(args, ['friend', 'aabbccddeeff'])
+  await reply({ re: id, ok: JPG }); await page.locator('#once img').waitFor()
+  assert.deepEqual(await page.evaluate(() => window.secured), [true])
+  await page.evaluate(() => window.shot()); assert.deepEqual((await sent('shot'))[0].args, ['friend'])
+  await page.locator('#once').click(); assert.equal(await page.locator('#once').count(), 0)
+  assert.deepEqual(await page.evaluate(() => window.secured), [true, false])
+  await page.evaluate(() => window.shot()); assert.equal((await sent('shot')).length, 1)
+  assert.deepEqual(errors, [])
+})
+
+test('a photo for 3 seconds closes by itself', async t => {
+  const { page, errors, sent, reply } = await chat(t, [{ s: 't', p: 'aabbccddeeff', o: 1, sec: 3, t: 1 }])
+  await page.getByRole('button', { name: 'Photo that opens once, for 3 seconds. Tap to open it.' }).click()
+  await reply({ re: (await sent('once'))[0].id, ok: JPG }); await page.getByText('This photo closes after 3 seconds.').waitFor()
+  await page.locator('#once').waitFor({ state: 'detached' }); assert.deepEqual(await page.evaluate(() => window.secured), [true, false]); assert.deepEqual(errors, [])
+})
+
+test('an opened photo offers nothing to tap', async t => {
+  const { page, errors } = await chat(t, [{ s: 't', p: 'aabbccddeeff', o: 2, t: 1 }])
+  await page.getByText('Photo that opened once. It is gone.').waitFor()
+  assert.equal(await page.getByRole('button', { name: /Tap to open/ }).count(), 0); assert.deepEqual(errors, [])
+})
+
+test('after choosing a photo you say how it goes: normal, to open once, or not at all', async t => {
+  const { page, errors, sent } = await chat(t, [{ s: 't', m: 'Hi', t: 1 }])
+  const pick = async () => { await page.locator('#file').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(JPG.split(',')[1], 'base64') }); await page.getByText('Your photo is ready.').waitFor() }
+  await pick(); await page.getByText('can open it one time, and then it is gone from both phones').waitFor()
+  await page.getByRole('button', { name: 'Don’t send', exact: true }).click(); assert.equal(await page.getByText('Your photo is ready.').count(), 0); assert.equal((await sent('photo')).length, 0)
+  await page.locator('[data-do="pick"]').click().catch(() => {}); await pick(); await page.getByRole('button', { name: 'Send to open once' }).click()
+  const a = (await sent('photo'))[0].args; assert.equal(a[0], 'friend'); assert.match(a[1], /^data:image\/jpeg/); assert.equal(a[2], true)
+  await page.locator('[data-do="pick"]').click().catch(() => {}); await pick(); await page.getByRole('button', { name: 'Once, for 3 seconds' }).click(); assert.equal((await sent('photo'))[1].args[2], 3)
+  await page.locator('[data-do="pick"]').click().catch(() => {}); await pick(); await page.getByRole('button', { name: 'Send it', exact: true }).click()
+  assert.equal((await sent('photo'))[2].args.length, 2); assert.deepEqual(errors, [])
+})

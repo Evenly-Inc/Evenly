@@ -128,6 +128,10 @@ public class MainActivity extends Activity {
     @JavascriptInterface public void save(String name, String text) {
       runOnUiThread(() -> { saving = text; try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, name), 2); } catch (Exception e) { saving = null; js("saved(false)"); } });
     }
+    // While a photo that opens once is on the screen, screenshots and screen recordings come out black.
+    @JavascriptInterface public void secure(boolean on) {
+      runOnUiThread(() -> { if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); });
+    }
     @JavascriptInterface public void share(String t) { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), null)); }
     // From Android 17, reaching phones on the same Wi-Fi needs permission. True when there is nothing to ask.
     @JavascriptInterface public boolean near() { return Build.VERSION.SDK_INT < 37 || checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED; }
