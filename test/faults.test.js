@@ -66,6 +66,10 @@ async function main () {
   // One request to become friends ends and another one begins: as many names as before, but not the same ones.
   const s1 = '11'.repeat(32); const s2 = '22'.repeat(32); p2.S.adds = [{ to: s1, t: now }]; p2.save(); assert(p2.sync.names().has(s1.slice(0, 12))); p2.S.adds = [{ to: s2, t: now }]; p2.save(); assert(p2.sync.names().has(s2.slice(0, 12)) && !p2.sync.names().has(s1.slice(0, 12))); ok('whom I know is worked out again when somebody takes the place of another')
 
+  // The phone is full, and a friend brings somebody along. A phone nearby has their profile, and that is asked for at once.
+  const s3 = '33'.repeat(32); const s4 = '44'.repeat(32); p2.S.friends[s4] = { ok: 1, n: 'Fay', t: now }; p2.save(); p2.sync.names(); let seen; const scan = p2.sync.scan; p2.sync.scan = function () { const l = this.look; this.look = () => {}; const con = { theirs: 1 }; p2.conns.add(con); const pump = this.pump; this.pump = () => { seen = this.names().has(s3.slice(0, 12)) }; scan.call(this); p2.conns.delete(con); this.look = l; this.pump = pump }
+  p2._intro(s4, { k: 'intro', id: s3, n: 'Someone', ok: 1 }); p2.sync.scan = scan; assert(seen); ok('somebody a friend brings along is known before I look for their profile')
+
   for (const r of all) r.closed = true; await rest(50); for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); console.log('faults: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })

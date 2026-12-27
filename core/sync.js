@@ -91,7 +91,7 @@ class Sync {
   }
   spare (id) { return this.count < this.max && !(id && this.far.has(id)) ? 1 : 0 }
 
-  // Everyone I have something to do with, in short. Made once, and again after something was saved.
+  // Everyone I have something to do with, in short. Made once, and again after something was saved or before a new look around.
   names () {
     if (this._names) return this._names
     const S = this.room.S; if (!S) return new Set()
@@ -211,7 +211,7 @@ class Sync {
     for (const [, s, l] of near.length ? near : this.old ? [] : rest.slice(0, 3 * ASK)) con.want.set(s, l)
   }
 
-  scan () { for (const con of this.room.conns) if (con.theirs) { this.look(con); this.pump(con) } }
+  scan () { this._names = null; for (const con of this.room.conns) if (con.theirs) { this.look(con); this.pump(con) } }
 
   // One request at a time per phone, so a slow phone is never flooded.
   pump (con) {
