@@ -87,6 +87,7 @@ const TAGS = ["cooking", "live music", "hiking", "film", "books", "board games",
 const WANT = ["Someone to build a life with", "A date", "Just a chat"], HUE = ["#a3164f", "#b8481a", "#8a2f6b", "#7a3b12", "#c22f45", "#5d2148"];
 let S = null, seq = 0;
 const wait = {};
+let ONCE = null;
 const native = window.EvenlyNative ? (m) => window.EvenlyNative.post(m) : window.webkit && webkit.messageHandlers && webkit.messageHandlers.core ? (m) => webkit.messageHandlers.core.postMessage(m) : null;
 const send = (m) => {
   const s = JSON.stringify(m);
@@ -908,9 +909,15 @@ const act = {
     render();
   },
   once(i, d0) {
-    const who = U.cur, sec = +d0.sec || 0;
+    if (ONCE) return;
+    const me = ONCE = {}, who = U.cur, sec = +d0.sec || 0, free = () => {
+      if (ONCE == me) ONCE = null;
+    };
     ask("once", who, i).then((d) => {
-      if (!/^data:image\/jpeg;base64,/.test(d || "")) return toast("This photo is gone.");
+      if (!/^data:image\/jpeg;base64,/.test(d || "")) {
+        free();
+        return toast("This photo is gone.");
+      }
       secure(true);
       U.once = who;
       const o = document.createElement("div");
@@ -919,15 +926,19 @@ const act = {
       o.innerHTML = `<img alt="" src="${d}"><p>${sec ? `This photo closes after ${sec} seconds. Then it is gone.` : "This photo opens once. Tap to close it. Then it is gone."}</p>`;
       let t = 0;
       o.onclick = () => {
-        if (!o.isConnected) return;
+        if (ONCE != me) return;
         clearTimeout(t);
         o.remove();
         U.once = null;
         secure(false);
+        free();
       };
       document.body.appendChild(o);
       if (sec) t = setTimeout(o.onclick, sec * 1e3);
-    }).catch((e) => toast(e.message));
+    }).catch((e) => {
+      free();
+      toast(e.message);
+    });
   },
   usepic() {
     const o = CROP;
