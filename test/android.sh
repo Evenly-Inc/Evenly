@@ -79,6 +79,15 @@ LEFT=$(adb shell dumpsys notification --noredact | grep -oE "NotificationRecord\
 [ "$LEFT" = "id=1" ] && echo "ok  opening the app clears what was new" || fail "still there after opening the app: $LEFT"
 adb shell dumpsys notification --noredact | grep "mId='connected'" | grep -q "mShowBadge=false" && echo "ok  being connected gives no dot" || fail "being connected gives a dot"
 
+# The line that says you are connected is no news. Opening the app must not put it up again, also not after someone swiped it away.
+line() { adb shell dumpsys notification --noredact | tr -d '\r' | awk -v p="pkg=$P " '/NotificationRecord\(/ { on = index($0, p) && / id=1 / } on && match($0, /mUpdateTimeMs=[0-9]+/) { print substr($0, RSTART, RLENGTH); exit }'; }
+reopen() { adb shell input keyevent 3; sleep 4; adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 6; }
+T1=$(line); [ -n "$T1" ] || fail "no line that says you are connected"; reopen; T2=$(line); [ "$T1" = "$T2" ] && echo "ok  opening the app leaves the line alone" || fail "opening the app puts the line up again: $T1, then $T2"
+if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 34 ]; then # older ones do not let anyone swipe it away
+  adb shell input keyevent 3; sleep 2; adb shell cmd statusbar expand-notifications; sleep 3; find_ "Staying connected"; shot 3b-line; Y=$(echo "$F" | cut -d' ' -f2); adb shell input swipe 200 "$Y" 1000 "$Y" 200; sleep 4; [ -z "$(line)" ] || fail "the line could not be swiped away"
+  adb shell cmd statusbar collapse; reopen; [ -z "$(line)" ] || fail "the line came back"; adb shell dumpsys activity services $P | grep -q "isForeground=true" || fail "not connected any more"; echo "ok  swiped away it stays away, and the app stays connected"
+fi
+
 # A backup, through the screen of Android itself, and then opened again as on a new phone.
 reach() { for _ in $(seq 1 12); do F=$(look "$1"); Y=$(echo "$F" | cut -d' ' -f2); [ -n "$F" ] && [ "$Y" -gt $((H / 8)) ] && [ "$Y" -lt $((H * 80 / 100)) ] && return; adb shell input swipe 500 $((H * 70 / 100)) 500 $((H * 40 / 100)) 400; sleep 2; done; seen; fail "not reached: $1"; }
 adb shell "rm -f /sdcard/Download/evenly-backup-*"
