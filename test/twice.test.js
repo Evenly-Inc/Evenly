@@ -25,8 +25,8 @@ async function main () {
   assert.strictEqual(R.valid({ k: 'x', rm: '*', t: now }, 'x1', now), false); ok('a proof of cheating from an older version is not taken any more')
 
   // Cas was in, and then hears that Dee was earlier with the same number.
-  const Cas = await start('Cas', Anna); const mine = cert(A, Cas.me, 7, now - 2 * DAY); Cas.put(card(A, 'Anna'), from); Cas.put({ ...mine }, from); assert(Cas.inside()); assert.strictEqual(Cas.state().circle.late, 0)
-  Cas.put(cert(A, one(A), 7, now - 3 * DAY), from); await rest(50); assert(!Cas.inside()); assert.strictEqual(Cas.state().circle.late, 1); assert.strictEqual(Cas.state().circle.by, 'Anna'); await assert.doesNotReject(Cas.rejoin(Anna.invite())); ok('whoever was later reads it, and can come in with a new code')
+  const Cas = await start('Cas', Anna); const mine = cert(A, Cas.me, 7, now - 2 * DAY); Cas.put(card(A, 'Anna'), from); Cas.put({ ...mine }, from); assert(Cas.inside()); assert.strictEqual(Cas.state().circle.late, '')
+  Cas.put(cert(A, one(A), 7, now - 3 * DAY), from); await rest(50); assert(!Cas.inside()); assert.strictEqual(Cas.state().circle.late, 'used'); assert.strictEqual(Cas.state().circle.by, 'Anna'); await assert.doesNotReject(Cas.rejoin(Anna.invite())); ok('whoever was later reads it, and can come in with a new code')
   const Eve = await start('Eve', Anna); Eve.put(card(A, 'Anna'), from); Eve.put(cert(A, one(A), 8, now - 3 * DAY), from); Eve.put(cert(A, Eve.me, 8, now - 2 * DAY), from); await rest(50); assert(!Eve.inside() && Eve.state().circle.late); ok('also when their own invitation comes in second')
 
   // A backup is put back on a new phone, and the old phone is still used. They can not hear each other.
