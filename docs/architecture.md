@@ -4,6 +4,7 @@ A map of the code: which part does what, what goes over the line, and what a pho
 How we work together is in [CLAUDE.md](../CLAUDE.md), what the app does is in [README.md](../README.md).
 
 **Keep it true.** A pull request that moves a responsibility, adds a kind of record, a message, a saved field or a file changes this page too.
+`test/map.test.js` checks that the lists are complete.
 
 ## The whole in one picture
 
@@ -110,6 +111,7 @@ Each line is encrypted by Hyperswarm. A message is four bytes with the length an
 | `here` | I am the one you chat with, proven with a key only we two have |
 | `mail`, `got` | A chat message directly, and it arrived |
 | `photo`, `pgot` | A photo in a chat, and it arrived |
+| `seen`, `shot` | A photo that opens once was opened, and there was a screenshot |
 
 Every message costs a little of a budget per line, and too much rubbish ends the line. Old and new versions ignore a message they do not know.
 
