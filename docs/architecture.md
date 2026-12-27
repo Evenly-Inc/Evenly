@@ -62,7 +62,7 @@ The core is JavaScript and runs in Bare, a small engine inside both apps, away f
 | friends | Friendships, the card with your friends, letters between friends |
 | after a backup | Finding out what happened since the backup was made |
 | bad experiences | Warnings, and passing them on to friends |
-| sealed letters | Opening likes, looks and letters of friends |
+| sealed letters for me | Opening likes, looks and letters of friends |
 | what I publish | Profile, sheet, first messages, looks and likes |
 | reacting to what arrives | What a new record means to me, the inbox |
 | chats | Keys per message, sending, waiting, receiving, photos, skip and block |
