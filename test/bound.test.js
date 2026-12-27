@@ -47,6 +47,14 @@ async function main () {
   Max.save(true); const Max2 = new Room({ dir: Max.dir, now: () => now, fast: 50, swarm: { bootstrap: [] } }); Max2.sent = []; Max2._send = (con, m) => Max2.sent.push(m); Max2.direct = () => con
   assert(!Max2.S.chats[A].m.some(x => x.w)); Max2._photosOut(A); assert(!Max2.sent.length); ok('and not again after the app was closed and opened')
 
+  // The receiver confirms a photo. Until then the sender keeps it and sends it again on the next connection.
+  con.rcpt = 1; const lastOf = (r, who) => r.S.chats[who].m.at(-1); const photos = (r) => r.sent.filter(x => x.a === 'photo')
+  Max.sent = []; Max.photo(A, JPG); assert.strictEqual(photos(Max).length, 1); assert(lastOf(Max, A).w && lastOf(Max, A).out); Max._photosOut(A); assert.strictEqual(photos(Max).length, 1); ok('a photo that left stays waiting until the other phone says it has it')
+  assert(!Max.unphoto(A, lastOf(Max, A).p)); delete con.pout; Max._photosOut(A); assert.strictEqual(photos(Max).length, 2); ok('lost on the way: it goes again on the next connection, and can no longer be taken back')
+  const had = Anna.S.chats[M].m.length; Anna.sent = []; Anna._photo(photos(Max)[1]); Anna._photo(photos(Max)[0]); assert.strictEqual(Anna.S.chats[M].m.length, had + 1); const gots = Anna.sent.filter(x => x.a === 'pgot'); assert.strictEqual(gots.length, 2); ok('a second copy is not a second photo, and is confirmed again')
+  Max._photoGot({ ...gots[0], who: A, box: photos(Max)[0].box }); assert(lastOf(Max, A).w); Max._photoGot({ ...gots[0], who: A }); assert(!lastOf(Max, A).w && !lastOf(Max, A).out); delete con.pout; Max.sent = []; Max._photosOut(A); assert(!photos(Max).length); ok('after the confirmation it is done, and something else can not pass for a confirmation')
+  delete con.rcpt; delete con.pout
+
   for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); console.log('bound: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })
