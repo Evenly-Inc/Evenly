@@ -906,7 +906,7 @@ class Room {
   // A like is a signed letter that only the other phone can open. That phone keeps it to itself until it is returned.
   async glance (who) {
     const p = this.get('p:' + who); if (this.S.chats[who] || !p || !this.sure(who)) return
-    const waiting = Object.values(this.S.inbox).find(h => h.a === who); if (waiting) return this.answer(waiting.id) // they answered your question and you like them: that is a match
+    const waiting = Object.values(this.S.inbox).find(h => h.a === who); if (waiting) { this.answer(waiting.id); this.note('glance', who); return } // they answered your question and you like them: that is a match, and you see it like every other one
     delete this.S.no[who]; this.S.glances[who] = { t: this.now(), ck: c.hex(c.random(32)), todo: 1 }; this.save(); this.changed()
     return this._glance(who)
   }
