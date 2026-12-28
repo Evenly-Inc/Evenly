@@ -115,7 +115,13 @@ window.fromCore = (m) => {
     } else render();
     askNear();
   } else if (m.ev == "note") note(m.data);
-  else if (m.ev == "error") console.error(m.data);
+  else if (m.ev == "error") {
+    console.error(m.data);
+    if (/ENOSPC|EDQUOT|no space left/i.test(m.data) && !(Date.now() - U.full < 6e4)) {
+      U.full = Date.now();
+      toast("Your phone is full. Make some room, or what happens now can get lost.");
+    }
+  }
 };
 function broken() {
   document.body.classList.add("new");
