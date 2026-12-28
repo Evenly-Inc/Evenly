@@ -38,8 +38,8 @@ test('the neutral look can be switched on under You, and is remembered', async t
   assert.ok(pink(await main()))
 })
 
-// A card of someone many people are waiting for has a chip that stands out. It has to stay readable in every look.
-test('the "people waiting" chip is readable in both looks, light and dark', async t => {
+// The chip on a card of someone many people are waiting for, and the tiles under Your numbers: dark words on a colour.
+test('words on a coloured background are readable in both looks, light and dark', async t => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
   t.after(() => browser.close())
   const rank = { v: 0, pos: 1 }
@@ -58,14 +58,24 @@ test('the "people waiting" chip is readable in both looks, light and dark', asyn
       await page.addInitScript(quiet => { window.EvenlyNative = { post () {} }; localStorage.setItem('ui', JSON.stringify({ quiet })) }, quiet)
       await page.goto('http://evenly.test/#find')
       await page.evaluate(s => window.fromCore({ ev: 'state', data: s }), state)
-      const chip = page.getByText('5 people waiting')
-      await chip.waitFor()
-      const contrast = await chip.evaluate(e => {
+      const contrast = text => text.evaluate(e => {
         const light = c => { const [r, g, b] = c.match(/[\d.]+/g).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
-        const s = getComputedStyle(e); const a = light(s.color); const b = light(s.backgroundColor)
+        let back = e; while (/rgba\(.*, 0\)|transparent/.test(getComputedStyle(back).backgroundColor)) back = back.parentElement
+        const a = light(getComputedStyle(e).color); const b = light(getComputedStyle(back).backgroundColor)
         return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
       })
-      assert.ok(contrast >= 4.5, `${colorScheme}, ${quiet ? 'neutral look' : 'house style'}: ${contrast.toFixed(2)}`)
+      const look = `${colorScheme}, ${quiet ? 'neutral look' : 'house style'}`
+      const chip = page.getByText('5 people waiting')
+      await chip.waitFor()
+      const onCard = await contrast(chip)
+      assert.ok(onCard >= 4.5, `chip, ${look}: ${onCard.toFixed(2)}`)
+      // the three coloured tiles under Your numbers have small words on them
+      await page.evaluate(() => { location.hash = 'you' })
+      await page.getByRole('button', { name: 'Your numbers' }).click()
+      for (const words of ['looked at you', 'wrote to you', 'so far']) {
+        const tile = await contrast(page.locator('.big3 .s', { hasText: words }))
+        assert.ok(tile >= 4.5, `"${words}", ${look}: ${tile.toFixed(2)}`)
+      }
       await page.close()
     }
   }
