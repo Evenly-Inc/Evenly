@@ -206,7 +206,7 @@ const ans = () => S.inbox.filter((h) => h.card).length;
 function onceOr(m) {
   if (!m.o || m.wait) return im(m.p, "photoData");
   if (m.s == "m") return m.o == 2 ? "Photo that opens once. Opened." : "Photo that opens once. Not opened yet.";
-  return m.o == 2 ? "Photo that opened once. It is gone." : `<button class="link" data-do="once" data-i="${m.p}" data-sec="${m.sec || ""}">Photo that opens once${m.sec ? `, for ${m.sec} seconds` : ""}. Tap to open it.</button>`;
+  return m.o == 2 ? "Photo that opened once. It is gone." : `<button class="link" data-do="once" data-i="${m.p}" data-sec="${m.sec || ""}">Photo that opens once. Tap to open it.</button>`;
 }
 const secure = (on) => {
   try {
@@ -215,6 +215,7 @@ const secure = (on) => {
   } catch {
   }
 };
+const closes = (n) => `This photo closes in ${n} ${n == 1 ? "second" : "seconds"}. Then it is gone.`;
 window.shot = () => {
   if (U.once) tell("shot", U.once);
 };
@@ -980,18 +981,23 @@ const act = {
       const o = document.createElement("div");
       o.id = "once";
       o.setAttribute("role", "dialog");
-      o.innerHTML = `<img alt="" src="${d}">${w ? `<p class="with">${esc(w)}</p>` : ""}<p>${sec ? `This photo closes after ${sec} seconds. Then it is gone.` : "This photo opens once. Tap to close it. Then it is gone."}</p>`;
+      o.innerHTML = `<img alt="" src="${d}">${w ? `<p class="with">${esc(w)}</p>` : ""}<p id="left">${sec ? closes(sec) : "This photo opens once. Tap to close it. Then it is gone."}</p>`;
       let t = 0;
       o.onclick = () => {
         if (ONCE != me) return;
-        clearTimeout(t);
+        clearInterval(t);
         o.remove();
         U.once = null;
         secure(false);
         free();
       };
       document.body.appendChild(o);
-      if (sec) t = setTimeout(o.onclick, sec * 1e3);
+      const end = performance.now() + sec * 1e3;
+      if (sec) t = setInterval(() => {
+        const n = Math.ceil((end - performance.now()) / 1e3);
+        if (n < 1) return o.onclick();
+        if ($("left").textContent != closes(n)) $("left").textContent = closes(n);
+      }, 100);
     }).catch((e) => {
       free();
       toast(e.message);
