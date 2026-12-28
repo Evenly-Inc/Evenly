@@ -46,6 +46,8 @@ section{display:grid;gap:12px;padding-top:28px}
 .warn{background:#ffe1e4;color:#7a1020;border-radius:16px;padding:12px 14px}
 /* sheets */
 dialog{border:0;padding:22px 20px calc(24px + var(--sab));margin:auto auto 0;width:100%;max-width:560px;max-height:90%;border-radius:28px 28px 0 0;background:var(--bg);color:var(--ink);overflow-y:auto}dialog::backdrop{background:rgba(42,13,31,.6)}
+/* a photo before it goes: the photo gives way, so the choices and Send are always in sight */
+dialog.pic[open]{display:flex;flex-direction:column;max-height:94%}#pf{display:flex;flex-direction:column;min-height:0}#pf>*{flex:none}#pf>img{flex:0 1 auto;min-height:90px;max-width:100%;align-self:center;object-fit:contain;border-radius:18px}#pf .opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}#pf .opts button{padding:9px 2px;font-size:16px;white-space:nowrap}#ph{min-height:4.5em}
 /* a match: my half and your half make the heart */
 dialog.match{max-width:none;max-height:none;width:100%;height:100%;margin:0;border-radius:0;background:var(--cherry);color:#fff;display:grid;align-content:center;justify-items:center;overflow-x:hidden;padding-top:calc(22px + var(--sat))}dialog.match:not([open]){display:none}.match .g{width:100%;max-width:400px;text-align:center;position:relative;z-index:1}.match h1{font-size:50px;line-height:.98;letter-spacing:-1.4px}.match p{font-size:18px}.match .b{background:#fff;color:var(--cherry)}.match .link{color:#fff}.match :focus-visible{outline-color:#fff}
 .duo{width:280px;height:260px;margin:0 auto 14px;position:relative}.duo>span{position:absolute;top:0;width:136px;height:260px;display:grid;place-content:center;overflow:hidden;font:800 70px var(--head);background:var(--night)}.duo>span+span{background:var(--tang);color:var(--night)}.duo img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}.duo>:first-child{left:0;clip-path:path('M136 260C70 208 0 150 0 78A76 76 0 0 1 136 36Z');animation:inl .7s cubic-bezier(.2,1.5,.4,1) both}.duo>:last-child{right:0;clip-path:path('M0 260C66 208 136 150 136 78A76 76 0 0 0 0 36Z');animation:inr .7s cubic-bezier(.2,1.5,.4,1) both}
@@ -58,7 +60,7 @@ dialog.match{max-width:none;max-height:none;width:100%;height:100%;margin:0;bord
 .fresh{display:flex;gap:14px;overflow-x:auto;margin:0 -18px;padding:2px 18px 6px;scrollbar-width:none}.fresh button{flex:none;width:86px;border:0;background:none;padding:0;display:grid;justify-items:center;gap:6px;font-weight:650}.fresh button>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ring{padding:4px;border-radius:50%;background:var(--duo)}.ring .av{border:3px solid var(--bg);width:78px;height:78px;font-size:30px}
 .on{position:relative;flex:none;display:block}.on::after{content:'';position:absolute;right:1px;bottom:1px;width:15px;height:15px;border-radius:50%;background:#1f9d61;border:3px solid var(--bg)}
 .req{background:var(--tint);border-radius:26px;padding:16px;display:grid;gap:12px}.req .quote{font-size:22px}
-#chat{display:flex;flex-direction:column;padding-bottom:12px}#chat .hd{display:flex;gap:10px;align-items:center;width:100%}#chat .hd .av{width:46px;height:46px;font-size:19px}#log{flex:1;overflow-y:auto;width:100%;display:flex;flex-direction:column;gap:7px;padding:14px 0}#log p{max-width:80%;padding:10px 15px;border-radius:22px 22px 22px 6px;overflow-wrap:anywhere;align-self:flex-start;background:var(--tint)}#log .m{border-radius:22px 22px 6px 22px;align-self:flex-end;background:var(--main);color:var(--on)}#log .n{align-self:center;background:none;color:var(--soft);font-size:14.5px;text-align:center}#log .wait{opacity:.6}#log .n.mine{align-self:flex-end;text-align:end;padding-top:0}#log img{display:block;max-width:100%;height:auto;border-radius:12px}#cf{display:flex;gap:8px;width:100%;align-items:center}#cf .b{padding:12px 18px;flex:none}#cf .rnd{flex:none}
+#chat{display:flex;flex-direction:column;padding-bottom:12px}#chat .hd{display:flex;gap:10px;align-items:center;width:100%}#chat .hd .av{width:46px;height:46px;font-size:19px}#log{flex:1;overflow-y:auto;width:100%;display:flex;flex-direction:column;gap:7px;padding:14px 0}#log p{max-width:80%;padding:10px 15px;border-radius:22px 22px 22px 6px;overflow-wrap:anywhere;align-self:flex-start;background:var(--tint)}#log .m{border-radius:22px 22px 6px 22px;align-self:flex-end;background:var(--main);color:var(--on)}#log .n{align-self:center;background:none;color:var(--soft);font-size:14.5px;text-align:center}#log .with{display:block;padding-top:8px}#log .wait{opacity:.6}#log .n.mine{align-self:flex-end;text-align:end;padding-top:0}#log img{display:block;max-width:100%;height:auto;border-radius:12px}#cf{display:flex;gap:8px;width:100%;align-items:center}#cf .b{padding:12px 18px;flex:none}#cf .rnd{flex:none;margin-left:-8px}
 /* you, joining */
 .pg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pg>*{aspect-ratio:4/5;border-radius:20px;position:relative;overflow:hidden}.pg .add{border:2px dashed var(--line);background:none;display:grid;place-content:center;justify-items:center;color:var(--soft);font-weight:600}.pg img{width:100%;height:100%;object-fit:cover;display:block}.pg .x{position:absolute;right:8px;top:8px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(42,13,31,.75);color:#fff;font-size:22px}
 .opts{display:flex;flex-wrap:wrap;gap:8px}.opts button{min-height:46px;padding:9px 17px;border-radius:23px;border:2px solid var(--line);background:none;font-weight:600}.opts [aria-pressed=true]{background:var(--main);border-color:var(--main);color:var(--on)}.opts.ico button{width:62px;display:grid;place-content:center}.ico svg{width:24px;height:24px;fill:currentColor}.opts.v{display:grid}.opts.v button{text-align:start;min-height:56px;border-radius:18px}
@@ -78,12 +80,23 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--main)}
 @supports not (aspect-ratio:1){.pg>*,.ph.more{min-height:140px}}
 #crop{width:min(100%,(90vh - 365px)*.8);min-width:160px;aspect-ratio:4/5;margin:0 auto;border-radius:20px;overflow:hidden;position:relative;touch-action:none;cursor:grab;background:var(--tint) center/cover;user-select:none;-webkit-user-select:none}#crop:active{cursor:grabbing}#crop img{position:absolute;left:0;top:0;max-width:none;height:auto;transform-origin:0 0;pointer-events:none;-webkit-user-drag:none}
 
-#once{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}#once img{max-width:100%;max-height:80%;object-fit:contain}#once p{color:#fff;text-align:center}
+#once{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}#once img{max-width:100%;max-height:80%;object-fit:contain}#once p{color:#fff;text-align:center}#once .with{font-size:19px;max-height:30%;overflow-y:auto;overflow-wrap:anywhere;flex:none}#once img{min-height:0}
+/* emoji and stickers in a chat */
+#cf .in{position:relative;flex:1;display:block}#cf .in input{padding-right:48px}#cf .in .rnd{position:absolute;right:3px;top:50%;margin-top:-22px;width:44px;height:44px;color:var(--soft)}#cf .in [aria-expanded=true]{color:var(--main)}
+#pk{width:100%;height:38vh;flex:none;display:flex;flex-direction:column;padding-top:8px}#pk[hidden]{display:none}.pt{display:flex;gap:6px;align-items:center}.pt button:not(.rnd){min-height:44px;padding:6px 18px;border:0;border-radius:22px;background:none;font-weight:650;color:var(--soft)}.pt [aria-pressed=true]{background:var(--tint)!important;color:var(--ink)!important}.pt .rnd{margin-left:auto}
+.pl{flex:1;overflow-y:auto;overscroll-behavior:contain;outline:0}.pl h3{color:var(--soft);font-size:14.5px;padding:10px 4px 2px}.em{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr))}.em button{height:44px;padding:0;border:0;border-radius:12px;background:none;font-size:27px;line-height:1}.em button:active,.ss button:active{background:var(--tint)}
+.ss{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;padding-top:8px}.ss button{border:0;border-radius:18px;background:none;padding:6px;color:var(--soft);font-size:14px;font-weight:600}.stk{display:block;overflow:visible;width:100%;height:auto}.stk .u *{stroke:#fff;stroke-linejoin:round;stroke-linecap:round;stroke-width:16px}.stk g[transform] .u *{stroke-width:2.2px}
+#log .only{background:none;color:inherit;padding:2px 0}#log .only .stk{width:150px}#log .big{font-size:46px;line-height:1.2}
+/* reply and react */
+#log .m,#log .t{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.qt{display:block;width:100%;text-align:start;border:0;border-left:4px solid var(--main);border-radius:12px;padding:7px 11px;background:var(--tint);font-size:14.5px;line-height:1.35}.qt b,.qt span{display:block;overflow:hidden}.qt span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+#log .qt{margin:0 0 7px;background:rgba(128,60,90,.14);color:inherit}#log .m:not(.only) .qt{background:rgba(255,255,255,.2);border-color:currentColor}#log .hit{animation:hit 1.4s}@keyframes hit{0%,60%{box-shadow:0 0 0 4px var(--pop)}}
+.rx{align-self:flex-start;margin:-15px 0 2px 12px;position:relative;min-height:30px;padding:2px 9px;border:2px solid var(--bg);border-radius:16px;background:var(--tint);color:var(--ink);font-size:15.5px;line-height:1.4;font-weight:650}#log .rx.m{align-self:flex-end;margin:-15px 12px 2px 0;background:var(--tint);color:var(--ink);border-radius:16px}
+#re{display:flex;gap:8px;align-items:center;width:100%;padding:0 0 8px}#re[hidden]{display:none}#re .qt{flex:1}#re .rnd{flex:none}#all h3{color:var(--soft);font-size:14.5px;padding:10px 4px 2px}#all{max-height:34vh;overflow-y:auto;overscroll-behavior:contain}.em.top{grid-template-columns:repeat(7,1fr)}.em.top button{height:50px;font-size:31px;display:grid;place-content:center}.em [aria-pressed=true]{background:var(--tint);box-shadow:inset 0 0 0 2px var(--main)}
 </style></head><body>
 <main id="find" hidden><div id="top"><b><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path class="l" d="M11.400 20.500C6 16.500 2 13 2 8.600A5.300 5.300 0 0 1 11.400 5.500Z"/><path class="r" d="M12.600 20.500C18 16.500 22 13 22 8.600A5.300 5.300 0 0 0 12.600 5.500Z"/></svg>Evenly</b><span class="row" style="gap:0"><button class="rnd" data-do="undo" id="undo" aria-label="Undo last pass"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a6 6 0 010 12h-3"/></svg></button><button class="rnd" data-do="filters" aria-label="Filters"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg></button></span></div><div id="deck"></div></main>
 <main id="chats" hidden></main><main id="friends" hidden></main><main id="chat" hidden></main><main id="you" hidden></main><main id="join" hidden></main>
 <nav aria-label="Main"><a href="#friends" id="n-friends"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 20c.7-4 3-5.500 6.500-5.500s5.800 1.500 6.500 5.500z"/><path d="M15.500 5.300a3.500 3.500 0 010 6.400M18 14.800c2 .7 3.100 2.300 3.500 5.200"/></svg>Friends<i id="fb"></i></a><a href="#find" id="n-find"><svg viewBox="0 0 24 24"><path d="M11.400 20.500C6 16.500 2 13 2 8.600A5.300 5.300 0 0 1 11.400 5.500Z"/><path class="r" d="M12.600 20.500C18 16.500 22 13 22 8.600A5.300 5.300 0 0 0 12.600 5.500Z"/></svg>Dating</a><a href="#chats" id="n-chats"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg>Chats<i id="badge"></i></a><a href="#you" id="n-you"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7z"/></svg>You</a></nav>
-<dialog id="dlg"></dialog><button id="toast" aria-live="polite"></button><input type="file" id="file" accept="image/*" hidden><input type="file" id="bkfile" hidden>
+<dialog id="dlg"></dialog><button id="toast" aria-live="polite"></button><input type="file" id="file" accept="image/*" hidden><input type="file" id="cam" accept="image/*" capture="environment" hidden><input type="file" id="bkfile" hidden>
 <script>
 {
 const $ = (i) => document.getElementById(i), esc = (s) => String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";"), last = (a) => a[a.length - 1];
@@ -154,7 +167,7 @@ const tone = () => {
 tone();
 const keep = () => {
   try {
-    localStorage.setItem("ui", JSON.stringify({ ranks: U.ranks, draft: U.draft, stay: U.stay, quiet: U.quiet, icon: U.icon, area: U.area, near: U.near }));
+    localStorage.setItem("ui", JSON.stringify({ ranks: U.ranks, draft: U.draft, stay: U.stay, quiet: U.quiet, icon: U.icon, area: U.area, near: U.near, used: U.used, liked: U.liked }));
   } catch {
   }
 };
@@ -175,12 +188,12 @@ $("toast").onclick = () => {
 };
 function note(d) {
   const n = d.name, c = () => toChat(d.who);
-  if ((d.kind == "message" || d.kind == "photo") && U.tab == "chat" && U.cur == d.who) return;
+  if ((d.kind == "message" || d.kind == "photo" || d.kind == "reacted") && U.tab == "chat" && U.cur == d.who) return;
   if (d.kind == "glance") {
     U.matched = d.who;
     return render();
   }
-  const f = () => go("friends"), m = { intro: [`${n} wants you to meet ${d.other}`, f], knock: [`${n} used your code. Is it who you think?`, f], friend: [`You and ${n} are friends now`, c], in: ["You’re in", () => go(S.me.sk == "x" ? "friends" : "find")], reach: [`Through ${n}, ${d.n} ${d.n == 1 ? "person" : "people"} came within reach`, () => go("find")], code: [`${d.why == "old" ? "That code is too old." : "That code was already used."} Ask ${d.n} for a new one`, f], noroom: [d.days > 0 ? `Someone used your code. You can let them in ${d.days == 1 ? "tomorrow" : "in " + d.days + " days"}` : "Someone used your code, but your invitations for this month are used up", f], hello: [`${n} answered your question`, () => go("find")], answered: [`${n} answered you`, c], message: [`${n}: new message`, c], photo: [`${n} sent you a photo`, c], passed: [`${n} read your message and passed`], expired: [`${n} didn’t get to your message`], ended: [`${n} ended your chat`, c] }[d.kind];
+  const f = () => go("friends"), m = { intro: [`${n} wants you to meet ${d.other}`, f], knock: [`${n} used your code. Is it who you think?`, f], friend: [`You and ${n} are friends now`, c], in: ["You’re in", () => go(S.me.sk == "x" ? "friends" : "find")], reach: [`Through ${n}, ${d.n} ${d.n == 1 ? "person" : "people"} came within reach`, () => go("find")], code: [`${d.why == "old" ? "That code is too old." : "That code was already used."} Ask ${d.n} for a new one`, f], noroom: [d.days > 0 ? `Someone used your code. You can let them in ${d.days == 1 ? "tomorrow" : "in " + d.days + " days"}` : "Someone used your code, but your invitations for this month are used up", f], hello: [`${n} answered your question`, () => go("find")], answered: [`${n} answered you`, c], message: [`${n}: new message`, c], photo: [`${n} sent you a photo`, c], reacted: [`${n} reacted ${d.e} to your message`, c], passed: [`${n} read your message and passed`], expired: [`${n} didn’t get to your message`], ended: [`${n} ended your chat`, c] }[d.kind];
   if (m) toast(...m);
 }
 function put(el, html) {
@@ -204,7 +217,7 @@ const ans = () => S.inbox.filter((h) => h.card).length;
 function onceOr(m) {
   if (!m.o || m.wait) return im(m.p, "photoData");
   if (m.s == "m") return m.o == 2 ? "Photo that opens once. Opened." : "Photo that opens once. Not opened yet.";
-  return m.o == 2 ? "Photo that opened once. It is gone." : `<button class="link" data-do="once" data-i="${m.p}" data-sec="${m.sec || ""}">Photo that opens once${m.sec ? `, for ${m.sec} seconds` : ""}. Tap to open it.</button>`;
+  return m.o == 2 ? "Photo that opened once. It is gone." : `<button class="link" data-do="once" data-i="${m.p}" data-sec="${m.sec || ""}">Photo that opens once. Tap to open it.</button>`;
 }
 const secure = (on) => {
   try {
@@ -213,6 +226,7 @@ const secure = (on) => {
   } catch {
   }
 };
+const closes = (n) => `This photo closes in ${n} ${n == 1 ? "second" : "seconds"}. Then it is gone.`;
 window.shot = () => {
   if (U.once) tell("shot", U.once);
 };
@@ -406,6 +420,10 @@ $("dlg").addEventListener("click", (e) => {
 $("dlg").addEventListener("close", () => {
   U.bk = null;
   U.bkpw = "";
+  if (U.photo && !$("dlg").open) {
+    U.photo = null;
+    put($("dlg"), "");
+  }
   if (CROP) {
     URL.revokeObjectURL(CROP.u);
     CROP = null;
@@ -416,6 +434,60 @@ function match(id) {
   const p = S.chats.find((c) => c.id == id).p;
   const half = (x) => `<span>${esc((x.n || "?")[0])}${x.ph && x.ph[0] ? im(x.ph[0]) : ""}</span>`;
   sheet(`<div class="conf" aria-hidden="true">${calm() ? "" : Array.from({ length: 36 }, () => `<i style="left:${rnd(0, 100)}%;--a:${rnd(-900, 900)}deg;animation-delay:${rnd(0.35, 1.6)}s"></i>`).join("")}</div><div class="g"><div class="duo">${half(S.me)}${half(p)}</div><h1>You like each other</h1><p>Say something to ${esc(p.n)}. They asked: “${esc(p.q || "")}”</p><button class="b w" data-do="chat" data-i="${id}">Write to ${esc(p.n)}</button><button class="link" data-do="shut">Keep looking</button></div>`, "match");
+}
+const EMOJI = [
+  ["Smileys", "😀 😃 😄 😁 😆 😅 😂 🤣 🙂 🙃 😉 😊 😇 🥰 😍 🤩 😘 😗 😚 😙 😋 😛 😜 🤪 😝 🤗 🤭 🤫 🤔 🤨 😐 😑 😶 😏 😒 🙄 😬 😌 😔 😪 🤤 😴 😷 🤒 🤕 🤢 🤧 🥵 🥶 🥴 😵 🤯 🤠 🥳 😎 🤓 🧐 😕 😟 🙁 😮 😯 😲 😳 🥺 😦 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 😈 💀 💩 🤡 👻 👽 🤖 😺 😹 😻 🙈 🙉 🙊"],
+  ["Hearts", "❤️ 🧡 💛 💚 💙 💜 🤎 🖤 🤍 💕 💞 💓 💗 💖 💘 💝 💔 💋 💌 🌹 💐 💍 💑 👩‍❤️‍👩 👨‍❤️‍👨 🔥 ✨ 💫 💯"],
+  ["Hands and people", "👋 🤚 ✋ 🖖 👌 🤏 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 👍 👎 ✊ 👊 👏 🙌 👐 🤝 🙏 ✍️ 💪 👀 🙋‍♀️ 🙋 🙋‍♂️ 🤷‍♀️ 🤷 🤷‍♂️ 🤦‍♀️ 🤦 🤦‍♂️ 💃 🕺 🚶 🏃 🧘 👫 👭 👬"],
+  ["Animals and nature", "🐶 🐱 🐭 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🦆 🦉 🐴 🦄 🐝 🦋 🐌 🐢 🐙 🐬 🐳 🦥 🌸 🌻 🌷 🌵 🌲 🍀 🍂 🌍 🌙 ⭐ ☀️ ⛅ 🌧️ ⛈️ 🌈 ❄️ ⛄ 🌊"],
+  ["Food and drink", "🍎 🍌 🍉 🍇 🍓 🍒 🍑 🥑 🌶️ 🥐 🧀 🥞 🍔 🍟 🍕 🌮 🥗 🍝 🍜 🍣 🍦 🍩 🍪 🎂 🍰 🧁 🍫 🍿 ☕ 🍵 🍺 🍻 🥂 🍷 🍸 🍹 🍾"],
+  ["Things to do", "⚽ 🏀 🎾 🏐 🏓 🏸 🏊 🚴 🧗 ⛵ ⛷️ 🎳 🎯 🎲 🎮 🧩 ♟️ 🎨 🎬 🎤 🎧 🎸 🎹 🎻 📚 📷 🏕️ 🏖️ ⛰️ 🗺️ 🚲 🚗 🚆 ✈️ 🏠 🎉 🎁 🎈 🎄 📅 ⏰ 📍 📞 💡 ✅ ❌ ❓ ❗"]
+].map(([n, l]) => [n, l.split(" ")]);
+const ONE = "(?:\\p{Regional_Indicator}{2}|\\p{Extended_Pictographic}(?:\\uFE0F|\\p{Emoji_Modifier})*(?:\\u200D\\p{Extended_Pictographic}(?:\\uFE0F|\\p{Emoji_Modifier})*)*)", BIG = new RegExp(`^${ONE}(?:\\s*${ONE}){0,2}$`, "u"), END = new RegExp(`(?:${ONE}|.)$`, "us");
+const NIGHT = "#2a0d1f", ln = (d, w = 7, c = NIGHT) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`, fl = (d, c) => `<path d="${d}" fill="${c}"/>`, ci = (x, y, r, c = NIGHT) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+const mini = (x, y, k, a = 0) => `<g transform="translate(${x} ${y}) rotate(${a}) scale(${k}) translate(-12 -12)">${fl(HL, "#d4145a")}${fl(HR, "#ff8a3d")}</g>`;
+const EYES = ci(74, 90, 8) + ci(126, 90, 8) + ci(77, 87, 2.6, "#fff") + ci(129, 87, 2.6, "#fff"), SHUT = ln("M64 92q10 9 20 0") + ln("M116 92q10 9 20 0"), GLAD = ln("M63 94q11-14 22 0") + ln("M115 94q11-14 22 0"), SMILE = ln("M82 110q18 17 36 0"), OPEN = fl("M78 107h44q-2 27-22 27t-22-27z", NIGHT) + fl("M88 126q12-9 24 0-5 8-12 8t-12-8z", "#ff6b9b"), BLUSH = ci(58, 108, 8, "#ffb3c7") + ci(142, 108, 8, "#ffb3c7");
+const STICKERS = [
+  ["👋 Hi!", "Hi!", EYES + SMILE, ln("M166 104q14-10 16-30", 9, "#ff8a3d") + `<g transform="rotate(14 182 56)">${ln("M173 58V42M182 56V36M191 58V42", 8, "#ff8a3d")}${ci(182, 64, 13, "#ff8a3d")}</g>` + ln("M150 30q8 2 12 9M158 16q12 3 18 12", 5, "#d4145a")],
+  ["😂 Haha!", "Haha!", ln("M64 82l18 9-18 9") + ln("M136 82l-18 9 18 9") + OPEN, fl("M44 96q-20 8-18 21 3 11 14 6 9-6 4-27zM156 96q20 8 18 21-3 11-14 6-9-6-4-27z", "#4aa8ff")],
+  ["😍 Love it!", "Love it!", `<g fill="#fff">${[74, 126].map((x) => `<path transform="translate(${x} 90) scale(1.500) translate(-12 -12)" d="M12 20.500C6 16 2 13 2 8.600A5.300 5.300 0 0 1 12 5.500A5.300 5.300 0 0 1 22 8.600C22 13 18 16 12 20.500Z"/>`).join("")}</g>` + OPEN, mini(28, 46, 1.5, -18) + mini(174, 40, 1.9, 16)],
+  ["😘 Kiss!", "Kiss!", ci(74, 90, 8) + ci(77, 87, 2.6, "#fff") + ln("M116 92q10 9 20 0") + BLUSH + ln("M108 106q13 3 3 9 12 3-1 11", 6), mini(160, 142, 1.6, 14) + mini(182, 112, 1.1, 24)],
+  ["😊 Aww!", "Aww!", GLAD + BLUSH + SMILE, mini(100, 24, 1.4)],
+  ["🎉 Yay!", "Yay!", GLAD + OPEN, fl("M70 50L100 2l30 48q-30 12-60 0z", "#6a2bd9") + ci(100, 6, 8, "#ffd23f") + ln("M84 32l32 12", 6, "#ffd23f") + ln("M20 60l10 8M178 56l-9 10", 7, "#d4145a") + ln("M14 100h12M174 100h12", 7, "#ff8a3d")],
+  ["👍 Yes!", "Yes!", EYES + SMILE, ci(158, 142, 27, "#1f9d61") + ln("M146 143l9 9 16-19", 8, "#fff")],
+  ["☕ Coffee?", "Coffee?", EYES + SMILE, ln("M181 136h6q9 0 9 9t-13 9", 6) + fl("M134 126h48v24q0 18-18 18h-12q-18 0-18-18z", NIGHT) + ln("M142 140h32", 6, "#ff8a3d") + ln("M148 114q-6-7 0-14M166 114q-6-7 0-14", 5, "#b98aa3")],
+  ["🤔 Hmm…", "Hmm…", EYES + ln("M62 72q10-8 22-4M116 76h20", 6) + ln("M86 118q14-8 28 0"), ci(160, 42, 6) + ci(174, 26, 8) + ci(190, 6, 9)],
+  ["😅 Oops!", "Oops!", EYES + ln("M78 116q7-9 14.500 0t14.500 0 14.500 0"), fl("M164 34q18 22 12 34-6 9-17 5-11-6-7-18 3-9 12-21z", "#4aa8ff")],
+  ["🥺 Miss you", "Miss you", ci(74, 92, 11) + ci(126, 92, 11) + ci(78, 87, 4, "#fff") + ci(130, 87, 4, "#fff") + ln("M88 122q12-10 24 0"), fl("M138 104q13 16 9 25-5 7-13 4-8-5-5-14 3-7 9-15z", "#4aa8ff")],
+  ["😴 Good night", "Good night", SHUT + ln("M92 114q8 6 16 0"), fl("M40 14a30 30 0 1 0 28 40A26 26 0 0 1 40 14z", "#ffd23f") + ln("M146 44h18l-18 20h18M176 8h14l-14 16h14", 6)]
+].map(([m, n, f, x]) => ({ m: m + " (sticker)", n, f, x }));
+const sticker = (m) => STICKERS.find((s) => s.m == m);
+const stick = (s) => `<svg class="stk" viewBox="-8 -14 220 196" role="img" aria-label="Sticker: ${s.n}"><g transform="translate(13.600 18) scale(7.200)"><g class="u">${fl(HL)}${fl(HR)}</g></g><g class="u">${s.x}</g><g transform="translate(13.600 18) scale(7.200)">${fl("M10 6h4v11l-2 2-2-2z", "#fff")}${fl(HL, "#d4145a")}${fl(HR, "#ff8a3d")}</g>${s.f}${s.x}</svg>`;
+const FACE = '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14.500q4 4 8 0M9 9.500v.01M15 9.500v.01"/></svg>';
+const picker = () => {
+  const e = U.pk != "s", b = (x) => `<button type="button" data-do="emoji" data-i="${x}">${x}</button>`, used2 = (U.used || []).filter((x) => EMOJI.some((g) => g[1].includes(x)));
+  return `<div class="pt"><button type="button" data-do="pkt" data-i="e" aria-pressed="${e}">Emoji</button><button type="button" data-do="pkt" data-i="s" aria-pressed="${!e}">Stickers</button>${e ? '<button type="button" class="rnd" data-do="unemoji" aria-label="Delete"><svg class="ic" viewBox="0 0 24 24"><path d="M9 5h11a1 1 0 011 1v12a1 1 0 01-1 1H9l-6-7zM12 9.500l5 5M17 9.500l-5 5"/></svg></button>' : ""}</div>
+ <div class="pl" tabindex="-1">${e ? (used2.length ? `<h3>Used before</h3><div class="em">${used2.map(b).join("")}</div>` : "") + EMOJI.map(([n, l]) => `<h3>${n}</h3><div class="em">${l.map(b).join("")}</div>`).join("") : `<div class="ss">${STICKERS.map((s, i) => `<button type="button" data-do="stick" data-i="${i}" aria-label="Send sticker: ${s.n}">${stick(s)}<span aria-hidden="true">${s.n}</span></button>`).join("")}</div>`}</div>`;
+};
+function showPicker(on) {
+  const p = $("pk");
+  if (!p) return;
+  p.hidden = !on;
+  $("pkb").setAttribute("aria-expanded", on);
+  if (on) {
+    $("ci").blur();
+    p.innerHTML = picker();
+  } else p.innerHTML = "";
+}
+function type(t, del) {
+  const i = $("ci");
+  let a = i.selectionStart, b = i.selectionEnd;
+  if (del && a == b) a -= (i.value.slice(0, a).match(END) || [""])[0].length;
+  if (i.value.length - (b - a) + t.length > i.maxLength) return;
+  i.setRangeText(t, a, b, "end");
+  i.scrollLeft = i.scrollWidth;
+  U.draft["c" + U.cur] = i.value;
+  keep();
 }
 const wrote = (c) => c.m.some((m) => m.s != "n");
 function chats() {
@@ -428,8 +500,68 @@ const OKAY = ' <svg class="ck" viewBox="0 0 24 24" role="img" aria-label="Checke
 const li = (c, x) => {
   const m = last(c.m) || {};
   x = typeof x == "string" ? x : "";
-  return `<button class="it" id="c-${c.id}" data-do="chat" data-i="${c.id}">${c.live && !c.end ? `<span class="on">${av(c.p)}</span>` : av(c.p)}<div><h3>${nm(c.p)}${c.sure ? OKAY : ""}</h3><p class="s">${x && !(c.un && m.s == "t") ? x : m.p ? "Photo" : esc(m.m || "")}</p></div>${c.un && !c.end ? '<span class="dot" role="img" aria-label="New"></span>' : ""}</button>`;
+  return `<button class="it" id="c-${c.id}" data-do="chat" data-i="${c.id}">${c.live && !c.end ? `<span class="on">${av(c.p)}</span>` : av(c.p)}<div><h3>${nm(c.p)}${c.sure ? OKAY : ""}</h3><p class="s">${c.un && c.rn ? `Reacted ${esc(c.rn)} to your message` : x && !(c.un && m.s == "t") ? x : esc(words(m))}</p></div>${c.un && !c.end ? '<span class="dot" role="img" aria-label="New"></span>' : ""}</button>`;
 };
+const only = (m) => m.p || m.s == "n" ? "" : sticker(m.m) ? " only" : BIG.test(m.m || "") ? " only big" : "";
+const words = (m) => m.p ? "Photo" : sticker(m.m) ? "Sticker: " + sticker(m.m).n : m.m || "";
+const quoted = (q, n) => `<b>${q.s == "m" ? "You" : esc(n)}</b><span>${q.p || q.m ? esc(words(q)) : "An earlier message"}</span>`;
+const rx = (m, n, i) => {
+  if (!m.r) return "";
+  const a = m.r.m, b = m.r.t;
+  return `<button class="rx ${m.s}" data-do="hold" data-i="${i}" aria-label="${[a && "You reacted " + esc(a), b && esc(n) + " reacted " + esc(b)].filter(Boolean).join(". ")}">${a == b ? esc(a) + " 2" : esc((b || "") + (a || ""))}</button>`;
+};
+const often = () => {
+  const n = U.liked || {};
+  return [.../* @__PURE__ */ new Set([...Object.keys(n).sort((a, b) => n[b] - n[a]), "👍", "❤️", "😂", "😮", "😢", "🙏"])].slice(0, 6);
+};
+function showReply() {
+  const e = $("re"), r = U.re, c = S.chats.find((c2) => c2.id == U.cur);
+  if (!e) return;
+  e.hidden = !r || r.who != U.cur;
+  e.innerHTML = e.hidden ? "" : `<p class="qt">${quoted(r, c.p.n)}</p><button type="button" class="rnd" data-do="noreply" aria-label="Don’t reply to this message"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+}
+const which = ({ s, t, m, p }) => p ? { s, t, p } : { s, t, m };
+const say = (t) => {
+  const r = U.re && U.re.who == U.cur ? U.re : null;
+  if (r) {
+    U.re = null;
+    showReply();
+  }
+  return r ? tell("say", U.cur, t, which(r)) : tell("say", U.cur, t);
+};
+let press = null, held = false;
+const unpress = () => {
+  if (press) clearTimeout(press.t);
+  press = null;
+}, heldOn = (e) => e.target.closest && e.target.closest("#log p.m,#log p.t");
+document.addEventListener("pointerdown", (e) => {
+  held = false;
+  unpress();
+  const p = heldOn(e);
+  if (p && e.isPrimary && !e.button) press = { x: e.clientX, y: e.clientY, t: setTimeout(() => {
+    press = null;
+    held = true;
+    act.hold(p.dataset.message);
+  }, 450) };
+});
+document.addEventListener("pointermove", (e) => {
+  if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) unpress();
+});
+for (const k of ["pointerup", "pointercancel", "scroll"]) document.addEventListener(k, unpress, true);
+document.addEventListener("contextmenu", (e) => {
+  const p = heldOn(e);
+  if (!p) return;
+  e.preventDefault();
+  unpress();
+  if (!$("dlg").open) act.hold(p.dataset.message);
+});
+document.addEventListener("click", (e) => {
+  if (held && e.detail) {
+    held = false;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+}, true);
 const atChatBottom = (log) => log.scrollHeight - log.clientHeight - log.scrollTop <= 1;
 const followSize = (log) => {
   let h = log.clientHeight;
@@ -451,18 +583,33 @@ function chat() {
   if (!$("log") || $("chat")._id != c.id + c.end + c.sure) {
     $("chat")._id = c.id + c.end + c.sure;
     $("chat")._h = null;
-    put($("chat"), `<div class="hd"><button class="rnd" data-do="back" aria-label="Back"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="it" style="padding:0;flex:1" data-do="who">${av(p)}<div><h3>${nm(p)}${c.sure ? OKAY : ""}</h3><p class="s" id="cs"></p></div></button><button class="link" data-do="more">More</button></div><div id="log" aria-live="polite"></div>${c.end ? "" : `<form id="cf"><button type="button" class="rnd" data-do="pick" aria-label="Send a photo"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="9" cy="11" r="1.800"/><path d="M5 18l5-4 3 2 3-3 4 4"/></svg></button><input type="text" id="ci" maxlength="5000" aria-label="Message" autocomplete="off" placeholder="Message" value="${esc(U.draft["c" + c.id] || "")}"><button class="b">Send</button></form>`}`);
+    put($("chat"), `<div class="hd"><button class="rnd" data-do="back" aria-label="Back"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="it" style="padding:0;flex:1" data-do="who">${av(p)}<div><h3>${nm(p)}${c.sure ? OKAY : ""}</h3><p class="s" id="cs"></p></div></button><button class="link" data-do="more">More</button></div><div id="log" aria-live="polite"></div>${c.end ? "" : `<div id="re" hidden></div><form id="cf"><button type="button" class="rnd" data-do="pick" aria-label="Send a photo"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="9" cy="11" r="1.800"/><path d="M5 18l5-4 3 2 3-3 4 4"/></svg></button><button type="button" class="rnd" data-do="snap" aria-label="Take a photo"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h3.500l1.500-2.500h6L16.500 7H20a1 1 0 011 1v11a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1z"/><circle cx="12" cy="13" r="3.800"/></svg></button><span class="in"><input type="text" id="ci" maxlength="5000" aria-label="Message" autocomplete="off" placeholder="Message" value="${esc(U.draft["c" + c.id] || "")}"><button type="button" class="rnd" id="pkb" data-do="picker" aria-label="Emoji and stickers" aria-expanded="false" aria-controls="pk">${FACE}</button></span><button class="b">Send</button></form><div id="pk" hidden></div>`}`);
     followSize($("log"));
+    showReply();
   }
   $("cs").textContent = c.end ? "Ended" : c.live ? "Online" : "Offline. They’ll get it later";
   const log = $("log"), scroll = log.scrollTop;
-  const follow = opened || grew && l.s == "m" || (grew || !log._gap != !c.gap) && atChatBottom(log);
+  const follow = opened || grew && l.s == "m" || (grew || !log._gap != !c.gap || !log._rx != !l.r) && atChatBottom(log);
   log._gap = c.gap;
+  log._rx = l.r;
   const first = `[data-message="${c.more}"]`;
   const oldTop = !follow && c.m.length ? (_a = log.querySelector(first)) == null ? void 0 : _a.offsetTop : void 0;
-  put(log, (c.more ? `<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>` : "") + c.m.map((m, i) => `<p data-message="${c.more + i}" class="${m.s}${m.wait ? " wait" : ""}">${m.p ? onceOr(m) : esc(m.m)}</p>${m.wait && m.p && !m.out ? `<p class="n mine">Not sent yet. ${m.old ? `A photo that opens once only goes to the newest Evenly, and ${esc(c.p.n)} has an older one.` : `It goes when ${esc(c.p.n)} is online.`} <button class="link" data-do="unphoto" data-i="${m.p}">Cancel this photo</button></p>` : ""}`).join("") + (c.m.some((m) => m.wait && (!m.p || m.out)) ? '<p class="n">Faded messages are still on their way.</p>' : "") + (c.gap ? '<p class="n">An earlier message from them is still on its way.</p>' : "") + (U.photo && U.photo.who == c.id && !c.end ? `<p class="n">Your photo is ready.<span style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:6px 0"><button class="link" data-do="sendpic">Send it</button><button class="link" data-do="sendonce">Send to open once</button><button class="link" data-do="sendonce" data-i="3">Once, for 3 seconds</button><button class="link" data-do="sendonce" data-i="10">Once, for 10 seconds</button><button class="link" data-do="nopic">Don’t send</button></span>Once means: ${esc(c.p.n)} can open it one time, and then it is gone from both phones. Someone can still take a picture of their screen with another phone.</p>` : ""));
+  put(log, (c.more ? `<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>` : "") + c.m.map((m, i) => `<p data-message="${c.more + i}" class="${m.s}${m.wait ? " wait" : ""}${only(m)}">${m.q ? `<button class="qt" data-do="jump" data-i="${i}">${quoted(m.q, p.n)}</button>` : ""}${m.p ? onceOr(m) + (m.c && !(m.o && m.s == "t") ? `<span class="with">${esc(m.c)}</span>` : "") : sticker(m.m) && m.s != "n" ? stick(sticker(m.m)) : esc(m.m)}</p>${rx(m, p.n, c.more + i)}${m.wait && m.p && !m.out ? `<p class="n mine">Not sent yet. ${m.old ? `A photo that opens once only goes to the newest Evenly, and ${esc(c.p.n)} has an older one.` : `It goes when ${esc(c.p.n)} is online.`} <button class="link" data-do="unphoto" data-i="${m.p}">Cancel this photo</button></p>` : ""}`).join("") + (c.m.some((m) => m.wait && (!m.p || m.out)) ? '<p class="n">Faded messages are still on their way.</p>' : "") + (c.gap ? '<p class="n">An earlier message from them is still on its way.</p>' : ""));
   if (follow) log.scrollTop = log.scrollHeight;
   else if (oldTop !== void 0) log.scrollTop = scroll + log.querySelector(first).offsetTop - oldTop;
+}
+const HOW = [[0, "Normal"], [1, "Once"], [3, "3 sec"], [10, "10 sec"]];
+function showPic(who, d) {
+  const c = S.chats.find((c2) => c2.id == who);
+  if (!c || c.end || U.tab != "chat" || U.cur != who) return;
+  U.photo = { who, d, n: c.p.n, how: 0 };
+  sheet(`<form class="g" id="pf"><h2>Send this photo to ${esc(c.p.n)}?</h2><img alt="The photo you chose" src="${d}"><input type="text" id="pc" maxlength="5000" aria-label="Words with the photo" autocomplete="off" placeholder="Add a few words"><div class="opts" role="group" aria-label="How long can they see it?">${HOW.map(([k, t]) => `<button type="button" data-do="howpic" data-i="${k}">${t}</button>`).join("")}</div><p class="s" id="ph" aria-live="polite"></p><div class="row"><button type="button" class="b o" data-do="shut">Don’t send</button><button class="b" style="flex:1">Send</button></div></form>`, "pic");
+  howPic();
+}
+function howPic() {
+  const p = U.photo, n = esc(p.n);
+  document.querySelectorAll("#pf [data-do=howpic]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.i == p.how));
+  $("ph").innerHTML = p.how ? `${n} can open it one time${p.how > 1 ? `, for ${p.how} seconds` : ""}. Then it is gone from both phones${$("pc").value.trim() ? ", with your words" : ""}. Someone can still take a picture of their screen with another phone.` : `It stays in the chat, for you and ${n}.`;
 }
 function friends() {
   const C = S.circle, on = S.chats.filter((c) => c.fr && !c.end), wait2 = [.../* @__PURE__ */ new Set([...C.adds, ...C.waiting])], n = S.within, k = S.me.prefs.steps;
@@ -681,6 +828,10 @@ window.goBack = () => {
   if (U.page && U.tab == "you") {
     U.page = null;
     render();
+    return true;
+  }
+  if (U.tab == "chat" && $("pk") && !$("pk").hidden) {
+    showPicker(false);
     return true;
   }
   if (U.tab == "chat") {
@@ -921,6 +1072,75 @@ const act = {
     shut();
     tell("wrap", U.cur);
   },
+  picker() {
+    showPicker($("pk").hidden);
+  },
+  pkt(i) {
+    U.pk = i;
+    $("pk").innerHTML = picker();
+  },
+  emoji(i) {
+    type(i);
+    U.used = [i, ...(U.used || []).filter((x) => x != i)].slice(0, 16);
+    keep();
+  },
+  unemoji() {
+    type("", true);
+  },
+  stick(i) {
+    say(STICKERS[i].m);
+  },
+  hold(i) {
+    const c = S.chats.find((c2) => c2.id == U.cur), m = c && c.m[i - c.more];
+    if (!m || m.s == "n") return;
+    U.on = { ...m, who: c.id };
+    const mine = m.r && m.r.m, b = (x) => `<button data-do="react" data-i="${x}" aria-pressed="${x == mine}">${x}</button>`, top = often();
+    if (mine && !top.includes(mine)) top[5] = mine;
+    sheet(`<div class="g"><p class="qt">${quoted(m, c.p.n)}</p>${c.end || m.p && (m.wait || m.s == "t" && !m.oi) ? "" : `<div class="em top" role="group" aria-label="React">${top.map(b).join("")}<button data-do="allemoji" aria-label="More emoji" aria-expanded="false" id="alb"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div><div id="all" hidden>${EMOJI.map(([n, l]) => `<h3>${n}</h3><div class="em">${l.map(b).join("")}</div>`).join("")}</div>`}${c.end ? "" : '<button class="b w" data-do="reply">Reply</button>'}${m.p || sticker(m.m) ? "" : '<button class="b o w" data-do="copy">Copy</button>'}<button class="link" data-do="shut">Cancel</button></div>`);
+  },
+  allemoji() {
+    const a = $("all");
+    a.hidden = !a.hidden;
+    $("alb").setAttribute("aria-expanded", !a.hidden);
+  },
+  react(e) {
+    const m = U.on;
+    shut();
+    if (!m.r || m.r.m != e) {
+      U.liked = { ...U.liked, [e]: ((U.liked || {})[e] || 0) + 1 };
+      keep();
+    }
+    tell("react", m.who, which(m), e);
+  },
+  reply() {
+    U.re = U.on;
+    shut();
+    showReply();
+    $("ci").focus();
+  },
+  noreply() {
+    U.re = null;
+    showReply();
+  },
+  copy() {
+    const a = document.createElement("textarea");
+    a.value = U.on.m;
+    $("dlg").append(a);
+    a.select();
+    const ok = document.execCommand("copy");
+    a.remove();
+    shut();
+    toast(ok ? "Copied" : "Could not copy here.");
+  },
+  jump(i) {
+    const c = S.chats.find((c2) => c2.id == U.cur), q = c.m[i].q, n = c.m.findIndex((x) => x.s == q.s && x.t === q.t && (q.p ? x.p == q.p : q.m && (x.m || "").startsWith(q.m)));
+    if (n < 0) return toast(q.p || q.m ? "That message is further back. Tap Older messages first." : "That message is not on this phone.");
+    const e = $("log").querySelector(`[data-message="${c.more + n}"]`);
+    e.scrollIntoView({ block: "center" });
+    e.classList.remove("hit");
+    void e.offsetWidth;
+    e.classList.add("hit");
+  },
   tofind() {
     go("find");
   },
@@ -928,25 +1148,27 @@ const act = {
     U.pick = "chat";
     $("file").click();
   },
+  snap() {
+    U.pick = "chat";
+    $("cam").click();
+  },
+  howpic(i) {
+    U.photo.how = +i;
+    howPic();
+  },
   sendpic() {
     const p = U.photo;
+    if (!p) return;
+    const w = $("pc").value.trim();
     U.photo = null;
-    if (p) tell("photo", p.who, p.d);
-    render();
-  },
-  sendonce(i) {
-    const p = U.photo;
-    U.photo = null;
-    if (p) tell("photo", p.who, p.d, +i || true);
-    render();
-  },
-  nopic() {
-    U.photo = null;
-    render();
+    shut();
+    put($("dlg"), "");
+    if (!S.chats.some((c) => c.id == p.who && !c.end)) return toast("This chat has ended.");
+    tell("photo", p.who, p.d, ...w ? [p.how == 1 || p.how || null, w] : p.how ? [p.how == 1 || p.how] : []);
   },
   once(i, d0) {
     if (ONCE) return;
-    const me = ONCE = {}, who = U.cur, sec = +d0.sec || 0, free = () => {
+    const me = ONCE = {}, who = U.cur, sec = +d0.sec || 0, w = (S.chats.find((c) => c.id == who).m.find((m) => m.p == i) || {}).c, free = () => {
       if (ONCE == me) ONCE = null;
     };
     ask("once", who, i).then((d) => {
@@ -959,18 +1181,23 @@ const act = {
       const o = document.createElement("div");
       o.id = "once";
       o.setAttribute("role", "dialog");
-      o.innerHTML = `<img alt="" src="${d}"><p>${sec ? `This photo closes after ${sec} seconds. Then it is gone.` : "This photo opens once. Tap to close it. Then it is gone."}</p>`;
+      o.innerHTML = `<img alt="" src="${d}">${w ? `<p class="with">${esc(w)}</p>` : ""}<p id="left">${sec ? closes(sec) : "This photo opens once. Tap to close it. Then it is gone."}</p>`;
       let t = 0;
       o.onclick = () => {
         if (ONCE != me) return;
-        clearTimeout(t);
+        clearInterval(t);
         o.remove();
         U.once = null;
         secure(false);
         free();
       };
       document.body.appendChild(o);
-      if (sec) t = setTimeout(o.onclick, sec * 1e3);
+      const end = performance.now() + sec * 1e3;
+      if (sec) t = setInterval(() => {
+        const n = Math.ceil((end - performance.now()) / 1e3);
+        if (n < 1) return o.onclick();
+        if ($("left").textContent != closes(n)) $("left").textContent = closes(n);
+      }, 100);
     }).catch((e) => {
       free();
       toast(e.message);
@@ -1236,11 +1463,18 @@ const act = {
   },
   async erase() {
     if (U.stay && window.EvenlyNative && EvenlyNative.stay) EvenlyNative.stay(false);
-    Object.assign(U, { stay: false, sure: 0, cur: null, draft: {}, area: null, city: null, find: "", gone: {}, undo: [], pics: {}, top: null, step: -1 });
+    Object.assign(U, { stay: false, sure: 0, cur: null, draft: {}, area: null, city: null, find: "", gone: {}, undo: [], pics: {}, top: null, step: -1, used: [], liked: {}, re: null });
     keep();
     await tell("erase");
   }
 };
+const picked = () => {
+  try {
+    if (window.EvenlyNative && EvenlyNative.picked) EvenlyNative.picked();
+  } catch {
+  }
+};
+window.nocam = () => toast("There is no camera app on this phone.");
 const jpeg = (c, cap) => {
   let q = 0.84, d;
   do {
@@ -1353,6 +1587,7 @@ document.addEventListener("click", (e) => {
 document.addEventListener("input", (e) => {
   const t = e.target;
   if (t.id == "hi") U.draft["h" + U.top] = t.value;
+  else if (t.id == "pc") return howPic();
   else if (t.id == "ci") U.draft["c" + U.cur] = t.value;
   else if (t.dataset.in) {
     U.ed[t.dataset.in] = t.value;
@@ -1393,10 +1628,11 @@ document.addEventListener("change", (e) => {
       act.bkin();
     };
     r.readAsText(f);
-  } else if (t.id == "file" && t.files[0]) {
+  } else if ((t.id == "file" || t.id == "cam") && t.files[0]) {
     const u = URL.createObjectURL(t.files[0]), i = new Image(), me = U.pick == "me", who = U.cur;
     t.value = "";
     i.onload = () => {
+      picked();
       const c = document.createElement("canvas"), g = c.getContext("2d");
       let W = i.width, H = i.height;
       if (me) return crop(i, u);
@@ -1405,21 +1641,27 @@ document.addEventListener("change", (e) => {
       c.height = H * k;
       g.drawImage(i, 0, 0, c.width, c.height);
       URL.revokeObjectURL(u);
-      U.photo = { who, d: jpeg(c, 38e4) };
-      render();
+      showPic(who, jpeg(c, 38e4));
     };
-    i.onerror = () => toast("This phone can’t open that photo.");
+    i.onerror = () => {
+      picked();
+      toast("This phone can’t open that photo.");
+    };
     i.src = u;
   }
 });
+document.addEventListener("focusin", (e) => {
+  if (e.target.id == "ci" && !$("pk").hidden) showPicker(false);
+});
 document.addEventListener("submit", (e) => {
   e.preventDefault();
+  if (e.target.id == "pf") return act.sendpic();
   const t = $("ci").value.trim();
   if (!t) return;
   delete U.draft["c" + U.cur];
   keep();
   $("ci").value = "";
-  tell("say", U.cur, t);
+  say(t);
 });
 document.addEventListener("keydown", (e) => {
   if (S && S.me && U.tab == "find" && !$("dlg").open && U.top) {

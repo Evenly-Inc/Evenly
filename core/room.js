@@ -354,7 +354,7 @@ class Room {
       const d = this._pic(m.h); if (d) give(d)
       else if (!m.on && [...this.of('p')].some(k => this.get(k).ph.includes(m.h))) { con.budget -= 20; con.photos.add(m.h); this.img(m.h, con).then(give) } // those two may not reach each other. One step only, so a question never goes round
     } else if (m.a === 'code') { if (this.me) this._heardCode(m.m) } else if (m.a === 'pic' && c.isHex(m.h, 32)) { if (this.asked.has(m.h) && !this._keepPic(m.h, m.d)) con.bad++ } else if (m.a === 'here' && this.me && Array.isArray(m.t)) { // direct line for a chat
-      if (m.g) con.rcpt = 1; if (m.o) con.once = 1
+      if (m.g) con.rcpt = 1; if (m.o) con.once = 1; if (m.c) con.words = 1
       const named = new Set(m.t.slice(0, 5000)); con.budget -= m.t.length / 50
       for (const who in this.S.chats) {
         if (!con.chats.has(who) && this.keysOf(who).some(k => named.has(this._here(k, con.pk)))) { con.chats.add(who); this._announceChats(con); this._resend(false, who); this._photosOut(who); this._onceOut(who); this.save(); this.changed() }
@@ -1158,7 +1158,7 @@ class Room {
     for (const [k, d] of this.meets) if (!want.has(k)) { this.meets.delete(k); d.destroy().catch(() => {}) }
   }
 
-  _announceChats (con) { if (!this.me) return; const mine = c.hex(this.swarm.keyPair.publicKey); const t = Object.keys(this.S.chats).filter(w => !this.S.chats[w].end).slice(-1500).flatMap(w => this.keysOf(w).map(k => this._here(k, mine))); if (t.length) this._send(con, { a: 'here', t, g: 1, o: 1 }) } // g: this phone confirms a chat photo when it has it. o: it knows photos that open once
+  _announceChats (con) { if (!this.me) return; const mine = c.hex(this.swarm.keyPair.publicKey); const t = Object.keys(this.S.chats).filter(w => !this.S.chats[w].end).slice(-1500).flatMap(w => this.keysOf(w).map(k => this._here(k, mine))); if (t.length) this._send(con, { a: 'here', t, g: 1, o: 1, c: 1 }) } // g: this phone confirms a chat photo when it has it. o: it knows photos that open once. c: it knows words with a photo
   direct (who) { for (const con of this.conns) if (con.chats.has(who)) return con; return null }
 
   async _mailOut (who, body) {
@@ -1219,7 +1219,13 @@ class Room {
     const ch = this.S.chats[who]
     if (b.k === 'warn') return this._heard(who, b)
     if (b.k === 'intro') return this._intro(who, b)
-    if (b.k === 'end') { if (!ch.end) { ch.end = 1; if (this.S.friends[who]) { delete this.S.friends[who]; this._newKey(); this._shade = null; this.publishCard() } ch.m.push({ s: 'n', m: this.name(who) + ' ended this chat.' }); this.publishSheet(); this.note('ended', who) } } else if (typeof b.m === 'string') { if (ch.end) return; ch.m.push({ s: 't', m: b.m.slice(0, 5000), t }); ch.un = (ch.un || 0) + 1; this.note('message', who) }
+    if (b.k === 'react') { this._reacted(who, b); return this.changed() }
+    if (b.k === 'end') { if (!ch.end) { ch.end = 1; if (this.S.friends[who]) { delete this.S.friends[who]; this._newKey(); this._shade = null; this.publishCard() } ch.m.push({ s: 'n', m: this.name(who) + ' ended this chat.' }); this.publishSheet(); this.note('ended', who) } } else if (typeof b.m === 'string') {
+      if (ch.end) return
+      // The words above a reply come from my own copy of that message. So nobody can put words there that were never written.
+      const x = b.re && typeof b.re === 'object' ? this._meant(ch, b.re) : null
+      ch.m.push({ s: 't', m: b.m.slice(0, 5000), t, ...(b.re && typeof b.re === 'object' ? { q: x ? quote(x) : { s: b.re.by ? 't' : 'm' } } : {}) }); ch.un = (ch.un || 0) + 1; delete ch.rn; this.note('message', who)
+    }
     this.changed()
   }
 
@@ -1228,17 +1234,49 @@ class Room {
     for (const ch of Object.values(this.S.chats)) if (ch.again?.pre === pre) { ch.again = { done: 1 }; this.save() }
     for (const who in this.S.chats) { const box = this.S.chats[who].box; for (const i in box) if (box[i].pre === pre) { delete box[i]; this.save(); this.changed(); return } } }
 
-  say (who, text) { const ch = this.S.chats[who]; text = String(text).trim().slice(0, 5000); if (!ch || ch.end || !text) return; ch.m.push({ s: 'm', m: text, t: this.now(), i: ch.out }); this.changed(); return this._mailOut(who, { m: text }) }
-  read (who) { const ch = this.S.chats[who]; if (ch && ch.un) { ch.un = 0; this.save(); this.changed() } }
+  say (who, text, to) { // to: the message this is a reply to
+    const ch = this.S.chats[who]; text = String(text).trim().slice(0, 5000); if (!ch || ch.end || !text) return
+    const x = to && this._own(ch, to); ch.m.push({ s: 'm', m: text, t: this.now(), i: ch.out, ...(x ? { q: quote(x) } : {}) }); this.changed(); return this._mailOut(who, { m: text, ...(x ? { re: this._ref(x) } : {}) })
+  }
+  read (who) { const ch = this.S.chats[who]; if (ch && ch.un) { ch.un = 0; delete ch.rn; for (const x of ch.m) if (x.nr) { delete x.nr; delete this._saved[who] } this.save(); this.changed() } }
+
+  /* Replies and reactions. Messages have no number that both phones know, and older ones never had. So a message is found by
+     who wrote it, how it starts and when. Of two that are the same, the one nearest in time is meant. */
+  _row (ch, s, fits, t) { let best = null; for (const x of ch.m) if (x.s === s && fits(x) && (!best || Math.abs((x.t || 0) - t) < Math.abs((best.t || 0) - t))) best = x; return best }
+  _own (ch, x) { return x && (x.s === 'm' || x.s === 't') ? this._row(ch, x.s, y => x.p ? y.p === x.p : !y.p && y.m === x.m, x.t || 0) : null } // as my own screen names it
+  _ref (x) { const mine = x.s === 'm'; return { by: mine ? 1 : 0, t: x.t, ...(x.p ? { p: mine ? x.p : x.oi } : { m: start(x.m) }) } } // as the other phone can find it. by: 1 when I wrote it
+  _meant (ch, r) {
+    const s = r.by ? 't' : 'm'; const t = Number.isFinite(r.t) ? r.t : 0
+    if (c.isHex(r.p, 12)) return this._row(ch, s, x => x.p && (s === 'm' ? x.p : x.oi) === r.p, t)
+    return typeof r.m === 'string' && r.m ? this._row(ch, s, x => !x.p && typeof x.m === 'string' && x.m.startsWith(r.m) && start(x.m) === r.m, t) : null
+  }
+  // One emoji from each person. The same one again takes it back.
+  react (who, to, e) {
+    const ch = this.S.chats[who]; const x = ch && !ch.end && this._own(ch, to); if (!x || !isEmoji(e) || (x.p && (x.w || (x.s === 't' && !x.oi)))) return // a photo that is not there yet, or has no name that both know
+    const off = x.r?.m === e; this._mark(who, x, 'm', off ? '' : e); this.changed()
+    // An older version does not know reactions and shows the line of text.
+    return this._mailOut(who, { k: 'react', re: this._ref(x), e: off ? '' : e, ...(off ? {} : { m: `${e} ${x.p ? 'to a photo' : `to “${start(x.m, 60)}”`}` }) })
+  }
+  _mark (who, x, side, e) { const r = { ...x.r }; if (e) r[side] = e; else delete r[side]; if (r.m || r.t) x.r = r; else delete x.r; delete this._saved[who]; this.save() } // no message was added, so say that the file of this chat has to be written
+  _reacted (who, b) {
+    const ch = this.S.chats[who]; const x = !ch.end && b.re && typeof b.re === 'object' && this._meant(ch, b.re); if (!x || (b.e && !isEmoji(b.e))) return
+    this._mark(who, x, 't', b.e || ''); if (x.s !== 'm') return
+    // nr: when a reaction came that I have not seen yet, kept with its own message. rn: the newest of those, for the list of chats.
+    if (b.e) { x.nr = this.now(); if (!ch.rn) ch.un = (ch.un || 0) + 1; ch.rn = b.e; return this.note('reacted', who, { e: b.e }) }
+    delete x.nr; if (!ch.rn) return
+    let last = null; for (const y of ch.m) if (y.nr && (!last || y.nr >= last.nr)) last = y
+    if (last) ch.rn = last.r.t; else { delete ch.rn; ch.un = Math.max(0, (ch.un || 0) - 1) }
+  }
   wrap (who) { const ch = this.S.chats[who]; if (!ch || ch.end) return; if (this.S.friends[who]) return this.unfriend(who); ch.end = 1; ch.m.push({ s: 'n', m: 'You ended this chat.' }); this.publishSheet(); this.changed(); this.save(); for (const w in this.S.glances) this._checkGlance(w); return this._mailOut(who, { k: 'end' }) }
 
   // Photos never enter the shared storage. They go straight from one phone to the other.
-  photo (who, data, once) { // once: true, or the number of seconds it stays open
+  photo (who, data, once, words) { // once: true, or the number of seconds it stays open. words: they belong to the photo, and go when it goes
     const con = this.direct(who); const ch = this.S.chats[who]
     if (!ch || ch.end) return
     if (typeof data !== 'string' || !JPEG.test(data) || data.length > PHOTO) throw Error('That photo is too large.')
+    words = typeof words === 'string' ? words.trim().slice(0, 5000) : ''
     // Photos only travel directly between the two phones. When the other one is away, it waits here and goes when they are back.
-    ch.m.push({ s: 'm', p: this._keepPhoto(data), t: this.now(), w: 1, ...(once ? { o: 1, ...(once > 1 && once <= 60 ? { sec: Math.round(once) } : {}) } : {}) }); this._photosOut(who); this.save(); this.changed()
+    ch.m.push({ s: 'm', p: this._keepPhoto(data), t: this.now(), w: 1, ...(once ? { o: 1, ...(once > 1 && once <= 60 ? { sec: Math.round(once) } : {}) } : {}), ...(words ? { c: words } : {}) }); this._photosOut(who); this.save(); this.changed()
   }
   // A photo that has not left yet can be taken back.
   unphoto (who, id) {
@@ -1251,12 +1289,13 @@ class Room {
     for (const m of ch.m) {
       if (!m.w || !m.p) continue
       if (con.pout?.has(m.p)) continue // sent over this connection already
-      if (m.o && !(con.once && con.rcpt)) { if (!m.old) { m.old = 1; delete this._saved[who] } continue } // an older version would show it as a normal photo, so it waits
+      if (m.o && !(con.once && con.rcpt && (con.words || !m.c))) { if (!m.old) { m.old = 1; delete this._saved[who] } continue } // an older version would show it as a normal photo, or leave the words out, so it waits
       let data = null; try { data = this.photoData(m.p) } catch {} // after a backup the photo itself is not here any more
+      if (data && m.c && !con.words) { const words = m.c; delete m.c; delete this._saved[who]; Promise.resolve(this.say(who, words)).catch(() => {}) } // an older version would leave the words out, so they go as a message of their own
       // A phone that confirms photos gets it again on the next connection, until it says it has it. An older phone gets it once, as before.
       // That it left is written down before it leaves: after that it may be there, so it can not be taken back, also if the app stops right now.
       if (data && con.rcpt && !m.out) { m.out = 1; delete m.old; delete this._saved[who]; try { this.save(true) } catch { delete m.out; continue } }
-      if (data) this._send(con, { a: 'photo', who: this.me.id, box: c.lock(this._lockKey(this.keysOf(who)[0], this.me.id, 'photo'), { p: data, i: m.p, ...(m.o ? { o: 1, s: m.sec } : {}) }) })
+      if (data) this._send(con, { a: 'photo', who: this.me.id, box: c.lock(this._lockKey(this.keysOf(who)[0], this.me.id, 'photo'), { p: data, i: m.p, ...(m.o ? { o: 1, s: m.sec } : {}), ...(m.c ? { c: m.c } : {}) }) })
       if (data && con.rcpt) { (con.pout = con.pout || new Set()).add(m.p); continue }
       delete m.w; delete m.out; delete this._saved[who] // otherwise the file of this chat is not written, because no message was added
     }
@@ -1270,10 +1309,11 @@ class Room {
     let b = null; for (const k of this.keysOf(m.who)) b = b || c.unlock(this._lockKey(k, m.who, 'photo'), m.box)
     if (!b || typeof b.p !== 'string' || !JPEG.test(b.p) || b.p.length > PHOTO) return
     const i = c.isHex(b.i, 12) ? b.i : null // the sender's name for this photo, so a second copy is seen as the same one
+    const words = typeof b.c === 'string' ? b.c.trim().slice(0, 5000) : ''
     const had = i && ch.m.find(x => x.s === 't' && x.oi === i)
     if (!had) {
       // It only counts, and is only confirmed, when the photo and its place in the chat are really on this phone. If writing fails, nothing stays and the sender tries again.
-      let row = null; try { row = { s: 't', p: this._keepPhoto(b.p), t: this.now(), ...(i ? { oi: i } : {}), ...(b.o && i ? { o: 1, ...(b.s > 1 && b.s <= 60 ? { sec: Math.round(b.s) } : {}) } : {}) }; ch.m.push(row); ch.un = (ch.un || 0) + 1; this.save(true) } catch (e) { if (row) { const at = ch.m.indexOf(row); if (at >= 0) { ch.m.splice(at, 1); ch.un = Math.max(0, ch.un - 1) } delete this._saved[m.who]; try { fs.unlinkSync(path.join(this.dir, 'photos', row.p)) } catch {} } return }
+      let row = null; try { row = { s: 't', p: this._keepPhoto(b.p), t: this.now(), ...(i ? { oi: i } : {}), ...(b.o && i ? { o: 1, ...(b.s > 1 && b.s <= 60 ? { sec: Math.round(b.s) } : {}) } : {}), ...(words ? { c: words } : {}) }; ch.m.push(row); ch.un = (ch.un || 0) + 1; this.save(true) } catch (e) { if (row) { const at = ch.m.indexOf(row); if (at >= 0) { ch.m.splice(at, 1); ch.un = Math.max(0, ch.un - 1) } delete this._saved[m.who]; try { fs.unlinkSync(path.join(this.dir, 'photos', row.p)) } catch {} } return }
       this.note('photo', m.who); this.changed()
     } else if (!this._hasPhoto(had)) { // the row is here but the photo is not: put the photo back under the same row, and confirm only when that is written
       try { fs.mkdirSync(path.join(this.dir, 'photos'), { recursive: true }); this._put('photos/' + had.p, b.p); delete this._saved[m.who]; this.save(true) } catch { return }
@@ -1287,7 +1327,7 @@ class Room {
     let b = null; for (const k of this.keysOf(m.who)) b = b || c.unlock(this._lockKey(k, m.who, 'pgot'), m.box)
     const x = b && ch.m.find(x => x.s === 'm' && x.w && x.p === b.i); if (!x) return
     delete x.w; delete x.out; delete this._saved[m.who]
-    if (x.o) { try { fs.unlinkSync(path.join(this.dir, 'photos', x.p)) } catch {} } // a photo that opens once: now that it is there, the sender keeps no copy
+    if (x.o) { delete x.c; try { fs.unlinkSync(path.join(this.dir, 'photos', x.p)) } catch {} } // a photo that opens once: now that it is there, the sender keeps no copy
     this.save(); this.changed()
   }
 
@@ -1301,9 +1341,9 @@ class Room {
     }
     // Save the chat's place in me.json first. The chat file then commits the open and its pending notice together.
     this.save(true)
-    m.o = 2
+    const words = m.c; m.o = 2; delete m.c // the words go together with the photo
     if (data) m.tell = 1
-    try { this._saveChat(who, ch.m) } catch (e) { m.o = 1; delete m.tell; throw e }
+    try { this._saveChat(who, ch.m) } catch (e) { m.o = 1; delete m.tell; if (words) m.c = words; throw e }
 
     this._eraseOnce(id)
     // The open is already committed. If clearing a sent notice fails, it can go again after a restart.
@@ -1337,7 +1377,7 @@ class Room {
   _onceIn (m) {
     const ch = this.S.chats[m.who]; if (!ch || ch.end || typeof m.box !== 'string' || m.box.length > 500) return
     let b = null; for (const k of this.keysOf(m.who)) b = b || c.unlock(this._lockKey(k, m.who, m.a), m.box); if (!b) return
-    if (m.a === 'seen') { const x = ch.m.find(x => x.s === 'm' && x.o === 1 && x.p === b.i); if (!x) return; x.o = 2; delete x.w; delete x.out; try { fs.unlinkSync(path.join(this.dir, 'photos', x.p)) } catch {} /* opened, so it certainly arrived */ } else { if (ch.m.at(-1)?.shot) return; ch.m.push({ s: 'n', shot: 1, m: this.name(m.who) + ' took a screenshot while a photo that opens once was open.', t: this.now() }); ch.un = (ch.un || 0) + 1 }
+    if (m.a === 'seen') { const x = ch.m.find(x => x.s === 'm' && x.o === 1 && x.p === b.i); if (!x) return; x.o = 2; delete x.w; delete x.out; delete x.c; try { fs.unlinkSync(path.join(this.dir, 'photos', x.p)) } catch {} /* opened, so it certainly arrived */ } else { if (ch.m.at(-1)?.shot) return; ch.m.push({ s: 'n', shot: 1, m: this.name(m.who) + ' took a screenshot while a photo that opens once was open.', t: this.now() }); ch.un = (ch.un || 0) + 1 }
     delete this._saved[m.who]; this.save(); this.changed()
   }
 
@@ -1520,12 +1560,15 @@ class Room {
       night: nightOf(this.now()), blocked: this.S.blocked.map(id => ({ id, n: this.S.names?.[id] || this.name(id), warned: this.S.warn[id] ? 1 : 0 })), people: P.tonight, eligible: P.eligible, within: P.within, others: [...this.of('p')].filter(k => k.slice(2) !== this.me.id && this.linked(k.slice(2))).length, circle: this.circleState(),
       inbox: this._waits().map(h => ({ ...h, p: card(h.a), card: P.tonight.some(p => p.id === h.a) })), // card: their card really comes
       sent: Object.keys(this.S.sent).map(id => ({ id, p: this.S.sent[id].p })),
-      chats: Object.entries(this.S.chats).map(([id, x]) => ({ id, p: card(id), more: Math.max(0, x.m.length - (this._pages?.[id] || PAGE)), m: x.m.slice(-(this._pages?.[id] || PAGE)).map(m => (m.i !== undefined && x.box[m.i]) || m.w ? { ...m, wait: 1 } : m), un: x.un, end: x.end, fr: x.fr, sure: this.S.friends[id]?.sure || x.sure ? 1 : 0, via: this.S.friends[id]?.via && this.name(this.S.friends[id].via), mut: x.fr && !x.end ? this.knownBy(id) : 0, gap: x.gap && !x.end && this.now() - x.gap > GAP ? 1 : 0, live: !!this.direct(id), t: x.m.at(-1)?.t || x.t })).sort((a, b) => b.t - a.t),
+      chats: Object.entries(this.S.chats).map(([id, x]) => ({ id, p: card(id), more: Math.max(0, x.m.length - (this._pages?.[id] || PAGE)), m: x.m.slice(-(this._pages?.[id] || PAGE)).map(m => (m.i !== undefined && x.box[m.i]) || m.w ? { ...m, wait: 1 } : m), un: x.un, rn: x.rn, end: x.end, fr: x.fr, sure: this.S.friends[id]?.sure || x.sure ? 1 : 0, via: this.S.friends[id]?.via && this.name(this.S.friends[id].via), mut: x.fr && !x.end ? this.knownBy(id) : 0, gap: x.gap && !x.end && this.now() - x.gap > GAP ? 1 : 0, live: !!this.direct(id), t: x.m.at(-1)?.t || x.t })).sort((a, b) => b.t - a.t),
       facts: { ...f, w: this._waits().length, o: this.openChats(), st: this.startedWeek() }, looks: this.S.looks.filter(x => x[0] > this.now() - 7 * DAY).length, ranks: this.ranks()
     }
   }
 }
 
+const start = (m, n = 120) => { const a = [...m.slice(0, n * 2)]; return a.length > n || m.length > n * 2 ? a.slice(0, n).join('') : m } // whole characters only, also of emoji
+const quote = (x) => ({ s: x.s, t: x.t, ...(x.p ? { p: x.p } : { m: start(x.m) }) })
+const isEmoji = (e) => typeof e === 'string' && e.length <= 32 && /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator})[\p{Extended_Pictographic}\p{Emoji_Component}]*$/u.test(e)
 const slim = (p) => { if (!p) return p; const { keys, sig, w, fr, ...rest } = p; return rest }
 const wants = (sk, g) => sk === 'a' || sk === g
 function push (map, k, v) { const a = map.get(k); if (a) { if (!a.includes(v)) a.push(v) } else map.set(k, [v]) }
