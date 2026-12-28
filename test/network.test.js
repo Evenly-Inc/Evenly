@@ -44,7 +44,7 @@ async function main () {
 
   /* who is it really */
   Gus.strict = 1; const gc = Gus.invite();
-  await Dov.addFriend(gc); await until('Dov asks', () => Gus.state().circle.knocks.length === 1); const at = Finn.notes.length; await Finn.addFriend(gc); await until('Finn hears', () => Finn.notes.slice(at).includes('code')); const k1 = Gus.state().circle.knocks
+  await Dov.addFriend(gc); await until('Dov asks', () => Gus.state().circle.knocks.length === 1); const at = Finn.notes.length; await Finn.addFriend(gc); await until('Finn hears', () => Finn.notes.slice(at).includes('code')); const twice = Finn.notes.length; await Finn.addFriend(gc); await until('Finn tries it again and hears it again', () => Finn.notes.slice(twice).includes('code')); const k1 = Gus.state().circle.knocks
   assert.deepStrictEqual(k1.map(x => x.n + x.more + x.nw), ['Dov10']); assert(!Gus.S.friends[Dov.me.id] && !Finn.S.adds.length); ok('a code only asks, and only the first one who uses it. The second hears that it was used, and you hear that someone else tried')
   Gus.refuse(Finn.me.id); Gus.accept(Dov.me.id); await until('only Dov', () => Dov.S.friends[Gus.me.id]?.ok && Gus.S.friends[Dov.me.id]?.ok); await rest(500); assert(!Finn.S.friends[Gus.me.id]); Gus.strict = 0; Gus.S.blocked = []; Gus.save(); ok('you choose who it was, and the other one stays out')
   assert.strictEqual(Dov.digits(Gus.me.id), Gus.digits(Dov.me.id)); assert(/^\d{24}$/.test(Gus.digits(Dov.me.id))); assert.notStrictEqual(Gus.digits(Dov.me.id), Gus.digits(Max.me.id)); Dov.checked(Gus.me.id, true); assert.strictEqual(chatOf(Dov, Gus.me.id).sure, 1); ok('two friends see the same digits to compare, and can mark each other as checked')

@@ -631,10 +631,11 @@ class Room {
   }
   _tellCode (q, con) {
     const x = this._codeState(q); if (!x) return
-    // Signing takes work, so the same answer is signed once a day, and goes over one line once.
-    const key = q.tag + x.s + (x.d || ''); this.codes = this.codes || new Map(); let m = this.codes.get(key)
+    // Signing takes work, so the same answer is signed once a day, and one request gets it once on a line.
+    // Whoever tries the code again makes a new request, which takes work, and hears it again.
+    const key = q.tag + x.s + (x.d || '') + ':'; this.codes = this.codes || new Map(); let m = this.codes.get(key)
     if (!m || Math.abs(this.now() - m.m.t) > DAY) { m = { a: 'code', m: c.sign({ k: 'code', t: this.now(), tag: q.tag, ...x, by: this.me.by, keys: this.me.keys }, this.me) }; if (this.codes.size > 500) this.codes.clear(); this.codes.set(key, m) }
-    for (const to of con ? [con] : this.conns) { const told = to.told = to.told || new Set(); if (told.has(m)) continue; told.add(m); this._send(to, m) }
+    for (const to of con ? [con] : this.conns) { const told = to.told = to.told || new Set(); if (told.has(key + q.t)) continue; if (told.size > 1000) told.clear(); told.add(key + q.t); this._send(to, m) }
   }
   _tellWait (who) { for (const k of this.of('q')) { const r = this.get(k); if (r?.to === this.me.id && c.idFrom(r.kh, r.by) === who) this._tellCode(r) } }
   _heardCode (m) {
