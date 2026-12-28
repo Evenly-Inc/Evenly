@@ -22,6 +22,17 @@ async function main () {
   assert.throws(() => B.make(a, 'short'), /at least 8/); assert.throws(() => B.restore(d1, file, 'correct horse battery'), /already an account/); ok('a short password is refused, and a backup never goes over an account')
   assert.notStrictEqual(JSON.parse(B.make(a, 'correct horse battery')).salt, JSON.parse(file).salt); ok('every backup is locked in its own way')
 
+  { // a stop halfway, for example on a full phone, and a file that got damaged
+    const d = tmp(); const me = path.join(d, 'me.json'); const write = fs.writeFileSync; let full = true
+    fs.writeFileSync = (f, text, ...x) => { if (full && String(f).startsWith(me)) { write(f, String(text).slice(0, 100), ...x); throw Object.assign(Error('ENOSPC: no space left on device'), { code: 'ENOSPC' }) } return write(f, text, ...x) }
+    try { assert.throws(() => B.restore(d, file, 'correct horse battery', now + 5), /ENOSPC/) } finally { fs.writeFileSync = write }
+    assert.deepStrictEqual(fs.readdirSync(d).filter(f => f.startsWith('me.json')), []); B.restore(d, file, 'correct horse battery', now + 5); assert.strictEqual(make(d).me.id, a.me.id); ok('a backup that stopped halfway can be put back again')
+    write(me, fs.readFileSync(me, 'utf8').slice(0, 300)); assert(!make(d).S); B.restore(d, file, 'correct horse battery', now + 5); assert.strictEqual(make(d).me.id, a.me.id); ok('a backup can be put back when the file with the account is damaged')
+    const read = fs.readFileSync; const good = read(me, 'utf8'); fs.readFileSync = (f, ...x) => { if (f === me) throw Object.assign(Error('EIO'), { code: 'EIO' }); return read(f, ...x) }
+    try { assert.throws(() => B.restore(d, file, 'correct horse battery', now + 5), /could not be read/) } finally { fs.readFileSync = read }
+    assert.strictEqual(read(me, 'utf8'), good); ok('a file that can not be read for a moment is left alone'); fs.rmSync(d, { recursive: true, force: true })
+  }
+
   const d2 = tmp(); assert.throws(() => B.restore(d2, file, 'wrong password'), /did not work/); assert(!fs.existsSync(path.join(d2, 'me.json')))
   assert.throws(() => B.restore(d2, file, 'correct horse battery', now - 864e5), /date or time/); assert(!fs.existsSync(path.join(d2, 'me.json')))
   B.restore(d2, file, ' correct horse battery ', now + 5); const b = make(d2)
