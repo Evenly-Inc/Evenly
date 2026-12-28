@@ -90,7 +90,7 @@ The core is JavaScript and runs in Bare, a small engine inside both apps, away f
 A screen sends `{ id, cmd, args }` and gets `{ re: id, ok }` or `{ re: id, err }`. The commands are listed in `api.js`. From the core come:
 
 - `state`: everything the screens show, whole, each time something changed;
-- `note`: something for a notification, with a `kind`: `hello`, `answered`, `passed`, `expired`, `glance`, `message`, `photo`, `ended`, `knock`, `noroom`, `in`, `friend`, `intro`, `reach`, `restoring`;
+- `note`: something for a notification, with a `kind`: `hello`, `answered`, `passed`, `expired`, `glance`, `message`, `photo`, `ended`, `knock`, `noroom`, `in`, `friend`, `intro`, `reach`, `restoring`, `code` (a code I used does not work);
 - `error`: something went wrong inside.
 
 `init`, `sleep` and `wake` come from the shell, not from a screen. The core answers `asleep` once it has left the network.
@@ -108,6 +108,7 @@ Each line is encrypted by Hyperswarm. A message is four bytes with the length an
 | `ask` | Give me these |
 | `r` | Records |
 | `want`, `pic` | A profile photo by its hash, and here it is |
+| `code` | What became of your request: the code was used, is too old, or a yes that has to wait. Signed by whoever made the code |
 | `here` | I am the one you chat with, proven with a key only we two have |
 | `mail`, `got` | A chat message directly, and it arrived |
 | `photo`, `pgot` | A photo in a chat, and it arrived |
@@ -122,8 +123,7 @@ Every message costs a little of a budget per line, and too much rubbish ends the
 | `p` | Profile | everyone | 14 days |
 | `s` | Sheet: open chats, chats started, how first messages ended | everyone | 14 days |
 | `f` | Card: keys, name and friends | everyone | a year |
-| `v` | Invitation: who let whom in | everyone | 10 years |
-| `x` | Proof that one invitation was used twice | everyone | 10 years |
+| `v` | Invitation: who let whom in. If one number was used for two people, the earliest counts on every phone | everyone | 10 years |
 | `q` | Somebody uses a code | everyone sees who asks, only the maker of the code knows it is theirs | 14 days |
 | `h` | First message. For whom is visible, from whom is not | the receiver | 14 days |
 | `g` | A like, or a letter to become friends | the receiver | 14 days |
@@ -149,7 +149,7 @@ What is in `S`:
 | Group | Fields |
 | --- | --- |
 | Me | `v` (version, 2), `seed`, `city`, `profile`, `prefs`, `since` |
-| How I came in | `by`, `byName`, `claim`, `chain` |
+| How I came in | `by`, `byName`, `claim`, `chain`, `late` (my number went to someone else first, so I need a new invitation) |
 | People | `friends`, `invites`, `adds` (requests I made), `intros`, `grow` |
 | Chats | `chats` |
 | First messages | `sent`, `inbox`, `closes` (how they ended), `started`, `passed`, `no` |
