@@ -8,7 +8,7 @@
 const c = require('./crypto')
 // Kept on a phone. Friends and their friends come at once, however many. Only people further away wait: a new phone
 // takes a little more of them every day, so nobody has to download it all at once.
-// More makes the phone heavy: a person takes about 23 KB. Measure with sim/phone.js before raising it.
+// More makes the phone heavy: a person takes about 27 KB. Measure with sim/phone.js before raising it.
 const PEOPLE = { first: 1500, daily: 500, most: 5000 }
 const CAP = { h: 3000, m: 700, g: 700, l: 300, d: 3000, q: 300 }
 const LOT = new Set(['m', 'h', 'g', 'l']) // of these, a full phone keeps a random choice
