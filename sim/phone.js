@@ -2,7 +2,7 @@
 // node sim/phone.js 12000 5000   (people on offer, people this phone may keep, and if you want how many fakes a friend lets in; the first run makes the people. Add --jitless --no-expose-wasm before it for an engine without fast compilation, like on iOS)
 const fs = require('fs'); const os = require('os'); const path = require('path')
 const Room = require('../core/room'); const c = require('../core/crypto'); const R = require('../core/records'); const T = require('../core/trust')
-const M = +process.argv[2] || 12000; const KEEP = +process.argv[3] || 5000; const FAKES = +process.argv[4] || 0; const file = path.join(os.tmpdir(), 'evenly-people-' + M + '.jsonl')
+const M = +process.argv[2] || 12000; const KEEP = +process.argv[3] || 5000; const FAKES = +process.argv[4] || 0; const file = path.join(os.tmpdir(), 'evenly-people-2-' + M + '.jsonl')
 const t0 = Date.now() - 60 * R.DAY
 async function make () { // a network that grew by invitation, with friendships in groups
   const out = fs.createWriteStream(file); const ids = []; const kids = []; const fr = []
@@ -12,14 +12,14 @@ async function make () { // a network that grew by invitation, with friendships 
     if (i) { fr[i].add(by); fr[by].add(i); id.n = kids[by]++; id.up = by }
   }
   for (let k = 0; k < M * 3; k++) { const i = Math.floor(Math.random() * M); const g = i - i % 150; const j = Math.random() < 0.7 ? g + Math.floor(Math.random() * 150) : Math.floor(Math.random() * M); if (j < M && j !== i && fr[i].size < 40 && fr[j].size < 40) { fr[i].add(j); fr[j].add(i) } }
-  const now = Date.now(); const night = R.nightOf(now)
+  const now = Date.now()
   for (let i = 0; i < M; i++) {
     const m = ids[i]; const l = []
     // invitation dates are squeezed into the past; the slot and waiting rules are switched off for this measurement
     if (i) { const u = ids[m.up]; l.push(c.sign({ k: 'v', rm: '*', t: t0 + i, pk: u.id, keys: u.keys, by: u.by, who: m.id, kh: m.kh, n: m.n }, u)) }
     l.push(c.sign({ k: 'f', rm: '*', t: now - 1e6, pk: m.id, keys: m.keys, by: m.by, n: 'P' + i, fr: [...fr[i]].map(j => ids[j].id).sort() }, m))
     l.push(c.sign({ k: 'p', rm: '5', t: now - 1e6, pk: m.id, n: 'P' + i, age: 20 + i % 40, g: i % 2 ? 'w' : 'm', sk: i % 2 ? 'm' : 'w', want: i % 3, tags: [i % 60, (i + 7) % 60], job: 'Baker', q: 'What do you cook on Sundays?', bio: 'x'.repeat(120), ph: [c.hex(c.random())], rd: 7, w: 0 }, m))
-    l.push(c.sign({ k: 's', rm: '5', t: now - 1e6, pk: m.id, o: i % 4, st: i % 5, tk: [0, 1, 2, 3].map(d => [night - 3 + d, [0, 1, 2].map(() => c.hex(c.random(16)))]), cl: [] }, m))
+    l.push(c.sign({ k: 's', rm: '5', t: now - 1e6, pk: m.id, o: i % 4, st: i % 5, cl: [] }, m))
     if (!out.write(l.map(x => JSON.stringify(x)).join('\n') + '\n')) await new Promise(resolve => out.once('drain', resolve))
   }
   await new Promise(resolve => out.end(resolve))
@@ -62,6 +62,8 @@ async function main () {
     }
     time(() => room.sync.tidy())
   }
+  // Everyone on offer has a profile and a sheet, except the fakes. A kind of record that is refused would make the phone look lighter than it is.
+  if (!FAKES) for (const k of ['f', 'p', 's']) { const n = [...room.of(k)].length; if (n < room.sync.count * 0.95) throw Error('only ' + n + ' records "' + k + '" for ' + room.sync.count + ' people') }
   time(() => room.saveRoom()); const mem = () => { global.gc?.(); return process.memoryUsage().heapUsed / 1e6 }
   global.gc?.(); const total = busy; let s; for (let i = 0; i < 40; i++) { s = time(() => room.state()) } const p1 = process.hrtime.bigint(); for (let i = 0; i < 10; i++) room.state(); const st = Number(process.hrtime.bigint() - p1) / 1e7
   const d = room.dist(); const inside = [...room.sync.held()].filter(i => d.has(i))
