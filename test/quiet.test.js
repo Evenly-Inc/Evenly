@@ -9,9 +9,11 @@ test('the neutral look can be switched on under You, and is remembered', async t
   const page = await browser.newPage()
   page.setDefaultTimeout(5000)
   await page.route('http://evenly.test/', route => route.fulfill({ path: path.join(__dirname, '../ui/index.html') }))
-  await page.addInitScript(() => { window.EvenlyNative = { post () {} } })
+  // an Android phone: it is told the choice, so notifications can leave out who and what
+  await page.addInitScript(() => { window.told = []; window.EvenlyNative = { post () {}, plain: on => window.told.push(on) } })
   const rank = { v: 0, pos: 1 }
   const open = async () => {
+    await page.goto('about:blank') // so that the next line really opens the app again
     await page.goto('http://evenly.test/#you')
     await page.evaluate(state => window.fromCore({ ev: 'state', data: state }), {
       me: { id: 'preview', n: 'Quiet', age: 30, g: 'n', sk: 'x', want: 2, q: 'Why?', job: '', ph: [], prefs: { steps: 2 } },
@@ -30,12 +32,15 @@ test('the neutral look can be switched on under You, and is remembered', async t
   assert.ok(pink(await main()), 'the house style is what you get first')
   await quiet.check()
   assert.ok(!pink(await main()))
+  assert.deepEqual(await page.evaluate(() => window.told), [false, true])
+  await page.getByText('Notifications don’t say who or what.').waitFor()
 
   await open()
   assert.ok(await quiet.isChecked())
   assert.ok(!pink(await main()), 'still quiet after the app opens again')
   await quiet.uncheck()
   assert.ok(pink(await main()))
+  assert.deepEqual(await page.evaluate(() => window.told), [true, false])
 })
 
 // The chip on a card of someone many people are waiting for, and the tiles under Your numbers: dark words on a colour.
