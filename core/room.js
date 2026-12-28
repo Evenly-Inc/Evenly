@@ -65,12 +65,20 @@ class Room {
     this.S = this._load('me.json') || null
     if (this.S && this.S.v !== 2) { this._write('old.json', { profile: this.S.profile, city: this.S.city }); this.S = null; for (const f of ['me.json', 'room.json']) try { fs.unlinkSync(path.join(this.dir, f)) } catch {} } // version 0.1 used other keys
     this.old = this._load('old.json')
-    if (this.S) for (const id in this.S.chats) this.S.chats[id].m = this._load('chats/' + id) || []
-    if (this.S) this.me = c.identity(c.unhex(this.S.seed), this.S.by)
+    if (this.S) {
+      for (const id in this.S.chats) this.S.chats[id].m = this._load('chats/' + id) || []
+      this._cleanOnce()
+      this.me = c.identity(c.unhex(this.S.seed), this.S.by)
+    }
   }
 
   _load (f) { try { return JSON.parse(fs.readFileSync(path.join(this.dir, f), 'utf8')) } catch { return null } }
   _write (f, v) { const p = path.join(this.dir, f); fs.writeFileSync(p + '.tmp', JSON.stringify(v)); fs.renameSync(p + '.tmp', p) }
+  _saveChat (id, messages) {
+    fs.mkdirSync(path.join(this.dir, 'chats'), { recursive: true })
+    this._write('chats/' + id, messages)
+    this._saved[id] = messages.length
+  }
   // Small changes are gathered for a moment. What must not be lost is written at once.
   save (now) {
     this.sync._names = null // whom I know may have changed
@@ -79,7 +87,7 @@ class Room {
     if (!this.S) return
     this._owed = true // until all of it is written: a full disk stops halfway
     const chats = {} // messages have a file per chat, written when something was added
-    for (const id in this.S.chats) { const { m, ...x } = this.S.chats[id]; chats[id] = x; if (this._saved[id] !== m.length) { fs.mkdirSync(path.join(this.dir, 'chats'), { recursive: true }); this._write('chats/' + id, m); this._saved[id] = m.length } }
+    for (const id in this.S.chats) { const { m, ...x } = this.S.chats[id]; chats[id] = x; if (this._saved[id] !== m.length) this._saveChat(id, m) }
     this._write('me.json', { ...this.S, chats }); this._owed = false
   }
 
@@ -252,7 +260,7 @@ class Room {
   _send (con, msg) {
     const body = b4a.from(JSON.stringify(msg)); this.sync.stats.out += body.byteLength; const head = b4a.alloc(4)
     new DataView(head.buffer, head.byteOffset, 4).setUint32(0, body.byteLength)
-    try { con.stream.write(b4a.concat([head, body])) } catch {}
+    try { con.stream.write(b4a.concat([head, body])) } catch { return false }
   }
 
   _data (con, d) {
@@ -1160,15 +1168,40 @@ class Room {
   once (who, id) {
     const ch = this.S.chats[who]; const m = ch && ch.m.find(m => m.s === 't' && m.o === 1 && m.p === id); if (!m) return null
     let data = null; try { data = this.photoData(id) } catch {}
-    try { fs.unlinkSync(path.join(this.dir, 'photos', id)) } catch {}
-    m.o = 2; m.tell = 1; delete this._saved[who]; this._onceOut(who); this.save(true); this.changed(); return data
+    // Save the chat's place in me.json first. The chat file then commits the open and its pending notice together.
+    this.save(true)
+    m.o = 2
+    if (data) m.tell = 1
+    try { this._saveChat(who, ch.m) } catch (e) { m.o = 1; delete m.tell; throw e }
+
+    this._eraseOnce(id)
+    // The open is already committed. If clearing a sent notice fails, it can go again after a restart.
+    try { if (this._onceOut(who)) this.save(true) } catch {}
+    this.changed()
+    return data
+  }
+  _eraseOnce (id) {
+    if (c.isHex(id, 12)) try { fs.unlinkSync(path.join(this.dir, 'photos', id)) } catch {}
+  }
+  _cleanOnce () {
+    // A previous open may have stopped before deleting the bytes, or deletion may have failed.
+    let files; try { files = new Set(fs.readdirSync(path.join(this.dir, 'photos'))) } catch { return }
+    if (!files.size) return
+    for (const ch of Object.values(this.S.chats)) {
+      for (const m of ch.m) if (m.s === 't' && m.o === 2 && files.has(m.p)) this._eraseOnce(m.p)
+    }
   }
   shot (who) { const ch = this.S.chats[who]; if (!ch || ch.end) return; ch.shot = 1; this._onceOut(who); this.save(); this.changed() }
   _onceOut (who) {
     const con = this.direct(who); const ch = this.S.chats[who]; if (!con || !ch || ch.end) return
     const key = (i) => this._lockKey(this.keysOf(who)[0], this.me.id, i)
-    for (const m of ch.m) if (m.tell) { this._send(con, { a: 'seen', who: this.me.id, box: c.lock(key('seen'), { i: m.oi }) }); delete m.tell; delete this._saved[who] }
-    if (ch.shot) { this._send(con, { a: 'shot', who: this.me.id, box: c.lock(key('shot'), { t: this.now() }) }); delete ch.shot }
+    let sent = false
+    for (const m of ch.m) if (m.tell) {
+      if (this._send(con, { a: 'seen', who: this.me.id, box: c.lock(key('seen'), { i: m.oi }) }) === false) continue
+      delete m.tell; delete this._saved[who]; sent = true
+    }
+    if (ch.shot) { this._send(con, { a: 'shot', who: this.me.id, box: c.lock(key('shot'), { t: this.now() }) }); delete ch.shot; sent = true }
+    return sent
   }
   _onceIn (m) {
     const ch = this.S.chats[m.who]; if (!ch || ch.end || typeof m.box !== 'string' || m.box.length > 500) return
