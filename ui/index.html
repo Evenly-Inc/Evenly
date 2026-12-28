@@ -888,7 +888,7 @@ const act = {
     go(home());
   },
   async answer(i, d) {
-    await tell("answer", i);
+    if (await tell("answer", i) == "wait") return toast("Your answer is on its way. The chat opens when their phone has it.");
     toChat(d.w);
   },
   no(i) {
