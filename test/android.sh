@@ -94,7 +94,8 @@ fi
 # A backup, through the screen of Android itself, and then opened again as on a new phone.
 reach() { for _ in $(seq 1 12); do F=$(look "$1"); Y=$(echo "$F" | cut -d' ' -f2); [ -n "$F" ] && [ "$Y" -gt $((H / 8)) ] && [ "$Y" -lt $((H * 80 / 100)) ] && return; adb shell input swipe 500 $((H * 70 / 100)) 500 $((H * 40 / 100)) 400; sleep 2; done; seen; fail "not reached: $1"; }
 adb shell "rm -f /sdcard/Download/evenly-backup-*"
-tap You; reach "Make a backup"; tap "Make a backup"; tap EditText; adb shell input text correct-horse; adb shell input keyevent 61; adb shell input text correct-horse; adb shell input keyevent 61 66; sleep 6; shot 4-backup
+tap You; reach "Make a backup"; tap "Make a backup"; tap EditText; adb shell input text correct-horse; adb shell input keyevent 61; adb shell input text correct-horse; adb shell input keyevent 61; sleep 2; shot 4-backup-form
+tap "Save the file"; sleep 4; shot 4-backup # not with Enter: Android loses that key while the keyboard closes
 S=; for _ in $(seq 1 15); do for w in SAVE Save; do F=$(look $w); [ -n "$F" ] && S=1 && break 2; done; sleep 1; done; [ -n "$S" ] || fail "Android does not ask where to keep the backup"
 adb shell input tap $(echo "$F" | cut -d' ' -f1,2); sleep 6; shot 5-backup-made
 adb shell "cat /sdcard/Download/evenly-backup-*.txt" > backup.txt || fail "no backup file"
