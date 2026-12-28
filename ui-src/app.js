@@ -5,10 +5,28 @@ const WANT=['Someone to build a life with','A date','Just a chat'],HUE=['#a3164f
 /* the door to the core */
 let S=null,seq=0;const wait={};let ONCE=null; // the one photo that opens once and is being opened or is open: only it may end the protection
 const native=window.EvenlyNative?m=>window.EvenlyNative.post(m):window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.core?m=>webkit.messageHandlers.core.postMessage(m):null;
-const send=m=>{const s=JSON.stringify(m);native?native(s):fetch('/cmd',{method:'POST',body:s})};
+const send=m=>{const s=JSON.stringify(m);return native?native(s):fetch('/cmd',{method:'POST',body:s})};
 const ask=(cmd,...args)=>new Promise((y,n)=>{const id=++seq;wait[id]=[y,n];send({id,cmd,args})});
 const tell=(cmd,...args)=>ask(cmd,...args).catch(e=>toast(e.message));
-window.fromCore=m=>{if(typeof m=='string')m=JSON.parse(m);if(m.re){const w=wait[m.re];delete wait[m.re];if(w)m.err?w[1](Error(m.err)):w[0](m.ok)}else if(m.ev=='state'){const first=!S,was=S&&S.me;S=m.data;if(first||!was!=!S.me){U.ed=null;route()}else render();askNear()}else if(m.ev=='note')note(m.data);else if(m.ev=='error')console.error(m.data)};
+// The bridge echoes opaque IDs, and a reply can outlive its document. Scope
+// introduction and journal-erase replies to this document without changing other IDs.
+const introDocument=(()=>{try{return Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,'0')).join('')}catch{return null}})();
+let introSequence=0,introAbort=null;
+const introId=()=>`intro-${introDocument}-${++introSequence}`;
+const introCommand=(cmd,...args)=>new Promise((resolve,reject)=>{
+ const id=introId(),abort=()=>finish(reject,Error('No response')),timer=setTimeout(abort,15000);
+ let settled=false;
+ function finish(reply,value){
+  if(settled)return;
+  settled=true;clearTimeout(timer);delete wait[id];
+  if(introAbort===abort)introAbort=null;
+  reply(value);
+ }
+ wait[id]=[value=>finish(resolve,value),error=>finish(reject,error)];
+ if(cmd==='introduce')introAbort=abort;
+ try{const sent=send({id,cmd,args});if(!native)sent.then(r=>{if(!r.ok)abort()},abort)}catch{abort()}
+});
+window.fromCore=m=>{if(typeof m=='string')m=JSON.parse(m);if(m.re){const w=wait[m.re];delete wait[m.re];if(w)m.err?w[1](Error(m.err)):w[0](m.ok)}else if(m.ev=='state'){const first=!S,was=S&&S.me;S=m.data;if(was?.id&&was.id!==S.me?.id)introReset();if(first||!was!=!S.me){U.ed=null;route()}else render();askNear()}else if(m.ev=='note')note(m.data);else if(m.ev=='error')console.error(m.data)};
 if(!native){const e=new EventSource('/events');e.onmessage=x=>window.fromCore(x.data);e.onopen=()=>send({id:++seq,cmd:'state'})}
 window.insets=(t,b)=>{const s=document.documentElement.style;s.setProperty('--sat',t+'px');s.setProperty('--sab',b+'px')};
 
@@ -108,8 +126,8 @@ const drop=e=>{if(!drag)return;const{dx=0,on}=drag,c=$('card');drag=null;if(!on|
 D.addEventListener('dragstart',e=>e.preventDefault());D.addEventListener('pointerup',drop);D.addEventListener('pointercancel',drop);
 
 /* sheets */
-const sheet=(h,c='')=>{const d=$('dlg');d.className=c;d._h=null;put(d,h);if(!d.open)d.showModal();d.scrollTop=0},shut=()=>$('dlg').close();
-$('dlg').addEventListener('click',e=>{if(e.target==$('dlg'))shut()});$('dlg').addEventListener('close',()=>{U.bk=null;U.bkpw='';if(CROP){URL.revokeObjectURL(CROP.u);CROP=null;put($('dlg'),'')}}); // a password that was typed for a backup does not stay around
+const sheet=(h,c='')=>{const d=$('dlg');d.className=c;d._h=null;put(d,h);if(!d.open)d.showModal();d.scrollTop=0},shut=()=>{if(introView())U.introStop=true;$('dlg').close()};
+$('dlg').addEventListener('click',e=>{if(e.target==$('dlg'))shut()});$('dlg').addEventListener('close',()=>{U.bk=null;U.bkpw='';if(CROP){URL.revokeObjectURL(CROP.u);CROP=null;put($('dlg'),'')}if(U.introRunning&&!introView())U.introStop=true}); // a password that was typed for a backup does not stay around
 function match(id){const p=S.chats.find(c=>c.id==id).p;const half=x=>`<span>${esc((x.n||'?')[0])}${x.ph&&x.ph[0]?im(x.ph[0]):''}</span>`;sheet(`<div class="conf" aria-hidden="true">${calm()?'':Array.from({length:36},()=>`<i style="left:${rnd(0,100)}%;--a:${rnd(-900,900)}deg;animation-delay:${rnd(.35,1.6)}s"></i>`).join('')}</div><div class="g"><div class="duo">${half(S.me)}${half(p)}</div><h1>You like each other</h1><p>Say something to ${esc(p.n)}. They asked: “${esc(p.q||'')}”</p><button class="b w" data-do="chat" data-i="${id}">Write to ${esc(p.n)}</button><button class="link" data-do="shut">Keep looking</button></div>`,'match')}
 
 /* chats */
@@ -145,7 +163,7 @@ function friends(){const C=S.circle,on=S.chats.filter(c=>c.fr&&!c.end),wait=[...
  ${S.back&&S.back.lost.length?`<section><h2>Friends from after your backup</h2>${S.back.lost.map(k=>`<div class="req"><div class="it" style="padding:0">${av(k)}<div><h3>${esc(k.n)}</h3><p class="s">Became your friend after the backup was made</p></div></div><div class="row"><button class="b" data-do="refriend" data-i="${k.id}">Friends again</button><button class="b o" data-do="notfriend" data-i="${k.id}">No</button></div></div>`).join('')}<p class="s">The chat with them starts again.</p></section>`:''}
  ${C.knocks.length?`<section><h2>${C.knocks.length>1?'These people':'This person'} used your code</h2>${C.knocks.map(k=>`<div class="req"><div class="it" style="padding:0">${av(k)}<div><h3>${nm(k)}</h3><p class="s">${k.yes?`Gets in ${C.wait==1?'tomorrow':C.wait?`in ${C.wait} days`:'when you have a new invitation'}`:k.nw?'New on Evenly':'Already on Evenly'}</p></div></div>${k.more?'<p class="warn">Someone else tried this code too. Only let in the one you gave it to.</p>':''}${k.yes?'':`<div class="row"><button class="b" data-do="yes" data-i="${k.id}">Yes, I know them</button><button class="b o" data-do="nope" data-i="${k.id}">No</button></div>`}</div>`).join('')}<p class="s">Not sure? Call them first. Anyone can pick a name and a photo.</p></section>`:''}
  ${C.intros.length?`<section><h2>Introductions</h2>${C.intros.map(k=>`<div class="req"><div class="it" style="padding:0">${av(k)}<div><h3>${nm(k)}</h3><p class="s">${esc(k.by)} brings you together${k.ok?' and checked them':''}</p></div></div><div class="row"><button class="b" data-do="meet" data-i="${k.id}">Become friends</button><button class="b o" data-do="nomeet" data-i="${k.id}">No, thanks</button></div></div>`).join('')}</section>`:''}
- <section>${on.length?on.map(c=>li(c,c.mut?`Knows ${c.mut} of your friends`:c.via?`Met through ${esc(c.via)}`:'').replace('id="c-','id="f-')).join('')+(on.length>1?`<button class="b o" data-do="intro">Introduce two friends</button><p class="s">Friends who also know each other make your group stronger: someone known by several of you is hard to fake.</p>`:''):'<p class="s">No friends here yet.</p>'}${wait.map(w=>`<div class="it"><span class="av" style="background:var(--soft)">${esc(w[0]||'?')}</span><div><h3>${esc(w)}</h3><p class="s">Waiting until your phones meet</p></div></div>`).join('')}</section>
+ <section>${on.length?on.map(c=>li(c,c.mut?`Knows ${c.mut} of your friends`:c.via?`Met through ${esc(c.via)}`:'').replace('id="c-','id="f-')).join('')+(on.length>1?`<button class="b o" data-do="intro">Introduce friends</button><p class="s">Friends who also know each other make your group stronger: someone known by several of you is hard to fake.</p>`:''):'<p class="s">No friends here yet.</p>'}${wait.map(w=>`<div class="it"><span class="av" style="background:var(--soft)">${esc(w[0]||'?')}</span><div><h3>${esc(w)}</h3><p class="s">Waiting until your phones meet</p></div></div>`).join('')}</section>
  ${C.inside&&S.me.sk!='x'?`<section><h2>Your reach</h2><p>${n[k-1]?`${n[k-1]} ${n[k-1]==1?'person':'people'} you could meet`:'Nobody you could meet yet'} ${k>6?'in your whole circle':`within ${k} handshakes`}.</p>${reach(k)}<p class="s">A friend is 1 handshake away, their friends are 2. Every new friendship, yours or theirs, changes this by itself.</p><button class="b o" data-do="filters">Change how far you look</button></section>`:''}
  ${C.codes.length?`<section><h2>Codes nobody used yet</h2>${C.codes.map(c=>`<div class="it"><div><h3>Made ${ago(c.t)}</h3><p class="s">Works for one person, until ${new Date(c.t+864e5).toLocaleString(undefined,{weekday:'long',hour:'numeric',minute:'2-digit'})}</p></div><button class="link" data-do="reshare" data-i="${c.k}" style="color:var(--main)">Send</button><button class="link" data-do="uncode" data-i="${c.k}">Cancel</button></div>`).join('')}</section>`:''}`)}
 const ago=t=>{const d=Math.floor((Date.now()-t)/864e5);return d<1?'today':d==1?'yesterday':d+' days ago'};
@@ -229,6 +247,130 @@ const nat=n=>(window.EvenlyNative&&EvenlyNative[n])||(window.webkit&&webkit.mess
 // The app asks where to keep the file and says with saved() whether it is there. A browser just downloads it.
 const saveFile=(name,text)=>new Promise(y=>{window.saved=ok=>{window.saved=()=>{};y(!!ok)};if(window.EvenlyNative&&EvenlyNative.save)return EvenlyNative.save(name,text);if(nat('save'))return webkit.messageHandlers.save.postMessage(JSON.stringify({name,text}));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=name;a.click();window.saved(true)});
 const bkErr=m=>{const e=$('bkerr');if(e){e.textContent=m;e.hidden=!m}};
+
+/* independent pairwise introductions */
+const INTRO_KEY='evenly-introductions-v1';
+// Both bundled shells own one file WebView: Android's activity is singleTask and
+// iOS creates one Screen. The browser preview shares its journal across tabs.
+const introSingleView=!!native&&location.protocol==='file:';
+const introCanLock=()=>introSingleView||!!navigator.locks?.request;
+const introWithLock=(work,wait=false)=>introSingleView?work():navigator.locks.request(INTRO_KEY,{ifAvailable:!wait},lock=>lock?work():false);
+const introFriends=()=>S.chats.filter(c=>c.fr&&!c.end&&c.id!==S.me.id);
+const introName=id=>esc(S.chats.find(c=>c.id===id)?.p.n||'Former friend');
+function introReset(){
+ U.introStop=true;U.introBatch=null;U.introStored=null;U.introError='';introAbort?.();
+}
+function introRead(owner){
+ try{
+  const raw=localStorage.getItem(INTRO_KEY);
+  if(raw===null)return {raw,batch:null};
+  const data=JSON.parse(raw);
+  if(typeof data?.owner==='string'&&data.owner!==owner)return {raw,batch:null};
+  const batch=Intro.recover(data,owner);
+  if(batch)return {raw,batch};
+ }catch{}
+ throw Error('Could not read your introduction progress on this device.');
+}
+function introShow({raw,batch}){
+ U.introStored=raw;U.introBatch=batch;U.introError='';
+ if(batch&&!Intro.complete(batch))introResults();else introPick();
+}
+const introView=()=> $('dlg').open&&$('dlg').classList.contains('intro-batch');
+$('dlg').addEventListener('cancel',()=>{if(introView())U.introStop=true});
+window.addEventListener('pagehide',()=>{U.introStop=true;introAbort?.()});
+function introPick(){
+ U.two=[];
+ sheet(`<div class="g"><h2>Who should meet?</h2><p>Choose two or more friends. If two people don’t know each other yet, they both get your introduction and decide for themselves.</p><div class="opts v">${introFriends().map(c=>`<button data-two="${esc(c.id)}" aria-pressed="false">${esc(c.p.n)}</button>`).join('')}</div><p id="intro-count" role="status" class="s">0 friends selected · 0 introductions</p><p class="s">If you introduce the same people again, they may get another request.</p><button class="b w" id="ing" data-do="doint" disabled>Introduce them</button><button class="link" data-do="shut">Cancel</button></div>`,'intro-select');
+}
+function introSelect(id){
+ if(U.two.includes(id))U.two=U.two.filter(x=>x!==id);else if(U.two.length*(U.two.length+1)/2<=Intro.MAX_PAIRS)U.two.push(id);else return toast('Too many introductions to track on this device. Choose fewer friends.');
+ const n=U.two.length,k=n*(n-1)/2;
+ $('dlg').querySelectorAll('button[data-two]').forEach(x=>{x.setAttribute('aria-pressed',U.two.includes(x.dataset.two));x.disabled=n*(n+1)/2>Intro.MAX_PAIRS&&!U.two.includes(x.dataset.two)});
+ $('intro-count').textContent=n+' '+(n===1?'friend':'friends')+' selected · '+k+' '+(k===1?'introduction':'introductions')+(n*(n+1)/2>Intro.MAX_PAIRS?' Choose fewer friends to stay within this device’s storage.':'');
+ $('ing').disabled=n<2;
+}
+function introUpdate(){
+ if(!introView()||!U.introBatch)return;
+ const batch=U.introBatch,c=Intro.counts(batch);
+ $('intro-progress').textContent=[c.queued+' '+(c.queued===1?'introduction':'introductions')+' requested',c.unknown&&c.unknown+' not confirmed',(c.pending+c.sending)>0&&(c.pending+c.sending)+' left'].filter(Boolean).join(' · ');
+ $('intro-problem').innerHTML=batch.pairs.filter(p=>p.status==='unknown').map(p=>`<p class="s">${introName(p.a)} + ${introName(p.b)}: not confirmed; not sent again</p>`).join('');
+ $('intro-error').textContent=U.introError||'';
+ $('intro-stop').hidden=!U.introRunning;$('intro-more').hidden=U.introRunning||!c.pending;$('intro-new').hidden=U.introRunning;
+ $('intro-close').textContent=U.introRunning?'Close (stop after current request)':'Done';
+}
+function introResults(){
+ sheet('<div class="g"><h2>Separate introductions</h2><p>If two people don’t know each other yet, they get your introduction. They become friends if both agree. You can stop at any time. Unconfirmed requests are not sent again automatically.</p><p id="intro-progress" role="status"></p><div id="intro-problem"></div><p class="warn" id="intro-error" role="status"></p><button class="b o w" id="intro-stop" data-do="introstop">Stop after current request</button><button class="b w" id="intro-more" data-do="introcontinue">Continue with remaining pairs</button><button class="b o w" id="intro-new" data-do="intropick">New selection</button><button class="link" id="intro-close" data-do="shut">Done</button></div>','intro-batch');
+ introUpdate();
+}
+async function introRun(pairs){
+ if(U.introRunning)return;
+ if(!introDocument||!introCanLock())return toast('This screen can’t safely share introduction progress.');
+ const owner=S.me.id,expected=U.introStored,view=pairs?'intro-select':'intro-batch';
+ let batch,stored;
+ U.introRunning=true;U.introStop=false;U.introError='';introUpdate();
+ try{
+  const ran=await introWithLock(async()=>{
+   if(U.introStop||S?.me?.id!==owner||!$('dlg').open||!$('dlg').classList.contains(view))return true;
+   const fresh=introRead(owner);
+   if(fresh.raw!==expected){
+    introShow(fresh);toast('Introduction progress changed. Check it before continuing.');return true;
+   }
+   batch=pairs?{v:1,owner,round:introId(),pairs}:fresh.batch;
+   if(!batch||Intro.complete(batch)){introShow(fresh);return true}
+   if(!batch.round)batch.round=introId();
+   U.introBatch=batch;stored=fresh.raw;
+   const check=()=>{
+    if(S?.me?.id!==owner||U.introBatch!==batch||localStorage.getItem(INTRO_KEY)!==stored)throw Error('Introduction progress changed');
+   };
+   const save=()=>{
+    check();const next=JSON.stringify(batch);localStorage.setItem(INTRO_KEY,next);stored=next;U.introStored=next;
+   };
+   save();introResults();
+   await Intro.run(batch,{save,request:(a,b)=>introCommand('introduce',a,b),continue:()=>!U.introStop&&introView()&&S?.me?.id===owner,update:introUpdate});
+   if(Intro.complete(batch)){check();localStorage.removeItem(INTRO_KEY);U.introStored=null}
+   return true;
+  });
+  if(!ran)toast('Introductions are running in another tab. Try again when they stop.');
+ }catch(e){
+  if(S?.me?.id===owner){
+   if(!batch)toast(e.message);
+   else{
+    try{const fresh=introRead(owner);U.introStored=fresh.raw;U.introBatch=fresh.batch||batch}catch{}
+    U.introError='Could not save introduction progress on this device. Sending stopped.';
+    toast(U.introError);
+   }
+  }
+ }finally{U.introRunning=false;introUpdate()}
+}
+async function eraseAccount(){
+ const owner=S.me.id,wait=U.introRunning;
+ U.introStop=true;introAbort?.();
+ const erase=async()=>{
+  if(S?.me?.id!==owner)return true;
+  let journal,round;
+  try{
+   const raw=localStorage.getItem(INTRO_KEY),data=JSON.parse(raw);
+   if(data?.owner===owner){journal=raw;round=data.round}
+  }catch{}
+  Object.assign(U,{sure:0,cur:null,draft:{},area:null,city:null,find:'',gone:{},undo:[],pics:{},top:null,step:-1});keep();
+  try{
+   if(introDocument)await introCommand('erase');else await ask('erase');
+   if(journal&&!S?.me){
+    // Progress can advance in another view while erase is in flight. Remove only
+    // the erased account's original round, and recheck the value before removal.
+    try{
+     const raw=localStorage.getItem(INTRO_KEY),data=JSON.parse(raw);
+     const sameRound=typeof round==='string'&&data?.owner===owner&&data.round===round;
+     if((raw===journal||sameRound)&&localStorage.getItem(INTRO_KEY)===raw)localStorage.removeItem(INTRO_KEY);
+    }catch{}
+   }
+  }catch(e){toast(e.message)}
+  return true;
+ };
+ if(!introCanLock()||!introDocument)return erase();
+ try{if(!await introWithLock(erase,wait))toast('Stop introductions in the other tab before erasing this account.')}
+ catch{toast('Could not check introduction progress. Try erasing again.')}
+}
 const act={shut,
  bk(){sheet(`<div class="g"><h2>Make a backup</h2><p>A file with your profile, your friends and your chats up to today. The photos in your chats are not in it. Choose a password for it.</p><p class="warn">Nobody can get this password back for you. There is no company that can reset it. Write it down.</p><label>Password, at least 8 characters<input id="bk1" type="password" autocomplete="new-password"></label><label>The same password again<input id="bk2" type="password" autocomplete="new-password"></label><p class="warn" id="bkerr" hidden></p><button class="b w" data-do="bkmake">Save the file</button><p class="s">Keep the file somewhere else than on this phone, and make a new one now and then. What happens after today is not in it.</p><button class="link" data-do="shut">Not now</button></div>`)},
  async bkmake(){const a=$('bk1').value,b=$('bk2').value;if(a!==b)return bkErr('The two passwords are not the same.');bkErr('');try{const t=await ask('backup',a);if(!await saveFile('evenly-backup-'+new Date().toISOString().slice(0,10)+'.txt',t))return bkErr('The file was not saved. Try again.');shut();toast('Backup made. Keep the file and the password safe.')}catch(e){bkErr(e.message)}},
@@ -279,12 +421,20 @@ near(){if($('dlg').open)shut();EvenlyNative.askNear()},notices(){EvenlyNative.no
  async paste(){if(window.EvenlyNative&&EvenlyNative.paste)return window.pasted(EvenlyNative.paste());if(window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.paste)return webkit.messageHandlers.paste.postMessage('');try{window.pasted(await navigator.clipboard.readText())}catch{toast('Hold your finger on the box and choose Paste.')}},
  async useit(){const t=$('ec').value,a=S.circle.late||S.circle.alone&&!S.chats.some(c=>c.fr),m=await look();if(m)return toast(m);try{await ask(a?'rejoin':'addFriend',t);shut();toast(a?'Joining. Ask your friend to open Evenly.':'Almost done. It’s complete once your phones meet.')}catch(e){toast(e.message)}},
  meet(i){tell('meet',i);toast('It’s complete once they agree too.')},nomeet(i){tell('nomeet',i)},
- intro(){U.two=[];sheet(`<div class="g"><h2>Who should meet?</h2><p>Choose two friends. If they don’t know each other yet, both get your introduction and decide for themselves.</p><div class="opts v">${S.chats.filter(c=>c.fr&&!c.end).map(c=>`<button data-two="${c.id}" aria-pressed="false">${esc(c.p.n)}</button>`).join('')}</div><button class="b w" id="ing" data-do="doint" disabled>Introduce them</button><button class="link" data-do="shut">Cancel</button></div>`)},
- async doint(){const[a,b]=U.two;shut();try{await ask('introduce',a,b);toast('If they don’t know each other yet, they now get your introduction.')}catch(e){toast(e.message)}},
+ intro(){if(U.introRunning){if(U.introBatch)introResults();return}try{introShow(introRead(S.me.id))}catch(e){toast(e.message)}},
+ intropick(){if(!U.introRunning)introPick()},
+ introstop(){U.introStop=true;toast('Stopping after the current request.')},
+ introcontinue(){if(!U.introRunning)introRun()},
+ doint(){
+  if(U.introRunning||!$('dlg').classList.contains('intro-select'))return;
+  const friends=new Set(introFriends().map(c=>c.id));
+  if(U.two.some(id=>!friends.has(id)))return toast('Your friends changed. Choose again.');
+  try{introRun(Intro.plan(U.two))}catch(e){toast(e.message)}
+ },
  older(){tell('more',U.cur)},unphoto(i){tell('unphoto',U.cur,i)},yes(i){tell('accept',i)},nope(i){tell('refuse',i);toast('They stay out. You can undo this under You.')},unblock(i){delete U.gone[i];tell('unblock',i);toast('Unblocked')},
  async check(i,_,why){const n=esc(person(i).n),fr=S.chats.some(c=>c.id==i&&c.fr);let d;try{d=await ask('digits',i)}catch(e){return toast(e.message)}sheet(`<div class="g"><h2>${fr?`Is it really ${n}?`:`Is anybody between you and ${n}?`}</h2>${why?`<p><b>${esc(why)}</b></p>`:''}<p>${fr?`Meet or call ${n}, and read`:`Meet ${n}, or call with your cameras on. Then read`} these numbers to each other. Don’t send them in a message.</p><div class="dg">${d.match(/.{4}/g).map(x=>`<b>${x}</b>`).join('')}</div><p class="s">${n} finds the same numbers in your chat, under More. ${fr?'If they match and you recognise the voice or face, nobody is in between.':'If they match, nobody reads along or changes what you write. It doesn’t tell you whether someone is honest about who they are.'}</p><button class="b w" data-do="same" data-i="${i}">They match</button><button class="b o w" data-do="diff" data-i="${i}">They don’t match</button><button class="link" data-do="shut">Later</button></div>`)},
  async same(i){shut();try{await ask('checked',i,true)}catch(e){const c=S.chats.find(c=>c.id==i);return c&&!c.end?act.check(i,0,e.message):toast('This chat has ended.')}toast('Checked')},diff(i){const fr=S.chats.some(c=>c.id==i&&c.fr);shut();go(fr?'friends':'chats');tell('checked',i,false);toast(fr?'Blocked. Someone may have used your code. Give your friend a new one, in person.':'Blocked. Someone may have read along. Don’t trust what was written in this chat.')},
- nocode(){U.solo=1;U.step=0;render()}, sure(){U.sure=1;render()},unsure(){U.sure=0;render()},async erase(){Object.assign(U,{sure:0,cur:null,draft:{},area:null,city:null,find:'',gone:{},undo:[],pics:{},top:null,step:-1});keep();await tell('erase')}};
+ nocode(){U.solo=1;U.step=0;render()}, sure(){U.sure=1;render()},unsure(){U.sure=0;render()},erase:eraseAccount};
 const jpeg=(c,cap)=>{let q=.84,d;do{d=c.toDataURL('image/jpeg',q);q-=.1}while(d.length>cap&&q>.1);return d};
 /* a profile photo is 4:5: you choose which part, by sliding it and zooming (two fingers, the wheel, the slider or the keys) */
 let CROP=null;
@@ -302,7 +452,7 @@ function crop(i,u){const W=i.width,H=i.height,r=4/5,w0=Math.min(W,H*r),z0=w0/Mat
  f.onkeydown=e=>{const s=f.clientWidth/12,k={ArrowLeft:[s,0],ArrowRight:[-s,0],ArrowUp:[0,s],ArrowDown:[0,-s]}[e.key];if(k)move(...k);else if(e.key=='+'||e.key=='=')zoom(z*1.15);else if(e.key=='-')zoom(z/1.15);else return;e.preventDefault()}}
 const reachText=()=>{const k=+$('st').value,n=S.within[k-1];$('fl').textContent=(k>6?'Everyone in your circle':k==2?'Friends of friends':`Up to ${k} handshakes away`)+`: ${n} ${n==1?'person':'people'} right now`};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset,E=U.ed;
- if(d.do)act[d.do](d.i,d);else if(d.two){U.two=U.two.includes(d.two)?U.two.filter(x=>x!=d.two):[...U.two,d.two].slice(-2);b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',U.two.includes(x.dataset.two)));$('ing').disabled=U.two.length<2}else if(d.icon){U.icon={...U.icon,[d.w]:d.icon};keep();EvenlyNative.icon(d.w,d.icon);render()}else if(d.set=='fsk'){U.fsk=d.v;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x==b))}else if(d.set){E[d.set]=d.set=='want'?+d.v:d.v;render()}
+ if(d.do)act[d.do](d.i,d);else if(d.two){introSelect(d.two)}else if(d.icon){U.icon={...U.icon,[d.w]:d.icon};keep();EvenlyNative.icon(d.w,d.icon);render()}else if(d.set=='fsk'){U.fsk=d.v;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x==b))}else if(d.set){E[d.set]=d.set=='want'?+d.v:d.v;render()}
  else if(d.tag){const t=+d.tag;if(E.tags.includes(t))E.tags=E.tags.filter(x=>x!=t);else E.tags=[...E.tags,t];render()}
  else if(d.city){const h=cities.H[+d.city];U.city={id:h[0],name:h[1]};U.find=d.l;if($('dlg').open)return act.mvs();$('join')._h=null;$('town').value=d.l;render()}});
 document.addEventListener('input',e=>{const t=e.target;if(t.id=='hi')U.draft['h'+U.top]=t.value;else if(t.id=='ci')U.draft['c'+U.cur]=t.value;else if(t.dataset.in){U.ed[t.dataset.in]=t.value;return}else if(t.id=='code'){U.code=t.value;look();return}else if(t.id=='ec'){look();return}else if(t.id=='st')return reachText();else if(t.id=='town'){U.find=t.value;U.city=null;if($('mvgo'))$('mvgo').disabled=true;list();return}else return;keep()});
