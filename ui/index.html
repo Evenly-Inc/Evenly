@@ -46,6 +46,8 @@ section{display:grid;gap:12px;padding-top:28px}
 .warn{background:#ffe1e4;color:#7a1020;border-radius:16px;padding:12px 14px}
 /* sheets */
 dialog{border:0;padding:22px 20px calc(24px + var(--sab));margin:auto auto 0;width:100%;max-width:560px;max-height:90%;border-radius:28px 28px 0 0;background:var(--bg);color:var(--ink);overflow-y:auto}dialog::backdrop{background:rgba(42,13,31,.6)}
+/* a photo before it goes: the photo gives way, so the choices and Send are always in sight */
+dialog.pic[open]{display:flex;flex-direction:column;max-height:94%}#pf{display:flex;flex-direction:column;min-height:0}#pf>*{flex:none}#pf>img{flex:0 1 auto;min-height:90px;max-width:100%;align-self:center;object-fit:contain;border-radius:18px}#pf .opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}#pf .opts button{padding:9px 2px;font-size:16px;white-space:nowrap}#ph{min-height:4.5em}
 /* a match: my half and your half make the heart */
 dialog.match{max-width:none;max-height:none;width:100%;height:100%;margin:0;border-radius:0;background:var(--cherry);color:#fff;display:grid;align-content:center;justify-items:center;overflow-x:hidden;padding-top:calc(22px + var(--sat))}dialog.match:not([open]){display:none}.match .g{width:100%;max-width:400px;text-align:center;position:relative;z-index:1}.match h1{font-size:50px;line-height:.98;letter-spacing:-1.4px}.match p{font-size:18px}.match .b{background:#fff;color:var(--cherry)}.match .link{color:#fff}.match :focus-visible{outline-color:#fff}
 .duo{width:280px;height:260px;margin:0 auto 14px;position:relative}.duo>span{position:absolute;top:0;width:136px;height:260px;display:grid;place-content:center;overflow:hidden;font:800 70px var(--head);background:var(--night)}.duo>span+span{background:var(--tang);color:var(--night)}.duo img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}.duo>:first-child{left:0;clip-path:path('M136 260C70 208 0 150 0 78A76 76 0 0 1 136 36Z');animation:inl .7s cubic-bezier(.2,1.5,.4,1) both}.duo>:last-child{right:0;clip-path:path('M0 260C66 208 136 150 136 78A76 76 0 0 0 0 36Z');animation:inr .7s cubic-bezier(.2,1.5,.4,1) both}
@@ -406,6 +408,10 @@ $("dlg").addEventListener("click", (e) => {
 $("dlg").addEventListener("close", () => {
   U.bk = null;
   U.bkpw = "";
+  if (U.photo && !$("dlg").open) {
+    U.photo = null;
+    put($("dlg"), "");
+  }
   if (CROP) {
     URL.revokeObjectURL(CROP.u);
     CROP = null;
@@ -460,9 +466,22 @@ function chat() {
   log._gap = c.gap;
   const first = `[data-message="${c.more}"]`;
   const oldTop = !follow && c.m.length ? (_a = log.querySelector(first)) == null ? void 0 : _a.offsetTop : void 0;
-  put(log, (c.more ? `<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>` : "") + c.m.map((m, i) => `<p data-message="${c.more + i}" class="${m.s}${m.wait ? " wait" : ""}">${m.p ? onceOr(m) : esc(m.m)}</p>${m.wait && m.p && !m.out ? `<p class="n mine">Not sent yet. ${m.old ? `A photo that opens once only goes to the newest Evenly, and ${esc(c.p.n)} has an older one.` : `It goes when ${esc(c.p.n)} is online.`} <button class="link" data-do="unphoto" data-i="${m.p}">Cancel this photo</button></p>` : ""}`).join("") + (c.m.some((m) => m.wait && (!m.p || m.out)) ? '<p class="n">Faded messages are still on their way.</p>' : "") + (c.gap ? '<p class="n">An earlier message from them is still on its way.</p>' : "") + (U.photo && U.photo.who == c.id && !c.end ? `<p class="n">Your photo is ready.<span style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:6px 0"><button class="link" data-do="sendpic">Send it</button><button class="link" data-do="sendonce">Send to open once</button><button class="link" data-do="sendonce" data-i="3">Once, for 3 seconds</button><button class="link" data-do="sendonce" data-i="10">Once, for 10 seconds</button><button class="link" data-do="nopic">Don’t send</button></span>Once means: ${esc(c.p.n)} can open it one time, and then it is gone from both phones. Someone can still take a picture of their screen with another phone.</p>` : ""));
+  put(log, (c.more ? `<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>` : "") + c.m.map((m, i) => `<p data-message="${c.more + i}" class="${m.s}${m.wait ? " wait" : ""}">${m.p ? onceOr(m) : esc(m.m)}</p>${m.wait && m.p && !m.out ? `<p class="n mine">Not sent yet. ${m.old ? `A photo that opens once only goes to the newest Evenly, and ${esc(c.p.n)} has an older one.` : `It goes when ${esc(c.p.n)} is online.`} <button class="link" data-do="unphoto" data-i="${m.p}">Cancel this photo</button></p>` : ""}`).join("") + (c.m.some((m) => m.wait && (!m.p || m.out)) ? '<p class="n">Faded messages are still on their way.</p>' : "") + (c.gap ? '<p class="n">An earlier message from them is still on its way.</p>' : ""));
   if (follow) log.scrollTop = log.scrollHeight;
   else if (oldTop !== void 0) log.scrollTop = scroll + log.querySelector(first).offsetTop - oldTop;
+}
+const HOW = [[0, "Normal"], [1, "Once"], [3, "3 sec"], [10, "10 sec"]];
+function showPic(who, d) {
+  const c = S.chats.find((c2) => c2.id == who);
+  if (!c || c.end || U.tab != "chat" || U.cur != who) return;
+  U.photo = { who, d, n: c.p.n, how: 0 };
+  sheet(`<form class="g" id="pf"><h2>Send this photo to ${esc(c.p.n)}?</h2><img alt="The photo you chose" src="${d}"><div class="opts" role="group" aria-label="How long can they see it?">${HOW.map(([k, t]) => `<button type="button" data-do="howpic" data-i="${k}">${t}</button>`).join("")}</div><p class="s" id="ph" aria-live="polite"></p><div class="row"><button type="button" class="b o" data-do="shut">Don’t send</button><button class="b" style="flex:1">Send</button></div></form>`, "pic");
+  howPic();
+}
+function howPic() {
+  const p = U.photo, n = esc(p.n);
+  document.querySelectorAll("#pf [data-do=howpic]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.i == p.how));
+  $("ph").innerHTML = p.how ? `${n} can open it one time${p.how > 1 ? `, for ${p.how} seconds` : ""}. Then it is gone from both phones. Someone can still take a picture of their screen with another phone.` : `It stays in the chat, for you and ${n}.`;
 }
 function friends() {
   const C = S.circle, on = S.chats.filter((c) => c.fr && !c.end), wait2 = [.../* @__PURE__ */ new Set([...C.adds, ...C.waiting])], n = S.within, k = S.me.prefs.steps;
@@ -932,21 +951,18 @@ const act = {
     U.pick = "chat";
     $("cam").click();
   },
+  howpic(i) {
+    U.photo.how = +i;
+    howPic();
+  },
   sendpic() {
     const p = U.photo;
+    if (!p) return;
     U.photo = null;
-    if (p) tell("photo", p.who, p.d);
-    render();
-  },
-  sendonce(i) {
-    const p = U.photo;
-    U.photo = null;
-    if (p) tell("photo", p.who, p.d, +i || true);
-    render();
-  },
-  nopic() {
-    U.photo = null;
-    render();
+    shut();
+    put($("dlg"), "");
+    if (!S.chats.some((c) => c.id == p.who && !c.end)) return toast("This chat has ended.");
+    tell("photo", p.who, p.d, ...p.how ? [p.how == 1 ? true : p.how] : []);
   },
   once(i, d0) {
     if (ONCE) return;
@@ -1417,8 +1433,7 @@ document.addEventListener("change", (e) => {
       c.height = H * k;
       g.drawImage(i, 0, 0, c.width, c.height);
       URL.revokeObjectURL(u);
-      U.photo = { who, d: jpeg(c, 38e4) };
-      render();
+      showPic(who, jpeg(c, 38e4));
     };
     i.onerror = () => {
       picked();
@@ -1429,6 +1444,7 @@ document.addEventListener("change", (e) => {
 });
 document.addEventListener("submit", (e) => {
   e.preventDefault();
+  if (e.target.id == "pf") return act.sendpic();
   const t = $("ci").value.trim();
   if (!t) return;
   delete U.draft["c" + U.cur];
