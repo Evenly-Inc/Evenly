@@ -72,12 +72,24 @@ async function main () {
     assert.equal(await friendRow(b, C).count(), 0)
     assert.equal(await friendRow(c, B).count(), 0)
 
-    console.log('peer journey: host introduces two friends')
-    await a.getByRole('button', { name: 'Introduce two friends' }).click()
     const dialog = a.locator('#dlg')
-    await dialog.getByRole('button', { name: 'Birch QA', exact: true }).click()
-    await dialog.getByRole('button', { name: 'Cedar QA', exact: true }).click()
-    await dialog.getByRole('button', { name: 'Introduce them', exact: true }).click()
+    const introduce = async () => {
+      await a.getByRole('button', { name: 'Introduce friends', exact: true }).click()
+      await dialog.getByRole('button', { name: 'Birch QA', exact: true }).click()
+      await dialog.getByRole('button', { name: 'Cedar QA', exact: true }).click()
+      // The Friends list can reorder by chat activity. Compare the selection's copy
+      // and selected names separately from that order, and compare the full result.
+      const selected = await dialog.locator('button[aria-pressed="true"]').allTextContents()
+      assert.deepEqual(selected.sort(), ['Birch QA', 'Cedar QA'])
+      const before = await dialog.locator('h2, p').allTextContents()
+      await dialog.getByRole('button', { name: 'Introduce them', exact: true }).click()
+      await visible(dialog.getByText('1 introduction requested', { exact: true }))
+      const after = await dialog.innerText()
+      await dialog.getByRole('button', { name: 'Done', exact: true }).click()
+      return { before, after }
+    }
+    console.log('peer journey: host introduces two friends')
+    const first = await introduce()
     await visible(introRow(b, C).getByRole('button', { name: 'Become friends' }))
     await visible(introRow(c, B).getByRole('button', { name: 'Become friends' }))
 
@@ -101,6 +113,18 @@ async function main () {
     await until('both friendships complete', () => chat(birch, C) && chat(cedar, B))
     await visible(friendRow(b, C))
     await visible(friendRow(c, B))
+
+    // Resubmitting the exact pair after mutual consent produces the same host
+    // dialogue. Both recipient cores ignore the repeated introduction.
+    const nextMail = [B, C].map(id => host.room.S.chats[id].out)
+    assert.deepEqual(await introduce(), first)
+    await until('repeat introduction delivered', () => [B, C].every((id, i) => {
+      const ch = host.room.S.chats[id]
+      return ch.out > nextMail[i] && !Object.keys(ch.box).length
+    }))
+    assert.equal(await introRow(b, C).count(), 0)
+    assert.equal(await introRow(c, B).count(), 0)
+    console.log('peer journey: identical host result for the same pair before and after mutual consent')
 
     console.log('peer journey: new message and read indicators')
     // Clear Cedar's initial friendship unread marker by opening and leaving the chat.
