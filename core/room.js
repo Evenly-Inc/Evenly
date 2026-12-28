@@ -1224,7 +1224,7 @@ class Room {
       if (ch.end) return
       // The words above a reply come from my own copy of that message. So nobody can put words there that were never written.
       const x = b.re && typeof b.re === 'object' ? this._meant(ch, b.re) : null
-      ch.m.push({ s: 't', m: b.m.slice(0, 5000), t, ...(b.re && typeof b.re === 'object' ? { q: x ? quote(x) : { s: b.re.by ? 't' : 'm' } } : {}) }); ch.un = (ch.un || 0) + 1; delete ch.rn; this.note('message', who)
+      ch.m.push({ s: 't', m: b.m.slice(0, 5000), t, ...(b.re && typeof b.re === 'object' ? { q: x ? quote(x) : { s: b.re.by ? 't' : 'm' } } : {}) }); ch.un = (ch.un || 0) + 1; this._newer(who); this.note('message', who)
     }
     this.changed()
   }
@@ -1261,12 +1261,16 @@ class Room {
   _reacted (who, b) {
     const ch = this.S.chats[who]; const x = !ch.end && b.re && typeof b.re === 'object' && this._meant(ch, b.re); if (!x || (b.e && !isEmoji(b.e))) return
     this._mark(who, x, 't', b.e || ''); if (x.s !== 'm') return
-    // nr: when a reaction came that I have not seen yet, kept with its own message. rn: the newest of those, for the list of chats.
-    if (b.e) { x.nr = this.now(); if (!ch.rn) ch.un = (ch.un || 0) + 1; ch.rn = b.e; return this.note('reacted', who, { e: b.e }) }
-    delete x.nr; if (!ch.rn) return
-    let last = null; for (const y of ch.m) if (y.nr && (!last || y.nr >= last.nr)) last = y
-    if (last) ch.rn = last.r.t; else { delete ch.rn; ch.un = Math.max(0, (ch.un || 0) - 1) }
+    // nr: this reaction is not seen yet, kept with its own message. It is the time it came, or 1 when a message came after it.
+    // All of those together count as one in un. rn is only what the list of chats shows: the newest one that nothing came after.
+    const any = () => ch.m.some(y => y.nr); const had = any()
+    if (b.e) x.nr = this.now(); else delete x.nr
+    ch.un = Math.max(0, (ch.un || 0) + any() - had)
+    let last = null; for (const y of ch.m) if (y.nr > 1 && (!last || y.nr >= last.nr)) last = y
+    if (b.e) ch.rn = b.e; else if (last) ch.rn = last.r.t; else delete ch.rn
+    if (b.e) this.note('reacted', who, { e: b.e })
   }
+  _newer (who) { const ch = this.S.chats[who]; delete ch.rn; for (const x of ch.m) if (x.nr) { x.nr = 1; delete this._saved[who] } } // something came after the reactions, so the list shows that
   wrap (who) { const ch = this.S.chats[who]; if (!ch || ch.end) return; if (this.S.friends[who]) return this.unfriend(who); ch.end = 1; ch.m.push({ s: 'n', m: 'You ended this chat.' }); this.publishSheet(); this.changed(); this.save(); for (const w in this.S.glances) this._checkGlance(w); return this._mailOut(who, { k: 'end' }) }
 
   // Photos never enter the shared storage. They go straight from one phone to the other.
@@ -1311,7 +1315,7 @@ class Room {
     if (!had) {
       // It only counts, and is only confirmed, when the photo and its place in the chat are really on this phone. If writing fails, nothing stays and the sender tries again.
       let row = null; try { row = { s: 't', p: this._keepPhoto(b.p), t: this.now(), ...(i ? { oi: i } : {}), ...(b.o && i ? { o: 1, ...(b.s > 1 && b.s <= 60 ? { sec: Math.round(b.s) } : {}) } : {}) }; ch.m.push(row); ch.un = (ch.un || 0) + 1; this.save(true) } catch (e) { if (row) { const at = ch.m.indexOf(row); if (at >= 0) { ch.m.splice(at, 1); ch.un = Math.max(0, ch.un - 1) } delete this._saved[m.who]; try { fs.unlinkSync(path.join(this.dir, 'photos', row.p)) } catch {} } return }
-      this.note('photo', m.who); this.changed()
+      this._newer(m.who); this.save(); this.note('photo', m.who); this.changed()
     } else if (!this._hasPhoto(had)) { // the row is here but the photo is not: put the photo back under the same row, and confirm only when that is written
       try { fs.mkdirSync(path.join(this.dir, 'photos'), { recursive: true }); this._put('photos/' + had.p, b.p); delete this._saved[m.who]; this.save(true) } catch { return }
       this.changed()
@@ -1374,7 +1378,7 @@ class Room {
   _onceIn (m) {
     const ch = this.S.chats[m.who]; if (!ch || ch.end || typeof m.box !== 'string' || m.box.length > 500) return
     let b = null; for (const k of this.keysOf(m.who)) b = b || c.unlock(this._lockKey(k, m.who, m.a), m.box); if (!b) return
-    if (m.a === 'seen') { const x = ch.m.find(x => x.s === 'm' && x.o === 1 && x.p === b.i); if (!x) return; x.o = 2; delete x.w; delete x.out; try { fs.unlinkSync(path.join(this.dir, 'photos', x.p)) } catch {} /* opened, so it certainly arrived */ } else { if (ch.m.at(-1)?.shot) return; ch.m.push({ s: 'n', shot: 1, m: this.name(m.who) + ' took a screenshot while a photo that opens once was open.', t: this.now() }); ch.un = (ch.un || 0) + 1 }
+    if (m.a === 'seen') { const x = ch.m.find(x => x.s === 'm' && x.o === 1 && x.p === b.i); if (!x) return; x.o = 2; delete x.w; delete x.out; try { fs.unlinkSync(path.join(this.dir, 'photos', x.p)) } catch {} /* opened, so it certainly arrived */ } else { if (ch.m.at(-1)?.shot) return; ch.m.push({ s: 'n', shot: 1, m: this.name(m.who) + ' took a screenshot while a photo that opens once was open.', t: this.now() }); ch.un = (ch.un || 0) + 1; this._newer(m.who) }
     delete this._saved[m.who]; this.save(); this.changed()
   }
 

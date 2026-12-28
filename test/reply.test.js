@@ -38,6 +38,12 @@ async function main () {
   Max.save(true); assert(make(Max.dir).S.chats[A].m[1].nr); Max.read(A); assert.deepStrictEqual(seen(), [0, undefined]); Max.save(true); assert(!make(Max.dir).S.chats[A].m.some(x => x.nr))
   await put(second, '😂'); await put(second, '😂'); assert.deepStrictEqual(seen(), [0, undefined]); assert.deepStrictEqual(m()[1].r, { t: '❤️' }) // the first was seen already
   await put(first, '❤️'); assert.deepStrictEqual(seen(), [0, undefined])
+  // A message in between: the list shows the message, and the count stays one for the message and one for all new reactions together.
+  const text = () => pass(Anna, Max, () => Anna.say(M, 'And?')); await put(first, '❤️'); await text(); assert.deepStrictEqual(seen(), [2, undefined]); await put(first, '❤️'); assert.deepStrictEqual(seen(), [1, undefined])
+  await put(second, '👍'); assert.deepStrictEqual(seen(), [2, '👍']); await put(second, '👍'); assert.deepStrictEqual(seen(), [1, undefined])
+  await put(first, '❤️'); await text(); await put(second, '👍'); assert.deepStrictEqual(seen(), [3, '👍']); await put(second, '👍'); assert.deepStrictEqual(seen(), [3, undefined]) // the message came after the ❤️ that is left
+  await put(first, '❤️'); assert.deepStrictEqual(seen(), [2, undefined]); await put(first, '❤️')
+  Max._photo({ who: A, box: c.lock(Max._lockKey(Max.keysOf(A)[0], A, 'photo'), { p: JPG, i: 'dd'.repeat(12) }) }, con); assert.deepStrictEqual(seen(), [4, undefined]); Max.read(A); assert.deepStrictEqual(seen(), [0, undefined]); await put(first, '❤️'); assert.deepStrictEqual(seen(), [0, undefined])
   ok('taking one reaction back does not hide another one that was not seen yet')
 
   Anna.S.chats[M].m.push({ s: 'm', p: 'aa'.repeat(12), t: now }, { s: 't', p: 'bb'.repeat(12), t: now }); Max.S.chats[A].m.push({ s: 't', p: 'cc'.repeat(12), oi: 'aa'.repeat(12), t: now + 9 })
