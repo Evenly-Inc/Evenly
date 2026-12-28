@@ -130,6 +130,7 @@ test('the words stand under the photo, clear of everything else, in the chat and
   await page.waitForFunction(() => window.sent.some(m => m.cmd === 'photoData')); await reply({ re: (await sent('photoData'))[0].id, ok: jpg }); await page.locator('#log img').waitFor()
   const photo = await box(page.locator('#log img')); const words = await box(page.getByText('Test with the new camera')); const row = await box(page.locator('#log p').first()); const line = await box(page.getByText('Not sent yet.'))
   assert(words.top >= photo.end && words.end <= row.end && line.top >= row.end, JSON.stringify({ photo, words, row, line }))
+  await page.getByRole('button', { name: 'Cancel this photo' }).click(); assert.deepEqual((await sent('unphoto'))[0].args, ['friend', '665544332211'], 'nothing lies over the button')
   await page.getByRole('button', { name: 'Photo that opens once. Tap to open it.' }).click(); await reply({ re: (await sent('once'))[0].id, ok: jpg }); await page.locator('#once img').waitFor()
   const open = await box(page.locator('#once img')); const under = await box(page.locator('#once').getByText('Only for you')); const tip = await box(page.getByText('This photo opens once.'))
   assert(under.top >= open.end && tip.top >= under.end, JSON.stringify({ open, under, tip }))
