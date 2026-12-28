@@ -100,7 +100,7 @@ let looked;function find(){const l=deck(),p=l[0],d=$('deck');$('undo').style.vis
  if(U.top!=p.id||d._k!=top){if(drag)return;U.top=p.id;d._k=top;d._h=null;put(d,(l[1]?pcard(l[1],1):'')+pcard(p)+`<div id="acts"><button class="c" data-do="pass" aria-label="Pass">${CROSS}</button><button class="msg" id="mb" data-do="write"></button><button class="c like" data-do="like" aria-label="Like">${HEART}</button></div>`);clearTimeout(looked);looked=setTimeout(()=>{if(U.top==p.id&&U.tab=='find')ask('look',p.id).catch(()=>{})},1500)}
  else{put($('live'),live(p));put($('chips'),chips(p))}
  $('mb').textContent=p.ans?'Answer back':'Answer'}
-function leave(dir,fn){U.swiped=1;const c=$('card'),id=c&&c.dataset.id;if(!id)return;c.classList.add('go');c.style.transform=`translateX(${dir*130}%) rotate(${dir*14}deg)`;setTimeout(()=>{U.gone[id]=1;U.top=null;fn(id);render()},calm()?0:240)}
+function leave(dir,fn){U.swiped=1;const c=$('card'),id=c&&c.dataset.id;if(!id||c.classList.contains('go'))return;c.classList.add('go');c.style.transform=`translateX(${dir*130}%) rotate(${dir*14}deg)`;setTimeout(()=>{U.gone[id]=1;U.top=null;fn(id);render()},calm()?0:240)}
 // hearts fly up from the button after a like
 function burst(){if(calm())return;for(let i=0;i<9;i++){const e=document.createElement('span');e.className='fly logo';e.innerHTML=halves();e.style.cssText=`--x:${rnd(-150,60)}px;--y:${rnd(-330,-120)}px;--a:${rnd(-50,50)}deg;animation-delay:${i*25}ms`;$('find').append(e);setTimeout(()=>e.remove(),1300)}}
 let drag=null;const D=$('deck');

@@ -40,6 +40,9 @@ async function main () {
   // The first message too. The answer may be to the earlier copy.
   Dan._drop('h:' + real); Dan._unsent(); await rest(50); const s = Dan.S.sent[A]; assert(s.id !== real && Dan.ids.has(s.id)); Anna.answer(real, 'Hello Dan'); await rest(30); Anna.publishSheet(); Dan.put(Anna.get('s:' + A), from); assert(Dan.S.chats[A] && !Dan.S.sent[A]); ok('a first message too, and an answer to the earlier copy counts')
 
+  // Two quick taps on Like, and one key.
+  const Eva = await join('Eva'); know(Eva, Cor); await Promise.all([Eva.glance(Cor.me.id), Eva.glance(Cor.me.id)]); const { ck, id } = Eva.S.glances[Cor.me.id]; await Eva.glance(Cor.me.id); await rest(30); assert.deepStrictEqual([Eva.S.glances[Cor.me.id].ck, Eva.S.glances[Cor.me.id].id, Eva.of('g').size], [ck, id, 1]); ok('tapping Like twice sends one like')
+
   for (const x of dirs) fs.rmSync(x, { recursive: true, force: true }); console.log('letters: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })
