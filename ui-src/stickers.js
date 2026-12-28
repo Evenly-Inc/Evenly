@@ -9,7 +9,9 @@ const EMOJI=[
  ['Things to do','⚽ 🏀 🎾 🏐 🏓 🏸 🏊 🚴 🧗 ⛵ ⛷️ 🎳 🎯 🎲 🎮 🧩 ♟️ 🎨 🎬 🎤 🎧 🎸 🎹 🎻 📚 📷 🏕️ 🏖️ ⛰️ 🗺️ 🚲 🚗 🚆 ✈️ 🏠 🎉 🎁 🎈 🎄 📅 ⏰ 📍 📞 💡 ✅ ❌ ❓ ❗']
 ].map(([n,l])=>[n,l.split(' ')]);
 // A message that is only one, two or three emoji is shown big.
-const ONE='(?:\\p{Regional_Indicator}{2}|\\p{Extended_Pictographic}(?:\\uFE0F|\\p{Emoji_Modifier})*(?:\\u200D\\p{Extended_Pictographic}(?:\\uFE0F|\\p{Emoji_Modifier})*)*)',BIG=new RegExp(`^${ONE}(?:\\s*${ONE}){0,2}$`,'u'),END=new RegExp(`(?:${ONE}|.)$`,'us');
+const ONE='(?:[0-9#*]\\uFE0F?\\u20E3|\\p{Regional_Indicator}{2}|\\p{Extended_Pictographic}[\\u{E0020}-\\u{E007F}]+|\\p{Extended_Pictographic}(?:\\uFE0F|\\p{Emoji_Modifier})*(?:\\u200D\\p{Extended_Pictographic}(?:\\uFE0F|\\p{Emoji_Modifier})*)*)',BIG=new RegExp(`^${ONE}(?:\\s*${ONE}){0,2}$`,'u'),END=new RegExp(`(?:${ONE}|.\\p{M}*)$`,'us');
+// The last whole character as people see it. Older phones do not have Segmenter, and get nearly the same from END.
+const tail=t=>{if(window.Intl&&Intl.Segmenter){let x='';for(const s of new Intl.Segmenter().segment(t))x=s.segment;return x}return(t.match(END)||[''])[0]};
 
 /* The stickers are the heart of two halves with a face. A sticker travels as its line of text, "👋 Hi! (sticker)",
    so nothing new goes between phones, and a version that does not know it shows that line. Never change a line that is
@@ -42,4 +44,4 @@ const picker=()=>{const e=U.pk!='s',b=x=>`<button type="button" data-do="emoji" 
  <div class="pl" tabindex="-1">${e?(used.length?`<h3>Used before</h3><div class="em">${used.map(b).join('')}</div>`:'')+EMOJI.map(([n,l])=>`<h3>${n}</h3><div class="em">${l.map(b).join('')}</div>`).join(''):`<div class="ss">${STICKERS.map((s,i)=>`<button type="button" data-do="stick" data-i="${i}" aria-label="Send sticker: ${s.n}">${stick(s)}<span aria-hidden="true">${s.n}</span></button>`).join('')}</div>`}</div>`};
 function showPicker(on){const p=$('pk');if(!p)return;p.hidden=!on;$('pkb').setAttribute('aria-expanded',on);if(on){$('ci').blur();p.innerHTML=picker()}else p.innerHTML=''}
 // Type into the message box without opening the keyboard of the phone.
-function type(t,del){const i=$('ci');let a=i.selectionStart,b=i.selectionEnd;if(del&&a==b)a-=(i.value.slice(0,a).match(END)||[''])[0].length;if(i.value.length-(b-a)+t.length>i.maxLength)return;i.setRangeText(t,a,b,'end');i.scrollLeft=i.scrollWidth;U.draft['c'+U.cur]=i.value;keep()}
+function type(t,del){const i=$('ci');let a=i.selectionStart,b=i.selectionEnd;if(del&&a==b)a-=tail(i.value.slice(0,a)).length;if(i.value.length-(b-a)+t.length>i.maxLength)return;i.setRangeText(t,a,b,'end');i.scrollLeft=i.scrollWidth;U.draft['c'+U.cur]=i.value;keep()}
