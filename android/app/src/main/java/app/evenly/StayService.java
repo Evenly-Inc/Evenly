@@ -34,8 +34,11 @@ public class StayService extends Service {
 
   static void icon(Context c, boolean match, String name) {
     c.getSharedPreferences("notice", Context.MODE_PRIVATE).edit().putString(match ? "match" : "message", name).apply();
-    // The line that says you are connected gets the new picture too, unless someone swiped it away.
-    NotificationManager m = c.getSystemService(NotificationManager.class);
+    again(c, c.getSystemService(NotificationManager.class));
+  }
+
+  // The line that says you are connected follows a new choice at once, unless someone swiped it away.
+  private static void again(Context c, NotificationManager m) {
     if (running) for (android.service.notification.StatusBarNotification s : m.getActiveNotifications()) if (s.getId() == 1) m.notify(1, line(c));
   }
 
@@ -83,7 +86,11 @@ public class StayService extends Service {
 
   // With the neutral look on, a notification does not say who or what: people near the phone can read along.
   static boolean plain(Context c) { return c.getSharedPreferences("notice", Context.MODE_PRIVATE).getBoolean("plain", false); }
-  static void plain(Context c, boolean on) { c.getSharedPreferences("notice", Context.MODE_PRIVATE).edit().putBoolean("plain", on).apply(); }
+  static void plain(Context c, boolean on) {
+    if (on == plain(c)) return; // the page says it every time it opens, and that is no reason to touch the line
+    c.getSharedPreferences("notice", Context.MODE_PRIVATE).edit().putBoolean("plain", on).apply();
+    again(c, c.getSystemService(NotificationManager.class));
+  }
 
   static void notice(Context c, String channel, String text) {
     boolean plain = plain(c);
@@ -93,7 +100,7 @@ public class StayService extends Service {
   // Android wants this line as long as the app stays connected in the background. It is no news, so it carries no time and
   // makes no sound.
   private static Notification line(Context c) {
-    return new Notification.Builder(c, connected(channels(c))).setSmallIcon(icon(c, false)).setContentTitle("Staying connected").setContentText("So you hear about matches and messages.").setContentIntent(open(c)).setOngoing(true).setShowWhen(false).setOnlyAlertOnce(true).build();
+    return new Notification.Builder(c, connected(channels(c))).setSmallIcon(icon(c, false)).setContentTitle("Staying connected").setContentText(plain(c) ? "So you hear what is new." : "So you hear about matches and messages.").setContentIntent(open(c)).setOngoing(true).setShowWhen(false).setOnlyAlertOnce(true).build();
   }
 
   /** The screen of Android where only this line can be switched off. The rest still comes in. */
