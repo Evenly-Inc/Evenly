@@ -65,16 +65,42 @@ class Room {
     fs.mkdirSync(this.dir, { recursive: true })
     this.S = this._load('me.json') || null
     if (this.S && this.S.v !== 2) { this._write('old.json', { profile: this.S.profile, city: this.S.city }); this.S = null; for (const f of ['me.json', 'room.json']) try { fs.unlinkSync(path.join(this.dir, f)) } catch {} } // version 0.1 used other keys
-    this.old = this._load('old.json')
+    this.old = this._try(() => this._load('old.json')) || null
     if (this.S) {
-      for (const id in this.S.chats) this.S.chats[id].m = this._load('chats/' + id) || []
+      for (const id in this.S.chats) this.S.chats[id].m = this._loadChat(id)
       this._cleanOnce()
       this.me = c.identity(c.unhex(this.S.seed), this.S.by)
     }
   }
 
-  _load (f) { try { return JSON.parse(fs.readFileSync(path.join(this.dir, f), 'utf8')) } catch { return null } }
-  _write (f, v) { const p = path.join(this.dir, f); fs.writeFileSync(p + '.tmp', JSON.stringify(v)); fs.renameSync(p + '.tmp', p) }
+  // No file: null. A file that is there but can not be read at this moment stays as it is, and the app does not start: a new one
+  // would go over it. A damaged one is put aside, so nothing is written over it either.
+  _load (f) {
+    const p = path.join(this.dir, f); let text
+    try { text = fs.readFileSync(p, 'utf8') } catch (e) { if (e.code === 'ENOENT') return null; throw e }
+    try { return JSON.parse(text) } catch { fs.renameSync(p, p + '.bad'); return null }
+  }
+  // One chat that can not be read does not keep the others away.
+  _loadChat (id) {
+    const f = 'chats/' + id; const p = path.join(this.dir, f); let m = null
+    try { m = this._load(f) } catch { try { fs.renameSync(p, p + '.bad') } catch {} }
+    let bad = false; try { fs.accessSync(p + '.bad'); bad = true } catch {}
+    if (bad) {
+      try { const was = JSON.parse(fs.readFileSync(p + '.bad', 'utf8')); if (Array.isArray(was)) { m = [...was, ...(Array.isArray(m) ? m : []).filter(x => !x.lost)]; this._write(f, m); fs.unlinkSync(p + '.bad') } } catch {} // it was only for a moment
+      if (!m) m = [{ s: 'n', lost: 1, m: 'The messages from before could not be read on this phone.', t: this.now() }]
+    }
+    return Array.isArray(m) ? m : []
+  }
+  // Written next to the old one first, all the way to the disk, and only then in its place. So a phone that stops halfway has one of the two.
+  _write (f, v) { this._put(f, JSON.stringify(v), true) }
+  _put (f, text, sure) {
+    const p = path.join(this.dir, f)
+    try {
+      fs.writeFileSync(p + '.tmp', text)
+      if (sure) { const fd = fs.openSync(p + '.tmp', 'r+'); try { fs.fsyncSync(fd) } finally { fs.closeSync(fd) } }
+      fs.renameSync(p + '.tmp', p)
+    } catch (e) { try { fs.unlinkSync(p + '.tmp') } catch {} throw e }
+  }
   _saveChat (id, messages) {
     fs.mkdirSync(path.join(this.dir, 'chats'), { recursive: true })
     this._write('chats/' + id, messages)
@@ -83,19 +109,25 @@ class Room {
   // Small changes are gathered for a moment. What must not be lost is written at once.
   save (now) {
     this.sync._names = null // whom I know may have changed
-    if (!now) { if (!this._saving && this.S) this._saving = this.later(400, () => this.save(true)); return }
+    if (!now) { if (!this._saving && this.S) this._saving = this.later(400, () => { this._saving = null; this._try(() => this.save(true)) }); return }
     if (this._saving) { clearTimeout(this._saving); this._saving = null }
     if (!this.S) return
     this._owed = true // until all of it is written: a full disk stops halfway
-    const chats = {} // messages have a file per chat, written when something was added
-    for (const id in this.S.chats) { const { m, ...x } = this.S.chats[id]; chats[id] = x; if (this._saved[id] !== m.length) this._saveChat(id, m) }
-    this._write('me.json', { ...this.S, chats }); this._owed = false; this._counted = false
+    try {
+      const chats = {} // messages have a file per chat, written when something was added
+      for (const id in this.S.chats) { const { m, ...x } = this.S.chats[id]; chats[id] = x; if (this._saved[id] !== m.length) this._saveChat(id, m) }
+      this._write('me.json', { ...this.S, chats }); this._owed = false; this._counted = false
+    } catch (e) { if (!this._saving) this._saving = this.later(5e3, () => { this._saving = null; this._try(() => this.save(true)) }); throw e }
   }
 
   // The shared storage is a growing file: only what is new gets added. It is rewritten when half of it is outdated.
+  // What is marked as written really is: when it stops halfway, the next time writes all of it again.
   saveRoom () {
-    if (!this.dirty) return
-    this.dirty = false; const p = path.join(this.dir, 'room.log'); const all = !this._lines || this._lines > 2 * this.store.size + 500
+    if (!this.dirty || this.erased) return
+    try { this._saveRoom() } catch (e) { this._lines = 0; this._wrote = null; this.dirty = true; try { fs.unlinkSync(path.join(this.dir, 'room.log.tmp')) } catch {} this.emit('error', String(e?.stack || e)) }
+  }
+  _saveRoom () {
+    const p = path.join(this.dir, 'room.log'); const all = !this._wrote || !this._lines || this._lines > 2 * this.store.size + 500
     if (all) { this._wrote = new Set(); this._lines = 0 }
     const to = all ? p + '.tmp' : p; if (all) fs.writeFileSync(to, '') // written in pieces, so it is never in memory as a whole
     let out = ''; const put = (x) => { out += JSON.stringify(x) + '\n'; this._lines++; if (out.length > PIECE) { fs.appendFileSync(to, out); out = '' } }
@@ -105,9 +137,9 @@ class Room {
       const h = c.keyHash(e.r.keys); if (!this._wrote.has(h)) { this._wrote.add(h); put({ h, keys: e.r.keys }) }
       put({ i: e.id, r: { ...e.r, keys: h }, d: e.deep })
     }
-    this.fresh.clear()
     if (out) fs.appendFileSync(to, out)
     if (all) fs.renameSync(to, p)
+    this.fresh.clear(); this.dirty = false
   }
 
   // The lines of a file, a piece at a time.
@@ -138,6 +170,7 @@ class Room {
     this.fresh.clear(); this.dirty = false
   }
 
+  _try (fn) { try { return fn() } catch (e) { this.emit('error', String(e?.stack || e)) } }
   later (ms, fn) { const t = setTimeout(() => { this.timers.delete(t); if (!this.closed) fn() }, ms / this.fast); this.timers.add(t); return t }
   // soft: something arrived in the background, the screen can wait a little.
   changed (soft) {
@@ -180,6 +213,7 @@ class Room {
     this._loadRoom()
     if (this.keeper) try { fs.rmSync(path.join(this.dir, 'pics'), { recursive: true, force: true }) } catch (e) { console.error('Old photos could not be erased. Please delete this folder yourself: ' + path.join(this.dir, 'pics') + ' (' + e.message + ')') } // earlier versions of a keeper stored photos
     if (this.me) for (const v of this.S.chain) this.put(v, null, true, R.TRUST)
+    if (this.me) for (const i of this.S.invites) if (i.v) this.put(i.v, null, true, R.TRUST) // someone I let in may not have it yet, and the app may have stopped before it was in the shared storage
     if (this.me) this._fromBackup()
     if (this.me) for (const who in this.S.chats) this._expect(who)
     this.swarm = new Hyperswarm({ maxPeers: this.keeper ? 64 : 24, ...this.swarmOpts })
@@ -202,7 +236,7 @@ class Room {
 
   async close () {
     if (this.closed) return
-    this.saveRoom(); this.save(true); this.closed = true
+    this.saveRoom(); this._try(() => this.save(true)); this.closed = true
     clearInterval(this.beat); for (const t of this.timers) clearTimeout(t)
     if (this.swarm) await this.swarm.destroy()
   }
@@ -222,7 +256,7 @@ class Room {
 
   // Going to sleep takes a while and the phone may freeze us halfway. Sleep and wake therefore
   // run strictly one after the other, and the last request always wins.
-  suspend () { this.saveRoom(); this.save(true); return this._power(true) }
+  suspend () { if (this._erasing) return this._erasing; this.saveRoom(); this._try(() => this.save(true)); return this._power(true) }
   async resume () { await this._power(false); if (!this.closed) this._tick() }
   _power (asleep) {
     this.asleep = asleep
@@ -360,7 +394,8 @@ class Room {
     if (this.me && !this.closed) {
       const p = this._last('p:')
       if (!p || p.t < now - 3 * DAY) this.publishProfile()
-      this.newDay(); this.publishSheet(); this.publishCard(); this._ask(); this._knocks(); this._doors(); this._letters(); this._friendLetters(); this._unsent(); this._meets(); this._grown(); this.publishWarnings(); this._readInbox(); this._resend(false); this._expireSent()
+      // One that goes wrong does not keep the others from their turn.
+      for (const job of ['newDay', 'publishSheet', 'publishCard', '_ask', '_knocks', '_doors', '_letters', '_friendLetters', '_unsent', '_meets', '_grown', 'publishWarnings', '_readInbox', '_resend', '_expireSent']) this._try(() => this[job]())
     }
     if (now - (this._savedAt || 0) > 3e5 / this.fast) { this._savedAt = now; this.saveRoom() }
     this.changed(true); this._carryPhotos(); this._search()
@@ -1199,7 +1234,7 @@ class Room {
     }
   }
 
-  _keepPhoto (data) { const id = c.hex(c.random(12)); fs.mkdirSync(path.join(this.dir, 'photos'), { recursive: true }); fs.writeFileSync(path.join(this.dir, 'photos', id), data); return id }
+  _keepPhoto (data) { const id = c.hex(c.random(12)); fs.mkdirSync(path.join(this.dir, 'photos'), { recursive: true }); this._put('photos/' + id, data); return id }
   photoData (id) { return c.isHex(id, 12) ? fs.readFileSync(path.join(this.dir, 'photos', id), 'utf8') : null }
 
   _photo (m, con) {
@@ -1213,7 +1248,7 @@ class Room {
       let row = null; try { row = { s: 't', p: this._keepPhoto(b.p), t: this.now(), ...(i ? { oi: i } : {}), ...(b.o && i ? { o: 1, ...(b.s > 1 && b.s <= 60 ? { sec: Math.round(b.s) } : {}) } : {}) }; ch.m.push(row); ch.un = (ch.un || 0) + 1; this.save(true) } catch (e) { if (row) { const at = ch.m.indexOf(row); if (at >= 0) { ch.m.splice(at, 1); ch.un = Math.max(0, ch.un - 1) } delete this._saved[m.who]; try { fs.unlinkSync(path.join(this.dir, 'photos', row.p)) } catch {} } return }
       this.note('photo', m.who); this.changed()
     } else if (!this._hasPhoto(had)) { // the row is here but the photo is not: put the photo back under the same row, and confirm only when that is written
-      try { fs.mkdirSync(path.join(this.dir, 'photos'), { recursive: true }); fs.writeFileSync(path.join(this.dir, 'photos', had.p), b.p); delete this._saved[m.who]; this.save(true) } catch { return }
+      try { fs.mkdirSync(path.join(this.dir, 'photos'), { recursive: true }); this._put('photos/' + had.p, b.p); delete this._saved[m.who]; this.save(true) } catch { return }
       this.changed()
     }
     con = con || this.direct(m.who); if (i && con) this._send(con, { a: 'pgot', who: this.me.id, box: c.lock(this._lockKey(this.keysOf(m.who)[0], this.me.id, 'pgot'), { i }) }) // only after it is saved here
@@ -1315,13 +1350,15 @@ class Room {
   setPrefs (p) { const was = this.S.prefs.steps; this.S.prefs = { min: Math.max(18, p.min | 0), max: Math.min(120, p.max | 0), steps: Math.max(1, Math.min(7, (p.steps | 0) || was)) }; this.save(); this.changed(); if (was !== this.S.prefs.steps) return this.publishProfile() }
 
   // Leaves the room and wipes the phone. Copies elsewhere expire within 14 days.
-  async erase (keepPics) {
-    for (const w in this.S.chats) if (!this.S.chats[w].end) this.wrap(w)
+  erase (keepPics) { return (this._erasing = this._erasing || this._erase(keepPics)) }
+  async _erase (keepPics) {
+    for (const w in this.S.chats) if (!this.S.chats[w].end) this._try(() => this.wrap(w)) // also with a full disk everything goes
     await new Promise(resolve => setTimeout(resolve, 600 / this.fast))
-    this.S = null; this._shade = null; this.closed = true; clearInterval(this.beat); for (const t of this.timers) clearTimeout(t)
-    for (const f of ['me.json', 'room.log']) { try { fs.unlinkSync(path.join(this.dir, f)) } catch {} }
+    this.S = null; this._shade = null; this.closed = this.erased = true; // from here on nothing is written any more, also not when the phone goes to sleep
+    clearInterval(this.beat); for (const t of this.timers) clearTimeout(t)
+    for (const f of ['me.json', 'me.json.bad', 'me.json.tmp', 'room.log', 'room.log.tmp']) { try { fs.unlinkSync(path.join(this.dir, f)) } catch {} }
     try { for (const d of ['photos', 'chats']) fs.rmSync(path.join(this.dir, d), { recursive: true, force: true }); if (!keepPics) fs.rmSync(path.join(this.dir, 'pics'), { recursive: true, force: true }) } catch {}
-    if (this.swarm) await this.swarm.destroy()
+    if (this.swarm) await this.swarm.destroy().catch(() => {})
   }
 
   /* ---------- profile photos: shared between phones, checked by their hash ---------- */
@@ -1329,7 +1366,7 @@ class Room {
   _pic (h) { if (this.keeper) return null; try { return fs.readFileSync(this._pp(h), 'utf8') } catch { return null } }
   _keepPic (h, d) {
     if (typeof d !== 'string' || d.length > PIC || !JPEG.test(d) || c.hex(c.hash('photo', d)) !== h) return false
-    if (!this.keeper) { fs.mkdirSync(path.join(this.dir, 'pics'), { recursive: true }); fs.writeFileSync(this._pp(h), d) } // a keeper passes a photo on and keeps none
+    if (!this.keeper) { try { fs.mkdirSync(path.join(this.dir, 'pics'), { recursive: true }); this._put('pics/' + h, d) } catch (e) { this.emit('error', String(e?.stack || e)) } } // a keeper passes a photo on and keeps none
     for (const done of this.asked.get(h) || []) done(d)
     this.asked.delete(h); return true
   }

@@ -8,6 +8,34 @@ const make = (dir, notes = []) => { const r = new Room({ dir, now: () => now, fa
 const prof = (n) => ({ n, age: 30, g: 'w', sk: 'm', want: 0, tags: [], job: '', q: 'Tea?', bio: '', photos: [] })
 const id = (x) => x.repeat(32); const chat = (over) => ({ fr: 1, ks: [id('aa')], m: [], out: 0, in: 0, un: 0, t: now, end: 0, box: {}, p: {}, ...over })
 
+// What a full disk, a phone that stops halfway and a damaged file do. Nothing readable may be written over.
+async function diskFaults () {
+  const who = id('b1'); const other = id('b2'); const line = (m) => ({ s: 't', m, t: now })
+  const begin = async () => { const r = make(tmp()); await r.signup(prof('Disk'), 'x1', null); r.rm = 'x1'; r.S.chats[who] = chat({ m: [line('one'), line('two')] }); r.S.chats[other] = chat({ m: [line('safe')] }); r.save(true); r.closed = true; return r }
+  const said = (r, w) => r.S.chats[w].m.map(x => x.m)
+  { const a = await begin(); const f = path.join(a.dir, 'chats', who); const whole = fs.readFileSync(f, 'utf8'); fs.writeFileSync(f, whole.slice(0, -5)); const b = make(a.dir); assert.deepStrictEqual(said(b, other), ['safe']); assert.strictEqual(said(b, who).length, 1); assert(/could not be read/.test(said(b, who)[0])); b.S.chats[who].m.push(line('new')); b.save(true); b.closed = true
+    assert.strictEqual(fs.readFileSync(f + '.bad', 'utf8'), whole.slice(0, -5)); assert.strictEqual(said(make(a.dir), who).at(-1), 'new'); ok('a damaged chat is put aside, said so, and the other chats go on')
+    fs.writeFileSync(f + '.bad', whole); const d = make(a.dir); assert.deepStrictEqual(said(d, who), ['one', 'two', 'new']); assert(!fs.existsSync(f + '.bad')); ok('and when it can be read after all, the messages are back in their place') }
+  { const a = await begin(); const f = path.join(a.dir, 'chats', who); const read = fs.readFileSync; fs.readFileSync = (p, ...x) => { if (String(p).startsWith(f)) throw Object.assign(Error('EIO'), { code: 'EIO' }); return read(p, ...x) }; let b; try { b = make(a.dir) } finally { fs.readFileSync = read } b.save(true); b.closed = true; assert.deepStrictEqual(said(make(a.dir), who), ['one', 'two']); ok('a chat that can not be read for a moment is not emptied') }
+  { const a = await begin(); const f = path.join(a.dir, 'me.json'); const whole = fs.readFileSync(f, 'utf8'); const read = fs.readFileSync; fs.readFileSync = (p, ...x) => { if (p === f) throw Object.assign(Error('EIO'), { code: 'EIO' }); return read(p, ...x) }; try { assert.throws(() => make(a.dir), /EIO/) } finally { fs.readFileSync = read } assert.strictEqual(make(a.dir).S.seed, a.S.seed)
+    fs.writeFileSync(f, whole.slice(0, -9)); assert.strictEqual(make(a.dir).S, null); assert.strictEqual(fs.readFileSync(f + '.bad', 'utf8'), whole.slice(0, -9)); ok('an account that can not be read is not replaced by an empty one, and a damaged one is put aside') }
+
+  // The shared storage: a full disk in the middle of adding to it.
+  { const notes = []; const r = make(tmp(), notes); await r.signup(prof('Full'), 'x1', null); r.rm = 'x1'; r.publishCard(); r.saveRoom(); r.publishSheet(); await r.publishProfile(); const n = r.store.size; const add = fs.appendFileSync; fs.appendFileSync = (p, d) => { add(p, String(d).slice(0, 40)); throw Object.assign(Error('ENOSPC'), { code: 'ENOSPC' }) }; try { r.saveRoom() } finally { fs.appendFileSync = add } assert(r.dirty); assert(notes.some(x => x[0] === 'error' && /ENOSPC/.test(x[1])))
+    r.saveRoom(); assert(!r.dirty); r.closed = true; const b = make(r.dir); b.rm = 'x1'; b._loadRoom(); assert.strictEqual(b.store.size, n); ok('what did not fit in the shared storage is written later') }
+  { const r = make(tmp()); await r.signup(prof('Later'), 'x1', null); r.S.chats[who] = chat({ m: [line('one')] }); const write = fs.writeFileSync; fs.writeFileSync = () => { throw Object.assign(Error('ENOSPC'), { code: 'ENOSPC' }) }; try { r.save(); await rest(40); await r.suspend() } finally { fs.writeFileSync = write } await rest(400); assert.strictEqual(JSON.parse(fs.readFileSync(path.join(r.dir, 'chats', who))).length, 1); ok('a full disk stops neither saving later nor going to sleep') }
+
+  // One job that goes wrong.
+  { const r = make(tmp()); await r.signup(prof('Jobs'), 'x1', null); r.rm = 'x1'; let ran = 0; r.publishSheet = () => { throw Error('odd') }; r._expireSent = () => { ran++ }; r._search = r._doors = r._meets = () => {}; r._tick(); assert.strictEqual(ran, 1); ok('one job that goes wrong does not keep the others from their turn') }
+
+  // Erasing, while the phone goes to sleep.
+  { const r = make(tmp()); await r.signup(prof('Gone'), 'x1', null); r.rm = 'x1'; r.publishCard(); let leave; r.swarm = { destroy: () => new Promise(resolve => { leave = resolve }) }; const done = r.erase(); const asleep = r.suspend(); for (let i = 0; i < 100 && !leave; i++) await rest(5); r.dirty = true; r.suspend(); r.saveRoom(); r.save(true); leave(); await done; await asleep; assert.deepStrictEqual(fs.readdirSync(r.dir).filter(x => /me\.json|room\.log/.test(x)), []); ok('after erasing nothing comes back, also when the phone goes to sleep at that moment') }
+
+  // An invitation is given, and the app stops before the shared storage was written.
+  { const r = make(tmp()); await r.signup(prof('Ann'), 'x1', null); r.rm = 'x1'; const g = c.identity(c.random(32), r.me.id); r.S.invites.push({ s: c.hex(c.random(16)), t: now, asks: [{ who: g.id, kh: g.kh, nw: 1 }] }); r.accept(g.id); assert(r.S.invites[0].v); r.closed = true
+    const b = new Room({ dir: r.dir, now: () => now, fast: 50, swarm: { bootstrap: [] } }); b._power = () => {}; await b.open(); assert.strictEqual(b.get(R.keyOf(r.S.invites[0].v))?.who, g.id); await b.close(); ok('an invitation that was given is still there when the app stopped right after it') }
+}
+
 async function viewOnceFaults () {
   const start = require('../core/api')
   const who = id('dd'); const oi = 'ef'.repeat(12)
@@ -212,7 +240,7 @@ async function main () {
   const s3 = '33'.repeat(32); const s4 = '44'.repeat(32); p2.S.friends[s4] = { ok: 1, n: 'Fay', t: now }; p2.save(); p2.sync.names(); let seen; const scan = p2.sync.scan; p2.sync.scan = function () { const l = this.look; this.look = () => {}; const con = { theirs: 1 }; p2.conns.add(con); const pump = this.pump; this.pump = () => { seen = this.names().has(s3.slice(0, 12)) }; scan.call(this); p2.conns.delete(con); this.look = l; this.pump = pump }
   p2._intro(s4, { k: 'intro', id: s3, n: 'Someone', ok: 1 }); p2.sync.scan = scan; assert(seen); ok('somebody a friend brings along is known before I look for their profile')
 
-  await viewOnceFaults()
+  await diskFaults(); await viewOnceFaults()
 
   for (const r of all) r.closed = true; await rest(50); for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); console.log('faults: all passed'); process.exit(0)
 }
