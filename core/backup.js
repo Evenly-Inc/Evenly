@@ -37,9 +37,16 @@ function read (text, password) {
   return d && d.S && d.S.v === 2 && typeof d.S.seed === 'string' ? d : null
 }
 
-// Put a backup in an empty folder. After this the app starts as usual.
+// Is there an account in this folder? A file that is damaged is none: the app starts without it, and then a backup is the way back.
+// A file that is there and can not be read may still be good, so nothing goes over it.
+function account (dir) {
+  let text; try { text = fs.readFileSync(path.join(dir, 'me.json'), 'utf8') } catch (e) { if (e.code === 'ENOENT') return false; throw Error('Something on this phone could not be read. Close Evenly, open it again and try once more.') }
+  try { const S = JSON.parse(text); return !!S && typeof S === 'object' } catch { return false }
+}
+
+// Put a backup in a folder without an account. After this the app starts as usual.
 function restore (dir, text, password, now = Date.now()) {
-  if (fs.existsSync(path.join(dir, 'me.json'))) throw Error('There is already an account on this phone.')
+  if (account(dir)) throw Error('There is already an account on this phone.')
   const d = read(text, password); if (!d) throw Error('That did not work. Check the password and the file.')
   const { S, pics } = d; const chats = {}
   // The other side only goes along with a restart that is newer than what it knows. With a clock that is behind, it would not.
@@ -66,7 +73,9 @@ function restore (dir, text, password, now = Date.now()) {
   fs.mkdirSync(path.join(dir, 'chats'), { recursive: true }); fs.mkdirSync(path.join(dir, 'pics'), { recursive: true })
   for (const id in S.chats || {}) { const { m, ...x } = S.chats[id]; chats[id] = x; if (HEX.test(id)) fs.writeFileSync(path.join(dir, 'chats', id), JSON.stringify(m || [])) }
   for (const h in pics || {}) if (HEX.test(h)) fs.writeFileSync(path.join(dir, 'pics', h), b4a.from(pics[h], 'base64'))
-  fs.writeFileSync(path.join(dir, 'me.json'), JSON.stringify({ ...S, chats }))
+  // The account comes last and all at once. If this stops halfway, for example because the phone is full, it can be done again.
+  const to = path.join(dir, 'me.json')
+  try { fs.writeFileSync(to + '.tmp', JSON.stringify({ ...S, chats })); fs.renameSync(to + '.tmp', to) } catch (e) { try { fs.unlinkSync(to + '.tmp') } catch {} throw e }
 }
 
 module.exports = { make, read, restore }
