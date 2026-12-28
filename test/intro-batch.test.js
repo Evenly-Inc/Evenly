@@ -38,6 +38,9 @@ async function main(){
  const recovered=Intro.recover(snapshot(prior),owner)
  assert.equal(recovered.pairs[0].status,'unknown');assert.equal(recovered.pairs[1].status,'queued');assert(!Intro.complete(recovered))
  assert.equal(Intro.recover(prior,id(38)),null)
+ const round='intro-'+'a'.repeat(32)+'-1'
+ assert.equal(Intro.recover({...prior,round},owner).round,round)
+ assert.equal(Intro.recover({...prior,round:'bad journal identity'},owner),null)
  const duplicate=snapshot(prior);duplicate.pairs[1]=duplicate.pairs[0];assert.equal(Intro.recover(duplicate,owner),null)
  const omitted=snapshot(prior);omitted.pairs.pop();assert.equal(Intro.recover(omitted,owner),null)
  const self=snapshot(prior);self.pairs[0].b=owner;assert.equal(Intro.recover(self,owner),null)

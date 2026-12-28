@@ -27,7 +27,8 @@ const Intro = (() => {
   }
   // Do not accept a journal with missing or fabricated extra pair combinations.
   if(members.size*(members.size-1)/2!==pairs.length)return null;
-  return {v:1,owner,pairs};
+  if(raw.round!==undefined&&(typeof raw.round!=='string'||!/^intro-[0-9a-f]{32}-[1-9][0-9]*$/.test(raw.round)))return null;
+  return raw.round===undefined?{v:1,owner,pairs}:{v:1,owner,round:raw.round,pairs};
  }
  function counts(batch){return Object.fromEntries(states.map(s=>[s,batch.pairs.filter(p=>p.status===s).length]));}
  // Only known terminal results can be retired; an uncertain pair remains visible.

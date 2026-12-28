@@ -2,6 +2,7 @@
 // actual independent consent continues to be verified by core/peer journey tests.
 const assert=require('node:assert/strict')
 const path=require('node:path')
+const {pathToFileURL}=require('node:url')
 const {test}=require('node:test')
 const {chromium}=require('playwright-core')
 const id=n=>n.toString(16).padStart(64,'0')
@@ -9,13 +10,16 @@ const owner=id(999)
 const names=Array.from({length:11},(_,i)=>'Friend '+(i+1))
 const state={me:{id:owner,sk:'x',prefs:{steps:2}},within:[],inbox:[],chats:names.map((n,i)=>({id:id(i+1),p:{n},fr:true,live:true,m:[]})),circle:{inside:true,adds:[],waiting:[],knocks:[],intros:[],codes:[]}}
 
-async function setup(t){
+async function setup(t,{file=false,noLocks=false}={}){
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
  t.after(()=>browser.close())
  const page=await browser.newPage({viewport:{width:390,height:810}})
- await page.route('http://evenly.test/',route=>route.fulfill({path:path.join(__dirname,'../ui/index.html')}))
+ const html=path.join(__dirname,'../ui/index.html')
+ const url=file?pathToFileURL(html).href:'http://127.0.0.1:4199/'
+ if(!file)await page.route(url,route=>route.fulfill({path:html}))
+ if(noLocks)await page.addInitScript(()=>Object.defineProperty(navigator,'locks',{value:undefined}))
  await page.addInitScript(()=>{window.requests=[];window.EvenlyNative={post:m=>{const message=JSON.parse(m);window.requests.push(message);if(message.cmd==='introduce')setTimeout(()=>window.fromCore({re:message.id,ok:null}),10)}}})
- await page.goto('http://evenly.test/')
+ await page.goto(url)
  await page.evaluate(data=>window.fromCore({ev:'state',data}),state)
  return page
 }
@@ -121,6 +125,49 @@ test('closing a running introduction round waits for its current reply and stops
  })
  await p.getByRole('button',{name:'Introduce friends',exact:true}).click()
  await p.locator('#dlg').getByText('1 introduction requested · 2 left',{exact:true}).waitFor()
- await p.getByRole('button',{name:'Continue with remaining pairs',exact:true}).waitFor()
+ const resume=p.getByRole('button',{name:'Continue with remaining pairs',exact:true})
+ await resume.waitFor()
  assert.equal(await p.evaluate(()=>window.requests.filter(r=>r.cmd==='introduce').length),1)
+ await p.evaluate(()=>{window.EvenlyNative.post=raw=>{
+  const request=JSON.parse(raw)
+  window.requests.push(request)
+  if(request.cmd==='introduce')setTimeout(()=>window.fromCore({re:request.id,ok:null}),0)
+ }})
+ await resume.click()
+ await p.locator('#dlg').getByText('3 introductions requested',{exact:true}).waitFor()
+ const pairs=await p.evaluate(()=>window.requests.filter(r=>r.cmd==='introduce').map(r=>r.args.join(':')))
+ assert.equal(pairs.length,3)
+ assert.equal(new Set(pairs).size,3)
+})
+
+test('a preview without Web Locks leaves the journal and the bridge untouched',async t=>{
+ const p=await setup(t,{noLocks:true})
+ await p.getByRole('button',{name:'Introduce friends',exact:true}).click()
+ for(const name of names.slice(0,2))await p.locator('#dlg').getByRole('button',{name,exact:true}).click()
+ await p.getByRole('button',{name:'Introduce them',exact:true}).click()
+ await p.getByText('This screen can’t safely share introduction progress.',{exact:true}).waitFor()
+ assert.equal(await p.evaluate(()=>localStorage.getItem('evenly-introductions-v1')),null)
+ assert.equal(await p.evaluate(()=>window.requests.filter(r=>r.cmd==='introduce').length),0)
+})
+
+test('the bundled single-view file bridge works without Web Locks',async t=>{
+ const p=await setup(t,{file:true,noLocks:true})
+ await p.getByRole('button',{name:'Introduce friends',exact:true}).click()
+ for(const name of names.slice(0,2))await p.locator('#dlg').getByRole('button',{name,exact:true}).click()
+ await p.getByRole('button',{name:'Introduce them',exact:true}).click()
+ await p.locator('#dlg').getByText('1 introduction requested',{exact:true}).waitFor()
+ const calls=await p.evaluate(()=>window.requests.filter(r=>r.cmd==='introduce'))
+ assert.equal(calls.length,1)
+ assert.match(calls[0].id,/^intro-[0-9a-f]{32}-[1-9][0-9]*$/)
+})
+
+test('a disappearing native bridge stops after one unconfirmed request',async t=>{
+ const p=await setup(t)
+ await p.evaluate(()=>{delete window.EvenlyNative.post})
+ await p.getByRole('button',{name:'Introduce friends',exact:true}).click()
+ for(const name of names.slice(0,3))await p.locator('#dlg').getByRole('button',{name,exact:true}).click()
+ await p.getByRole('button',{name:'Introduce them',exact:true}).click()
+ await p.locator('#dlg').getByText('0 introductions requested · 1 not confirmed · 2 left',{exact:true}).waitFor()
+ await p.getByRole('button',{name:'Continue with remaining pairs',exact:true}).waitFor()
+ assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('evenly-introductions-v1')).pairs.map(p=>p.status)),['unknown','pending','pending'])
 })

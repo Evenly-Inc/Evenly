@@ -8,15 +8,25 @@ const native=window.EvenlyNative?m=>window.EvenlyNative.post(m):window.webkit&&w
 const send=m=>{const s=JSON.stringify(m);return native?native(s):fetch('/cmd',{method:'POST',body:s})};
 const ask=(cmd,...args)=>new Promise((y,n)=>{const id=++seq;wait[id]=[y,n];send({id,cmd,args})});
 const tell=(cmd,...args)=>ask(cmd,...args).catch(e=>toast(e.message));
-// Introductions have no end-to-end response or protocol idempotency key. A timeout is
-// uncertain, not a refusal; do not resend it. Bound the wait and release the reply slot.
-const introRequest=(a,b)=>new Promise((resolve,reject)=>{
- const id=++seq,t=setTimeout(()=>{delete wait[id];reject(Error('No response'))},15000);
- const finish=f=>value=>{clearTimeout(t);delete wait[id];f(value)};
- wait[id]=[finish(resolve),finish(reject)];
- try{const sent=send({id,cmd:'introduce',args:[a,b]});if(!native&&sent?.then)sent.then(r=>{if(!r.ok)finish(reject)(Error('No response'))},finish(reject))}catch(e){finish(reject)(e)}
+// The bridge echoes opaque IDs, and a reply can outlive its document. Scope
+// introduction and journal-erase replies to this document without changing other IDs.
+const introDocument=(()=>{try{return Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,'0')).join('')}catch{return null}})();
+let introSequence=0,introAbort=null;
+const introId=()=>`intro-${introDocument}-${++introSequence}`;
+const introCommand=(cmd,...args)=>new Promise((resolve,reject)=>{
+ const id=introId(),abort=()=>finish(reject,Error('No response')),timer=setTimeout(abort,15000);
+ let settled=false;
+ function finish(reply,value){
+  if(settled)return;
+  settled=true;clearTimeout(timer);delete wait[id];
+  if(introAbort===abort)introAbort=null;
+  reply(value);
+ }
+ wait[id]=[value=>finish(resolve,value),error=>finish(reject,error)];
+ if(cmd==='introduce')introAbort=abort;
+ try{const sent=send({id,cmd,args});if(!native)sent.then(r=>{if(!r.ok)abort()},abort)}catch{abort()}
 });
-window.fromCore=m=>{if(typeof m=='string')m=JSON.parse(m);if(m.re){const w=wait[m.re];delete wait[m.re];if(w)m.err?w[1](Error(m.err)):w[0](m.ok)}else if(m.ev=='state'){const first=!S,was=S&&S.me;S=m.data;if(was?.id&&was.id!==S.me?.id)introClear();if(first||!was!=!S.me){U.ed=null;route()}else render();askNear()}else if(m.ev=='note')note(m.data);else if(m.ev=='error')console.error(m.data)};
+window.fromCore=m=>{if(typeof m=='string')m=JSON.parse(m);if(m.re){const w=wait[m.re];delete wait[m.re];if(w)m.err?w[1](Error(m.err)):w[0](m.ok)}else if(m.ev=='state'){const first=!S,was=S&&S.me;S=m.data;if(was?.id&&was.id!==S.me?.id)introReset();if(first||!was!=!S.me){U.ed=null;route()}else render();askNear()}else if(m.ev=='note')note(m.data);else if(m.ev=='error')console.error(m.data)};
 if(!native){const e=new EventSource('/events');e.onmessage=x=>window.fromCore(x.data);e.onopen=()=>send({id:++seq,cmd:'state'})}
 window.insets=(t,b)=>{const s=document.documentElement.style;s.setProperty('--sat',t+'px');s.setProperty('--sab',b+'px')};
 
@@ -116,7 +126,7 @@ const drop=e=>{if(!drag)return;const{dx=0,on}=drag,c=$('card');drag=null;if(!on|
 D.addEventListener('dragstart',e=>e.preventDefault());D.addEventListener('pointerup',drop);D.addEventListener('pointercancel',drop);
 
 /* sheets */
-const sheet=(h,c='')=>{const d=$('dlg');d.className=c;d._h=null;put(d,h);if(!d.open)d.showModal();d.scrollTop=0},shut=()=>$('dlg').close();
+const sheet=(h,c='')=>{const d=$('dlg');d.className=c;d._h=null;put(d,h);if(!d.open)d.showModal();d.scrollTop=0},shut=()=>{if(introView())U.introStop=true;$('dlg').close()};
 $('dlg').addEventListener('click',e=>{if(e.target==$('dlg'))shut()});$('dlg').addEventListener('close',()=>{U.bk=null;U.bkpw='';if(CROP){URL.revokeObjectURL(CROP.u);CROP=null;put($('dlg'),'')}if(U.introRunning&&!introView())U.introStop=true}); // a password that was typed for a backup does not stay around
 function match(id){const p=S.chats.find(c=>c.id==id).p;const half=x=>`<span>${esc((x.n||'?')[0])}${x.ph&&x.ph[0]?im(x.ph[0]):''}</span>`;sheet(`<div class="conf" aria-hidden="true">${calm()?'':Array.from({length:36},()=>`<i style="left:${rnd(0,100)}%;--a:${rnd(-900,900)}deg;animation-delay:${rnd(.35,1.6)}s"></i>`).join('')}</div><div class="g"><div class="duo">${half(S.me)}${half(p)}</div><h1>You like each other</h1><p>Say something to ${esc(p.n)}. They asked: “${esc(p.q||'')}”</p><button class="b w" data-do="chat" data-i="${id}">Write to ${esc(p.n)}</button><button class="link" data-do="shut">Keep looking</button></div>`,'match')}
 
@@ -240,24 +250,34 @@ const bkErr=m=>{const e=$('bkerr');if(e){e.textContent=m;e.hidden=!m}};
 
 /* independent pairwise introductions */
 const INTRO_KEY='evenly-introductions-v1';
+// Both bundled shells own one file WebView: Android's activity is singleTask and
+// iOS creates one Screen. The browser preview shares its journal across tabs.
+const introSingleView=!!native&&location.protocol==='file:';
+const introCanLock=()=>introSingleView||!!navigator.locks?.request;
+const introWithLock=(work,wait=false)=>introSingleView?work():navigator.locks.request(INTRO_KEY,{ifAvailable:!wait},lock=>lock?work():false);
 const introFriends=()=>S.chats.filter(c=>c.fr&&!c.end&&c.id!==S.me.id);
 const introName=id=>esc(S.chats.find(c=>c.id===id)?.p.n||'Former friend');
-const introSave=batch=>localStorage.setItem(INTRO_KEY,JSON.stringify(batch));
-const introClear=()=>{try{localStorage.removeItem(INTRO_KEY)}catch{};U.introStop=true;U.introBatch=null};
-function introLoad(){
+function introReset(){
+ U.introStop=true;U.introBatch=null;U.introStored=null;U.introError='';introAbort?.();
+}
+function introRead(owner){
  try{
-  const raw=JSON.parse(localStorage.getItem(INTRO_KEY));
-  if(raw&&raw.owner!==S.me.id){introClear();return null}
-  const batch=Intro.recover(raw,S.me.id);
-  if(raw&&!batch)toast('Previous introduction progress could not be read. Avoid repeating requests that may already have been sent.');
-  if(batch&&raw.pairs.some(p=>p.status==='skipped'||p.status==='failed')){
-   // A storage error must leave the recovered journal active in memory.
-   try{introSave(batch)}catch{}
-  }
-  return batch;
- }catch{return null}
+  const raw=localStorage.getItem(INTRO_KEY);
+  if(raw===null)return {raw,batch:null};
+  const data=JSON.parse(raw);
+  if(typeof data?.owner==='string'&&data.owner!==owner)return {raw,batch:null};
+  const batch=Intro.recover(data,owner);
+  if(batch)return {raw,batch};
+ }catch{}
+ throw Error('Could not read your introduction progress on this device.');
+}
+function introShow({raw,batch}){
+ U.introStored=raw;U.introBatch=batch;U.introError='';
+ if(batch&&!Intro.complete(batch))introResults();else introPick();
 }
 const introView=()=> $('dlg').open&&$('dlg').classList.contains('intro-batch');
+$('dlg').addEventListener('cancel',()=>{if(introView())U.introStop=true});
+window.addEventListener('pagehide',()=>{U.introStop=true;introAbort?.()});
 function introPick(){
  U.two=[];
  sheet(`<div class="g"><h2>Who should meet?</h2><p>Choose two or more friends. If two people don’t know each other yet, they both get your introduction and decide for themselves.</p><div class="opts v">${introFriends().map(c=>`<button data-two="${esc(c.id)}" aria-pressed="false">${esc(c.p.n)}</button>`).join('')}</div><p id="intro-count" role="status" class="s">0 friends selected · 0 introductions</p><p class="s">If you introduce the same people again, they may get another request.</p><button class="b w" id="ing" data-do="doint" disabled>Introduce them</button><button class="link" data-do="shut">Cancel</button></div>`,'intro-select');
@@ -282,15 +302,61 @@ function introResults(){
  sheet('<div class="g"><h2>Separate introductions</h2><p>If two people don’t know each other yet, they get your introduction. They become friends if both agree. You can stop at any time. Unconfirmed requests are not sent again automatically.</p><p id="intro-progress" role="status"></p><div id="intro-problem"></div><p class="warn" id="intro-error" role="status"></p><button class="b o w" id="intro-stop" data-do="introstop">Stop after current request</button><button class="b w" id="intro-more" data-do="introcontinue">Continue with remaining pairs</button><button class="b o w" id="intro-new" data-do="intropick">New selection</button><button class="link" id="intro-close" data-do="shut">Done</button></div>','intro-batch');
  introUpdate();
 }
-async function introRun(){
- const batch=U.introBatch;
- if(U.introRunning||!batch||batch.owner!==S.me.id)return;
- U.introRunning=true;U.introStop=false;U.introError='';introResults();
+async function introRun(pairs){
+ if(U.introRunning)return;
+ if(!introDocument||!introCanLock())return toast('This screen can’t safely share introduction progress.');
+ const owner=S.me.id,expected=U.introStored,view=pairs?'intro-select':'intro-batch';
+ let batch,stored;
+ U.introRunning=true;U.introStop=false;U.introError='';introUpdate();
  try{
-  introSave(batch);
-  await Intro.run(batch,{save:b=>{if(S?.me?.id!==b.owner||U.introBatch!==b)throw Error('Account changed');introSave(b)},request:introRequest,continue:()=>!U.introStop&&introView()&&S?.me?.id===batch.owner,update:introUpdate});
- }catch(e){U.introError='Could not save introduction progress on this device. No further requests will be sent.'}
- finally{U.introRunning=false;introUpdate()}
+  const ran=await introWithLock(async()=>{
+   if(U.introStop||S?.me?.id!==owner||!$('dlg').open||!$('dlg').classList.contains(view))return true;
+   const fresh=introRead(owner);
+   if(fresh.raw!==expected){
+    introShow(fresh);toast('Introduction progress changed. Check it before continuing.');return true;
+   }
+   batch=pairs?{v:1,owner,round:introId(),pairs}:fresh.batch;
+   if(!batch||Intro.complete(batch)){introShow(fresh);return true}
+   if(!batch.round)batch.round=introId();
+   U.introBatch=batch;stored=fresh.raw;
+   const check=()=>{
+    if(S?.me?.id!==owner||U.introBatch!==batch||localStorage.getItem(INTRO_KEY)!==stored)throw Error('Introduction progress changed');
+   };
+   const save=()=>{
+    check();const next=JSON.stringify(batch);localStorage.setItem(INTRO_KEY,next);stored=next;U.introStored=next;
+   };
+   save();introResults();
+   await Intro.run(batch,{save,request:(a,b)=>introCommand('introduce',a,b),continue:()=>!U.introStop&&introView()&&S?.me?.id===owner,update:introUpdate});
+   if(Intro.complete(batch)){check();localStorage.removeItem(INTRO_KEY);U.introStored=null}
+   return true;
+  });
+  if(!ran)toast('Introductions are running in another tab. Try again when they stop.');
+ }catch(e){
+  if(S?.me?.id===owner){
+   if(!batch)toast(e.message);
+   else{
+    try{const fresh=introRead(owner);U.introStored=fresh.raw;U.introBatch=fresh.batch||batch}catch{}
+    U.introError='Could not save introduction progress on this device. Sending stopped.';
+    toast(U.introError);
+   }
+  }
+ }finally{U.introRunning=false;introUpdate()}
+}
+async function eraseAccount(){
+ const owner=S.me.id,wait=U.introRunning;
+ U.introStop=true;introAbort?.();
+ const erase=async(clear)=>{
+  if(S?.me?.id!==owner)return true;
+  Object.assign(U,{sure:0,cur:null,draft:{},area:null,city:null,find:'',gone:{},undo:[],pics:{},top:null,step:-1});keep();
+  try{
+   if(clear&&introDocument)await introCommand('erase');else await ask('erase');
+   if(clear){try{const old=JSON.parse(localStorage.getItem(INTRO_KEY));if(old?.owner===owner)localStorage.removeItem(INTRO_KEY)}catch{}}
+  }catch(e){toast(e.message)}
+  return true;
+ };
+ if(!introCanLock()||!introDocument)return erase(false);
+ try{if(!await introWithLock(()=>erase(true),wait))toast('Stop introductions in the other tab before erasing this account.')}
+ catch{toast('Could not check introduction progress. Try erasing again.')}
 }
 const act={shut,
  bk(){sheet(`<div class="g"><h2>Make a backup</h2><p>A file with your profile, your friends and your chats up to today. The photos in your chats are not in it. Choose a password for it.</p><p class="warn">Nobody can get this password back for you. There is no company that can reset it. Write it down.</p><label>Password, at least 8 characters<input id="bk1" type="password" autocomplete="new-password"></label><label>The same password again<input id="bk2" type="password" autocomplete="new-password"></label><p class="warn" id="bkerr" hidden></p><button class="b w" data-do="bkmake">Save the file</button><p class="s">Keep the file somewhere else than on this phone, and make a new one now and then. What happens after today is not in it.</p><button class="link" data-do="shut">Not now</button></div>`)},
@@ -342,7 +408,7 @@ near(){if($('dlg').open)shut();EvenlyNative.askNear()},notices(){EvenlyNative.no
  async paste(){if(window.EvenlyNative&&EvenlyNative.paste)return window.pasted(EvenlyNative.paste());if(window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.paste)return webkit.messageHandlers.paste.postMessage('');try{window.pasted(await navigator.clipboard.readText())}catch{toast('Hold your finger on the box and choose Paste.')}},
  async useit(){const t=$('ec').value,a=S.circle.late||S.circle.alone&&!S.chats.some(c=>c.fr),m=await look();if(m)return toast(m);try{await ask(a?'rejoin':'addFriend',t);shut();toast(a?'Joining. Ask your friend to open Evenly.':'Almost done. It’s complete once your phones meet.')}catch(e){toast(e.message)}},
  meet(i){tell('meet',i);toast('It’s complete once they agree too.')},nomeet(i){tell('nomeet',i)},
- intro(){if(!U.introBatch||U.introBatch.owner!==S.me.id)U.introBatch=introLoad();if(U.introBatch&&!U.introRunning&&!U.introError&&Intro.complete(U.introBatch))introClear();if(U.introBatch){introResults();return}introPick()},
+ intro(){if(U.introRunning){if(U.introBatch)introResults();return}try{introShow(introRead(S.me.id))}catch(e){toast(e.message)}},
  intropick(){if(!U.introRunning)introPick()},
  introstop(){U.introStop=true;toast('Stopping after the current request.')},
  introcontinue(){if(!U.introRunning)introRun()},
@@ -350,12 +416,12 @@ near(){if($('dlg').open)shut();EvenlyNative.askNear()},notices(){EvenlyNative.no
   if(U.introRunning||!$('dlg').classList.contains('intro-select'))return;
   const friends=new Set(introFriends().map(c=>c.id));
   if(U.two.some(id=>!friends.has(id)))return toast('Your friends changed. Choose again.');
-  try{const batch={v:1,owner:S.me.id,pairs:Intro.plan(U.two)};introSave(batch);U.introBatch=batch;introRun()}catch(e){toast('Could not start introductions. Check your selection and device storage.')}
+  try{introRun(Intro.plan(U.two))}catch(e){toast(e.message)}
  },
  older(){tell('more',U.cur)},unphoto(i){tell('unphoto',U.cur,i)},yes(i){tell('accept',i)},nope(i){tell('refuse',i);toast('They stay out. You can undo this under You.')},unblock(i){delete U.gone[i];tell('unblock',i);toast('Unblocked')},
  async check(i,_,why){const n=esc(person(i).n),fr=S.chats.some(c=>c.id==i&&c.fr);let d;try{d=await ask('digits',i)}catch(e){return toast(e.message)}sheet(`<div class="g"><h2>${fr?`Is it really ${n}?`:`Is anybody between you and ${n}?`}</h2>${why?`<p><b>${esc(why)}</b></p>`:''}<p>${fr?`Meet or call ${n}, and read`:`Meet ${n}, or call with your cameras on. Then read`} these numbers to each other. Don’t send them in a message.</p><div class="dg">${d.match(/.{4}/g).map(x=>`<b>${x}</b>`).join('')}</div><p class="s">${n} finds the same numbers in your chat, under More. ${fr?'If they match and you recognise the voice or face, nobody is in between.':'If they match, nobody reads along or changes what you write. It doesn’t tell you whether someone is honest about who they are.'}</p><button class="b w" data-do="same" data-i="${i}">They match</button><button class="b o w" data-do="diff" data-i="${i}">They don’t match</button><button class="link" data-do="shut">Later</button></div>`)},
  async same(i){shut();try{await ask('checked',i,true)}catch(e){const c=S.chats.find(c=>c.id==i);return c&&!c.end?act.check(i,0,e.message):toast('This chat has ended.')}toast('Checked')},diff(i){const fr=S.chats.some(c=>c.id==i&&c.fr);shut();go(fr?'friends':'chats');tell('checked',i,false);toast(fr?'Blocked. Someone may have used your code. Give your friend a new one, in person.':'Blocked. Someone may have read along. Don’t trust what was written in this chat.')},
- nocode(){U.solo=1;U.step=0;render()}, sure(){U.sure=1;render()},unsure(){U.sure=0;render()},async erase(){introClear();Object.assign(U,{sure:0,cur:null,draft:{},area:null,city:null,find:'',gone:{},undo:[],pics:{},top:null,step:-1});keep();await tell('erase')}};
+ nocode(){U.solo=1;U.step=0;render()}, sure(){U.sure=1;render()},unsure(){U.sure=0;render()},erase:eraseAccount};
 const jpeg=(c,cap)=>{let q=.84,d;do{d=c.toDataURL('image/jpeg',q);q-=.1}while(d.length>cap&&q>.1);return d};
 /* a profile photo is 4:5: you choose which part, by sliding it and zooming (two fingers, the wheel, the slider or the keys) */
 let CROP=null;
