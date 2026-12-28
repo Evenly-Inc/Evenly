@@ -101,6 +101,7 @@ const ask = (cmd, ...args) => new Promise((y, n) => {
 const tell = (cmd, ...args) => ask(cmd, ...args).catch((e) => toast(e.message));
 window.fromCore = (m) => {
   if (typeof m == "string") m = JSON.parse(m);
+  if (!S && m.err) return broken();
   if (m.re) {
     const w = wait[m.re];
     delete wait[m.re];
@@ -116,6 +117,11 @@ window.fromCore = (m) => {
   } else if (m.ev == "note") note(m.data);
   else if (m.ev == "error") console.error(m.data);
 };
+function broken() {
+  document.body.classList.add("new");
+  $("join").hidden = false;
+  put($("join"), '<div class="step"><h1>Evenly could not start</h1><p>Close Evenly completely and open it again. If that does not help, make some room on your phone and restart it.</p><p>Do not remove the app: your account is only on this phone.</p></div>');
+}
 if (!native) {
   const e = new EventSource("/events");
   e.onmessage = (x) => window.fromCore(x.data);
@@ -159,7 +165,7 @@ function note(d) {
     U.matched = d.who;
     return render();
   }
-  const f = () => go("friends"), m = { intro: [`${n} wants you to meet ${d.other}`, f], knock: [`${n} used your code. Is it who you think?`, f], friend: [`You and ${n} are friends now`, c], in: ["You’re in", () => go(S.me.sk == "x" ? "friends" : "find")], reach: [`Through ${n}, ${d.n} ${d.n == 1 ? "person" : "people"} came within reach`, () => go("find")], code: [`${d.why == "old" ? "That code is too old." : "That code was already used."} Ask ${esc(d.n)} for a new one`, f], noroom: [d.days > 0 ? `Someone used your code. You can let them in ${d.days == 1 ? "tomorrow" : "in " + d.days + " days"}` : "Someone used your code, but your invitations for this month are used up", f], hello: [`${n} answered your question`, () => go("find")], answered: [`${n} answered you`, c], message: [`${n}: new message`, c], photo: [`${n} sent you a photo`, c], passed: [`${n} read your message and passed`], expired: [`${n} didn’t get to your message`], ended: [`${n} ended your chat`, c] }[d.kind];
+  const f = () => go("friends"), m = { intro: [`${n} wants you to meet ${d.other}`, f], knock: [`${n} used your code. Is it who you think?`, f], friend: [`You and ${n} are friends now`, c], in: ["You’re in", () => go(S.me.sk == "x" ? "friends" : "find")], reach: [`Through ${n}, ${d.n} ${d.n == 1 ? "person" : "people"} came within reach`, () => go("find")], code: [`${d.why == "old" ? "That code is too old." : "That code was already used."} Ask ${d.n} for a new one`, f], noroom: [d.days > 0 ? `Someone used your code. You can let them in ${d.days == 1 ? "tomorrow" : "in " + d.days + " days"}` : "Someone used your code, but your invitations for this month are used up", f], hello: [`${n} answered your question`, () => go("find")], answered: [`${n} answered you`, c], message: [`${n}: new message`, c], photo: [`${n} sent you a photo`, c], passed: [`${n} read your message and passed`], expired: [`${n} didn’t get to your message`], ended: [`${n} ended your chat`, c] }[d.kind];
   if (m) toast(...m);
 }
 function put(el, html) {
@@ -864,8 +870,16 @@ const act = {
     if (!(min >= 18 && max >= min)) return $("mn").focus();
     tell("setPrefs", { min, max, steps: +$("st").value });
     U.gone = {};
-    if (U.fsk != S.me.sk) tell("edit", { sk: U.fsk });
     shut();
+    if (U.fsk == S.me.sk) return;
+    const e = { ...S.me, photos: S.me.ph, sk: U.fsk }, m = S.me.sk == "x" && ["photos", "want", "words"].map((k) => CHECK[k](e)).find(Boolean);
+    if (m) {
+      act.edit();
+      U.ed.sk = U.fsk;
+      go("you");
+      return toast(m);
+    }
+    tell("edit", { sk: U.fsk });
   },
   chat(i) {
     toChat(i);
@@ -1104,7 +1118,7 @@ const act = {
   },
   enter() {
     U.by = "";
-    sheet(`<div class="g"><h2>Enter a code</h2>${box("ec")}<p class="s">${S.circle.late ? "You’ll come in with this code. Your profile stays the same." : S.circle.alone ? "You’ll join your friend’s circle. Your profile stays the same." : "You’ll become friends, and the people around them come closer to you."}</p><button class="b w" data-do="useit">${S.circle.alone || S.circle.late ? "Join" : "Add"}</button><button class="link" data-do="shut">Cancel</button></div>`);
+    sheet(`<div class="g"><h2>Enter a code</h2>${box("ec")}<p class="s">${S.circle.late || S.circle.alone && !S.chats.some((c) => c.fr) ? `${S.circle.late ? "You’ll come in with this code" : "You’ll join your friend’s circle"}. Your profile stays the same.${S.chats.length || S.blocked.length ? " <b>You start again as someone new, so your chats, your friends and the people you blocked go from this phone.</b>" : ""}` : "You’ll become friends, and the people around them come closer to you."}</p><button class="b w" data-do="useit">${S.circle.alone || S.circle.late ? "Join" : "Add"}</button><button class="link" data-do="shut">Cancel</button></div>`);
   },
   async paste() {
     if (window.EvenlyNative && EvenlyNative.paste) return window.pasted(EvenlyNative.paste());
@@ -1206,7 +1220,8 @@ const act = {
     render();
   },
   async erase() {
-    Object.assign(U, { sure: 0, cur: null, draft: {}, area: null, city: null, find: "", gone: {}, undo: [], pics: {}, top: null, step: -1 });
+    if (U.stay && window.EvenlyNative && EvenlyNative.stay) EvenlyNative.stay(false);
+    Object.assign(U, { stay: false, sure: 0, cur: null, draft: {}, area: null, city: null, find: "", gone: {}, undo: [], pics: {}, top: null, step: -1 });
     keep();
     await tell("erase");
   }
