@@ -83,6 +83,21 @@ adb shell dumpsys notification --noredact | grep "mId='connected'" | grep -q "mS
 line() { adb shell dumpsys notification --noredact | tr -d '\r' | awk -v p="pkg=$P " '/NotificationRecord\(/ { on = index($0, p) && / id=1 / } on && match($0, /mUpdateTimeMs=[0-9]+/) { print substr($0, RSTART, RLENGTH); exit }'; }
 reopen() { adb shell input keyevent 3; sleep 4; adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 6; }
 T1=$(line); [ -n "$T1" ] || fail "no line that says you are connected"; reopen; T2=$(line); [ "$T1" = "$T2" ] && echo "ok  opening the app leaves the line alone" || fail "opening the app puts the line up again: $T1, then $T2"
+
+# The neutral look, chosen on the real screen: what the phone shows outside the app does not say who or what.
+reach() { for _ in $(seq 1 12); do F=$(look "$1"); Y=$(echo "$F" | cut -d' ' -f2); [ -n "$F" ] && [ "$Y" -gt $((H / 8)) ] && [ "$Y" -lt $((H * 80 / 100)) ] && return; adb shell input swipe 500 $((H * 70 / 100)) 500 $((H * 40 / 100)) 400; sleep 2; done; seen; fail "not reached: $1"; }
+notes() { adb shell dumpsys notification --noredact | tr -d '\r'; }
+note() { adb shell am broadcast -n $P/.TestReceiver --es notice "Mia wrote to you" > /dev/null; sleep 3; }
+note; notes | grep -q "Mia wrote to you" || fail "the test notification is not there"
+tap You; reach "Neutral look"; tap "Neutral look"; sleep 3; shot 3a-neutral
+notes | grep -q "So you hear about matches" && fail "with the neutral look the line still says what the app is for"
+notes | grep -q "So you hear what is new" || fail "the line did not follow the neutral look at once"
+note; N=$(notes); echo "$N" | grep -q "Mia wrote to you" && fail "a name in a notification with the neutral look"; echo "$N" | grep -q "New message" || fail "no neutral notification"
+reopen; notes | grep -q "So you hear what is new" || fail "the neutral line is gone after opening the app again"
+adb shell input keyevent 3; sleep 2; note; N=$(notes); echo "$N" | grep -q "Mia wrote to you" && fail "a name in a notification after opening again"; echo "$N" | grep -q "New message" || fail "no neutral notification after opening again"
+echo "ok  with the neutral look, the line and the notifications do not say who or what, also after opening again"
+adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 6; reach "Neutral look"; tap "Neutral look"; sleep 3
+notes | grep -q "So you hear about matches" && echo "ok  and the house style brings the usual line back" || fail "the usual line did not come back"
 if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 34 ]; then # older ones do not let anyone swipe it away
   adb shell input keyevent 3; sleep 2; adb shell cmd statusbar expand-notifications; sleep 3; find_ "Staying connected"; shot 3b-line
   # A slow test phone sometimes misses a quick swipe, or the list moves just then. So look where the line is and swipe again, as anyone would.
@@ -92,7 +107,6 @@ if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 34 ]; then # o
 fi
 
 # A backup, through the screen of Android itself, and then opened again as on a new phone.
-reach() { for _ in $(seq 1 12); do F=$(look "$1"); Y=$(echo "$F" | cut -d' ' -f2); [ -n "$F" ] && [ "$Y" -gt $((H / 8)) ] && [ "$Y" -lt $((H * 80 / 100)) ] && return; adb shell input swipe 500 $((H * 70 / 100)) 500 $((H * 40 / 100)) 400; sleep 2; done; seen; fail "not reached: $1"; }
 adb shell "rm -f /sdcard/Download/evenly-backup-*"
 tap You; reach "Make a backup"; tap "Make a backup"; tap EditText; adb shell input text correct-horse; adb shell input keyevent 61; adb shell input text correct-horse; adb shell input keyevent 61; sleep 2; shot 4-backup-form
 tap "Save the file"; sleep 4; shot 4-backup # not with Enter: Android loses that key while the keyboard closes
