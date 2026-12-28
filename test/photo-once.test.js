@@ -122,6 +122,19 @@ test('words go with the photo, and with a photo that opens once they are only sh
   await page.locator('#once').getByText('Only for you').waitFor(); await page.locator('#once').click(); assert.equal(await page.getByText('Only for you').count(), 0); assert.deepEqual(errors, [])
 })
 
+test('the words stand under the photo, clear of everything else, in the chat and while a photo that opens once is open', async t => {
+  const { page, sent, reply } = await chat(t, [{ s: 'm', p: '665544332211', c: 'Test with the new camera, and it looks great for now.', o: 1, w: 1, wait: 1, old: 1, t: 1 }, { s: 't', p: 'aabbccddeeff', o: 1, c: 'Only for you', t: 2 }])
+  await page.setViewportSize({ width: 372, height: 800 })
+  const jpg = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 300; c.height = 200; return c.toDataURL('image/jpeg') })
+  const box = async (l) => { const b = await l.boundingBox(); return { top: b.y, end: b.y + b.height } }
+  await page.waitForFunction(() => window.sent.some(m => m.cmd === 'photoData')); await reply({ re: (await sent('photoData'))[0].id, ok: jpg }); await page.locator('#log img').waitFor()
+  const photo = await box(page.locator('#log img')); const words = await box(page.getByText('Test with the new camera')); const row = await box(page.locator('#log p').first()); const line = await box(page.getByText('Not sent yet.'))
+  assert(words.top >= photo.end && words.end <= row.end && line.top >= row.end, JSON.stringify({ photo, words, row, line }))
+  await page.getByRole('button', { name: 'Photo that opens once. Tap to open it.' }).click(); await reply({ re: (await sent('once'))[0].id, ok: jpg }); await page.locator('#once img').waitFor()
+  const open = await box(page.locator('#once img')); const under = await box(page.locator('#once').getByText('Only for you')); const tip = await box(page.getByText('This photo opens once.'))
+  assert(under.top >= open.end && tip.top >= under.end, JSON.stringify({ open, under, tip }))
+})
+
 test('the photo, the choices and Send fit on the screen without scrolling', async t => {
   const { page } = await chat(t, [{ s: 't', m: 'Hi', t: 1 }])
   for (const [width, height] of [[320, 480], [412, 915]]) for (const [w, h] of [[600, 1800], [1800, 600]]) {
