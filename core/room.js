@@ -179,6 +179,7 @@ class Room {
     this._loadRoom()
     if (this.keeper) try { fs.rmSync(path.join(this.dir, 'pics'), { recursive: true, force: true }) } catch (e) { console.error('Old photos could not be erased. Please delete this folder yourself: ' + path.join(this.dir, 'pics') + ' (' + e.message + ')') } // earlier versions of a keeper stored photos
     if (this.me) for (const v of this.S.chain) this.put(v, null, true, R.TRUST)
+    if (this.me) this._fromBackup()
     if (this.me) for (const who in this.S.chats) this._expect(who)
     this.swarm = new Hyperswarm({ maxPeers: this.keeper ? 64 : 24, ...this.swarmOpts })
     this.swarm.on('error', () => {})
@@ -699,8 +700,9 @@ class Room {
   // arrived yet. Whoever has the file and the password is that person, so they have to be checked again.
   _restarted (m) {
     const who = m.pk; const ch = this.S.chats[who]; if (!ch || ch.end || !(m.t > (ch.re || 0)) || !(m.t <= this.now() + R.SKEW)) return // an old letter must not turn a chat back, also not one from before this chat began. And a date that still has to come would keep every later one out
+    const held = ch.got; delete ch.got; this._held(who, held); if (ch.end) return this.save(true)
     const wait = Object.keys(ch.box).map(Number).sort((a, b) => a - b).map(i => [i, ch.box[i].body])
-    ch.old = [...(ch.old || []), ...ch.ks]; ch.ks = [m.ck]; ch.in = 0; ch.out = 0; ch.box = {}; ch.re = m.t; ch.rs = 1; delete ch.got; delete ch.gap; delete ch.again
+    ch.old = [...(ch.old || []), ...ch.ks]; ch.ks = [m.ck]; ch.in = 0; ch.out = 0; ch.box = {}; ch.re = m.t; ch.rs = 1; delete ch.gap; delete ch.again
     for (const [t, w] of this.tagWanted) if (w.who === who) this.tagWanted.delete(t)
     this._upto = null // make them again, see _expect
     const f = this.S.friends[who]; const sure = f?.sure || ch.sure; if (f) delete f.sure; delete ch.sure; this.compared.delete(who)
@@ -1075,7 +1077,7 @@ class Room {
     ch.got = ch.got || {}
     if (w.i >= ch.in && !ch.got[w.i]) {
       ch.got[w.i] = it; this._owed = true
-      while (ch.got[ch.in]) { const { b, t } = ch.got[ch.in]; delete ch.got[ch.in]; ch.in++; if (b) this._incoming(w.who, b, Number.isInteger(t) && t > 0 ? Math.min(t, this.now()) : this.now()) } // in order, once each, with the time that is inside
+      while (ch.got[ch.in]) { const { b, t } = ch.got[ch.in]; delete ch.got[ch.in]; ch.in++; this._take(w.who, b, t) } // in order, once each, with the time that is inside
       if (Object.keys(ch.got).length) ch.gap = ch.gap || this.now(); else delete ch.gap // one before it is missing
       this._expect(w.who)
       if (!this._remail) this._remail = this.later(20, () => { this._remail = null; this._mails() })
@@ -1087,6 +1089,13 @@ class Room {
     if (con) this._send(con, { a: 'got', pre }); else this._delivered(pre)
   }
 
+  _take (who, b, t) { if (b) this._incoming(who, b, Number.isInteger(t) && t > 0 ? Math.min(t, this.now()) : this.now()) }
+  // A chat starts counting anew after a backup, here or on the other phone. What came before its turn was confirmed already, so
+  // nobody sends it again: it goes into the chat now, also without the one that was missing.
+  _held (who, held) {
+    for (const i of Object.keys(held || {}).map(Number).sort((a, b) => a - b)) try { this._take(who, held[i].b, held[i].t) } catch (e) { this.emit('error', String(e?.stack || e)) }
+  }
+  _fromBackup () { for (const [who, ch] of Object.entries(this.S.chats)) if (ch.held) { const held = ch.held; delete ch.held; this._held(who, held); this.save() } }
   _incoming (who, b, t) {
     const ch = this.S.chats[who]
     if (b.k === 'warn') return this._heard(who, b)
@@ -1116,7 +1125,7 @@ class Room {
   unphoto (who, id) {
     const ch = this.S.chats[who]; const i = ch ? ch.m.findIndex(m => m.w && !m.out && m.p === id) : -1; if (i < 0) return false // once it left, it may be there already
     ch.m.splice(i, 1); try { fs.unlinkSync(path.join(this.dir, 'photos', id)) } catch {}
-    this.save(); this.changed(); return true
+    delete this._saved[who]; this.save(); this.changed(); return true // the next message makes the chat as long as it was, and it has to be written all the same
   }
   _photosOut (who) {
     const con = this.direct(who); const ch = this.S.chats[who]; if (!con || !ch || ch.end) return

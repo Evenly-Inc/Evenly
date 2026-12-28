@@ -47,13 +47,17 @@ function restore (dir, text, password, now = Date.now()) {
   // A code that was still open may have been used since. Drop them all, so that nobody can come in on one twice.
   S.invites = (S.invites || []).filter(i => i.who)
   S.restored = now
+  // What the phone found out after an earlier backup does not count for this one: it asks around again.
+  for (const f of ['read', 'answered', 'answeredAt', 'found', 'mine', 'mineT']) delete S[f]
   // Friends find my phone with this key. Someone who was a friend when the backup was made may not be one any more.
   S.nk = c.hex(c.random(16)); for (const f of Object.values(S.friends || {})) { delete f.g; delete f.pre; delete f.done }
   delete S.since // this phone starts collecting people again, a part each day
   // Every chat goes on with a fresh key and counts from the start. The numbers in the backup are from an earlier moment,
   // so with the old key messages would get lost, or a number would be used twice. The other side hears it in a letter.
   for (const ch of Object.values(S.chats || {})) if (!ch.end) {
-    ch.old = [...(ch.old || []), ...(ch.ks || [])]; ch.ks = [c.hex(c.random(32))]; ch.in = 0; ch.re = now; ch.rs = 1; ch.again = {}; delete ch.got; delete ch.gap
+    ch.old = [...(ch.old || []), ...(ch.ks || [])]; ch.ks = [c.hex(c.random(32))]; ch.in = 0; ch.re = now; ch.rs = 1; ch.again = {}; delete ch.gap
+    if (Object.keys(ch.got || {}).length) ch.held = ch.got // came before its turn and was confirmed: read when the phone starts
+    delete ch.got
     // What I wrote and was still on its way goes again, numbered from the start. If it did arrive, it comes twice. That is better than never.
     const wait = Object.keys(ch.box || {}).map(Number).sort((a, b) => a - b); const nr = new Map(wait.map((i, n) => [i, n])); const box = {}
     wait.forEach((i, n) => { box[n] = { t: now, body: ch.box[i].body } }); ch.box = box; ch.out = wait.length
