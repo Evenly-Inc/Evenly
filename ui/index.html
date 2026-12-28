@@ -79,6 +79,12 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--main)}
 #crop{width:min(100%,(90vh - 365px)*.8);min-width:160px;aspect-ratio:4/5;margin:0 auto;border-radius:20px;overflow:hidden;position:relative;touch-action:none;cursor:grab;background:var(--tint) center/cover;user-select:none;-webkit-user-select:none}#crop:active{cursor:grabbing}#crop img{position:absolute;left:0;top:0;max-width:none;height:auto;transform-origin:0 0;pointer-events:none;-webkit-user-drag:none}
 
 #once{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}#once img{max-width:100%;max-height:80%;object-fit:contain}#once p{color:#fff;text-align:center}
+/* emoji and stickers in a chat */
+#cf .in{position:relative;flex:1;display:block}#cf .in input{padding-right:48px}#cf .in .rnd{position:absolute;right:3px;top:50%;margin-top:-22px;width:44px;height:44px;color:var(--soft)}#cf .in [aria-expanded=true]{color:var(--main)}
+#pk{width:100%;height:38vh;flex:none;display:flex;flex-direction:column;padding-top:8px}#pk[hidden]{display:none}.pt{display:flex;gap:6px;align-items:center}.pt button:not(.rnd){min-height:44px;padding:6px 18px;border:0;border-radius:22px;background:none;font-weight:650;color:var(--soft)}.pt [aria-pressed=true]{background:var(--tint)!important;color:var(--ink)!important}.pt .rnd{margin-left:auto}
+.pl{flex:1;overflow-y:auto;overscroll-behavior:contain;outline:0}.pl h3{color:var(--soft);font-size:14.5px;padding:10px 4px 2px}.em{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr))}.em button{height:44px;padding:0;border:0;border-radius:12px;background:none;font-size:27px;line-height:1}.em button:active,.ss button:active{background:var(--tint)}
+.ss{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;padding-top:8px}.ss button{border:0;border-radius:18px;background:none;padding:6px;color:var(--soft);font-size:14px;font-weight:600}.stk{display:block;overflow:visible;width:100%;height:auto}.stk .u *{stroke:#fff;stroke-linejoin:round;stroke-linecap:round;stroke-width:16px}.stk g[transform] .u *{stroke-width:2.2px}
+#log .only{background:none;color:inherit;padding:2px 0}#log .only .stk{width:150px}/* the neutral look keeps the stickers grey */.quiet .stk{filter:grayscale(1)}#log .big{font-size:46px;line-height:1.2}
 </style></head><body>
 <main id="find" hidden><div id="top"><b><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path class="l" d="M11.400 20.500C6 16.500 2 13 2 8.600A5.300 5.300 0 0 1 11.400 5.500Z"/><path class="r" d="M12.600 20.500C18 16.500 22 13 22 8.600A5.300 5.300 0 0 0 12.600 5.500Z"/></svg>Evenly</b><span class="row" style="gap:0"><button class="rnd" data-do="undo" id="undo" aria-label="Undo last pass"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a6 6 0 010 12h-3"/></svg></button><button class="rnd" data-do="filters" aria-label="Filters"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg></button></span></div><div id="deck"></div></main>
 <main id="chats" hidden></main><main id="friends" hidden></main><main id="chat" hidden></main><main id="you" hidden></main><main id="join" hidden></main>
@@ -154,7 +160,7 @@ const tone = () => {
 tone();
 const keep = () => {
   try {
-    localStorage.setItem("ui", JSON.stringify({ ranks: U.ranks, draft: U.draft, stay: U.stay, quiet: U.quiet, icon: U.icon, area: U.area, near: U.near }));
+    localStorage.setItem("ui", JSON.stringify({ ranks: U.ranks, draft: U.draft, stay: U.stay, quiet: U.quiet, icon: U.icon, area: U.area, near: U.near, used: U.used }));
   } catch {
   }
 };
@@ -417,6 +423,60 @@ function match(id) {
   const half = (x) => `<span>${esc((x.n || "?")[0])}${x.ph && x.ph[0] ? im(x.ph[0]) : ""}</span>`;
   sheet(`<div class="conf" aria-hidden="true">${calm() ? "" : Array.from({ length: 36 }, () => `<i style="left:${rnd(0, 100)}%;--a:${rnd(-900, 900)}deg;animation-delay:${rnd(0.35, 1.6)}s"></i>`).join("")}</div><div class="g"><div class="duo">${half(S.me)}${half(p)}</div><h1>You like each other</h1><p>Say something to ${esc(p.n)}. They asked: “${esc(p.q || "")}”</p><button class="b w" data-do="chat" data-i="${id}">Write to ${esc(p.n)}</button><button class="link" data-do="shut">Keep looking</button></div>`, "match");
 }
+const EMOJI = [
+  ["Smileys", "😀 😃 😄 😁 😆 😅 😂 🤣 🙂 🙃 😉 😊 😇 🥰 😍 🤩 😘 😗 😚 😙 😋 😛 😜 🤪 😝 🤗 🤭 🤫 🤔 🤨 😐 😑 😶 😏 😒 🙄 😬 😌 😔 😪 🤤 😴 😷 🤒 🤕 🤢 🤧 🥵 🥶 🥴 😵 🤯 🤠 🥳 😎 🤓 🧐 😕 😟 🙁 😮 😯 😲 😳 🥺 😦 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 😈 💀 💩 🤡 👻 👽 🤖 😺 😹 😻 🙈 🙉 🙊"],
+  ["Hearts", "❤️ 🧡 💛 💚 💙 💜 🤎 🖤 🤍 💕 💞 💓 💗 💖 💘 💝 💔 💋 💌 🌹 💐 💍 💑 👩‍❤️‍👩 👨‍❤️‍👨 🔥 ✨ 💫 💯"],
+  ["Hands and people", "👋 🤚 ✋ 🖖 👌 🤏 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 👍 👎 ✊ 👊 👏 🙌 👐 🤝 🙏 ✍️ 💪 👀 🙋‍♀️ 🙋 🙋‍♂️ 🤷‍♀️ 🤷 🤷‍♂️ 🤦‍♀️ 🤦 🤦‍♂️ 💃 🕺 🚶 🏃 🧘 👫 👭 👬"],
+  ["Animals and nature", "🐶 🐱 🐭 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🦆 🦉 🐴 🦄 🐝 🦋 🐌 🐢 🐙 🐬 🐳 🦥 🌸 🌻 🌷 🌵 🌲 🍀 🍂 🌍 🌙 ⭐ ☀️ ⛅ 🌧️ ⛈️ 🌈 ❄️ ⛄ 🌊"],
+  ["Food and drink", "🍎 🍌 🍉 🍇 🍓 🍒 🍑 🥑 🌶️ 🥐 🧀 🥞 🍔 🍟 🍕 🌮 🥗 🍝 🍜 🍣 🍦 🍩 🍪 🎂 🍰 🧁 🍫 🍿 ☕ 🍵 🍺 🍻 🥂 🍷 🍸 🍹 🍾"],
+  ["Things to do", "⚽ 🏀 🎾 🏐 🏓 🏸 🏊 🚴 🧗 ⛵ ⛷️ 🎳 🎯 🎲 🎮 🧩 ♟️ 🎨 🎬 🎤 🎧 🎸 🎹 🎻 📚 📷 🏕️ 🏖️ ⛰️ 🗺️ 🚲 🚗 🚆 ✈️ 🏠 🎉 🎁 🎈 🎄 📅 ⏰ 📍 📞 💡 ✅ ❌ ❓ ❗"]
+].map(([n, l]) => [n, l.split(" ")]);
+const ONE = "(?:\\p{Regional_Indicator}{2}|\\p{Extended_Pictographic}(?:\\uFE0F|\\p{Emoji_Modifier})*(?:\\u200D\\p{Extended_Pictographic}(?:\\uFE0F|\\p{Emoji_Modifier})*)*)", BIG = new RegExp(`^${ONE}(?:\\s*${ONE}){0,2}$`, "u"), END = new RegExp(`(?:${ONE}|.)$`, "us");
+const NIGHT = "#2a0d1f", ln = (d, w = 7, c = NIGHT) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`, fl = (d, c) => `<path d="${d}" fill="${c}"/>`, ci = (x, y, r, c = NIGHT) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+const mini = (x, y, k, a = 0) => `<g transform="translate(${x} ${y}) rotate(${a}) scale(${k}) translate(-12 -12)">${fl(HL, "#d4145a")}${fl(HR, "#ff8a3d")}</g>`;
+const EYES = ci(74, 90, 8) + ci(126, 90, 8) + ci(77, 87, 2.6, "#fff") + ci(129, 87, 2.6, "#fff"), SHUT = ln("M64 92q10 9 20 0") + ln("M116 92q10 9 20 0"), GLAD = ln("M63 94q11-14 22 0") + ln("M115 94q11-14 22 0"), SMILE = ln("M82 110q18 17 36 0"), OPEN = fl("M78 107h44q-2 27-22 27t-22-27z", NIGHT) + fl("M88 126q12-9 24 0-5 8-12 8t-12-8z", "#ff6b9b"), BLUSH = ci(58, 108, 8, "#ffb3c7") + ci(142, 108, 8, "#ffb3c7");
+const STICKERS = [
+  ["👋 Hi!", "Hi!", EYES + SMILE, ln("M166 104q14-10 16-30", 9, "#ff8a3d") + `<g transform="rotate(14 182 56)">${ln("M173 58V42M182 56V36M191 58V42", 8, "#ff8a3d")}${ci(182, 64, 13, "#ff8a3d")}</g>` + ln("M150 30q8 2 12 9M158 16q12 3 18 12", 5, "#d4145a")],
+  ["😂 Haha!", "Haha!", ln("M64 82l18 9-18 9") + ln("M136 82l-18 9 18 9") + OPEN, fl("M44 96q-20 8-18 21 3 11 14 6 9-6 4-27zM156 96q20 8 18 21-3 11-14 6-9-6-4-27z", "#4aa8ff")],
+  ["😍 Love it!", "Love it!", `<g fill="#fff">${[74, 126].map((x) => `<path transform="translate(${x} 90) scale(1.500) translate(-12 -12)" d="M12 20.500C6 16 2 13 2 8.600A5.300 5.300 0 0 1 12 5.500A5.300 5.300 0 0 1 22 8.600C22 13 18 16 12 20.500Z"/>`).join("")}</g>` + OPEN, mini(28, 46, 1.5, -18) + mini(174, 40, 1.9, 16)],
+  ["😘 Kiss!", "Kiss!", ci(74, 90, 8) + ci(77, 87, 2.6, "#fff") + ln("M116 92q10 9 20 0") + BLUSH + ln("M108 106q13 3 3 9 12 3-1 11", 6), mini(160, 142, 1.6, 14) + mini(182, 112, 1.1, 24)],
+  ["😊 Aww!", "Aww!", GLAD + BLUSH + SMILE, mini(100, 24, 1.4)],
+  ["🎉 Yay!", "Yay!", GLAD + OPEN, fl("M70 50L100 2l30 48q-30 12-60 0z", "#6a2bd9") + ci(100, 6, 8, "#ffd23f") + ln("M84 32l32 12", 6, "#ffd23f") + ln("M20 60l10 8M178 56l-9 10", 7, "#d4145a") + ln("M14 100h12M174 100h12", 7, "#ff8a3d")],
+  ["👍 Yes!", "Yes!", EYES + SMILE, ci(158, 142, 27, "#1f9d61") + ln("M146 143l9 9 16-19", 8, "#fff")],
+  ["☕ Coffee?", "Coffee?", EYES + SMILE, ln("M181 136h6q9 0 9 9t-13 9", 6) + fl("M134 126h48v24q0 18-18 18h-12q-18 0-18-18z", NIGHT) + ln("M142 140h32", 6, "#ff8a3d") + ln("M148 114q-6-7 0-14M166 114q-6-7 0-14", 5, "#b98aa3")],
+  ["🤔 Hmm…", "Hmm…", EYES + ln("M62 72q10-8 22-4M116 76h20", 6) + ln("M86 118q14-8 28 0"), ci(160, 42, 6) + ci(174, 26, 8) + ci(190, 6, 9)],
+  ["😅 Oops!", "Oops!", EYES + ln("M78 116q7-9 14.500 0t14.500 0 14.500 0"), fl("M164 34q18 22 12 34-6 9-17 5-11-6-7-18 3-9 12-21z", "#4aa8ff")],
+  ["🥺 Miss you", "Miss you", ci(74, 92, 11) + ci(126, 92, 11) + ci(78, 87, 4, "#fff") + ci(130, 87, 4, "#fff") + ln("M88 122q12-10 24 0"), fl("M138 104q13 16 9 25-5 7-13 4-8-5-5-14 3-7 9-15z", "#4aa8ff")],
+  ["😴 Good night", "Good night", SHUT + ln("M92 114q8 6 16 0"), fl("M40 14a30 30 0 1 0 28 40A26 26 0 0 1 40 14z", "#ffd23f") + ln("M146 44h18l-18 20h18M176 8h14l-14 16h14", 6)]
+].map(([m, n, f, x]) => ({ m: m + " (sticker)", n, f, x }));
+const sticker = (m) => STICKERS.find((s) => s.m == m);
+const stick = (s) => `<svg class="stk" viewBox="-8 -14 220 196" role="img" aria-label="Sticker: ${s.n}"><g transform="translate(13.600 18) scale(7.200)"><g class="u">${fl(HL)}${fl(HR)}</g></g><g class="u">${s.x}</g><g transform="translate(13.600 18) scale(7.200)">${fl("M10 6h4v11l-2 2-2-2z", "#fff")}${fl(HL, "#d4145a")}${fl(HR, "#ff8a3d")}</g>${s.f}${s.x}</svg>`;
+const FACE = '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14.500q4 4 8 0M9 9.500v.01M15 9.500v.01"/></svg>';
+const picker = () => {
+  const e = U.pk != "s", b = (x) => `<button type="button" data-do="emoji" data-i="${x}">${x}</button>`, used2 = (U.used || []).filter((x) => EMOJI.some((g) => g[1].includes(x)));
+  return `<div class="pt"><button type="button" data-do="pkt" data-i="e" aria-pressed="${e}">Emoji</button><button type="button" data-do="pkt" data-i="s" aria-pressed="${!e}">Stickers</button>${e ? '<button type="button" class="rnd" data-do="unemoji" aria-label="Delete"><svg class="ic" viewBox="0 0 24 24"><path d="M9 5h11a1 1 0 011 1v12a1 1 0 01-1 1H9l-6-7zM12 9.500l5 5M17 9.500l-5 5"/></svg></button>' : ""}</div>
+ <div class="pl" tabindex="-1">${e ? (used2.length ? `<h3>Used before</h3><div class="em">${used2.map(b).join("")}</div>` : "") + EMOJI.map(([n, l]) => `<h3>${n}</h3><div class="em">${l.map(b).join("")}</div>`).join("") : `<div class="ss">${STICKERS.map((s, i) => `<button type="button" data-do="stick" data-i="${i}" aria-label="Send sticker: ${s.n}">${stick(s)}<span aria-hidden="true">${s.n}</span></button>`).join("")}</div>`}</div>`;
+};
+function showPicker(on) {
+  const p = $("pk");
+  if (!p) return;
+  p.hidden = !on;
+  $("pkb").setAttribute("aria-expanded", on);
+  if (on) {
+    $("ci").blur();
+    p.innerHTML = picker();
+  } else p.innerHTML = "";
+}
+function type(t, del) {
+  const i = $("ci");
+  let a = i.selectionStart, b = i.selectionEnd;
+  if (del && a == b) a -= (i.value.slice(0, a).match(END) || [""])[0].length;
+  if (i.value.length - (b - a) + t.length > i.maxLength) return;
+  i.setRangeText(t, a, b, "end");
+  i.scrollLeft = i.scrollWidth;
+  U.draft["c" + U.cur] = i.value;
+  keep();
+}
 const wrote = (c) => c.m.some((m) => m.s != "n");
 function chats() {
   const on = S.chats.filter((c) => !c.end && !c.fr), old = S.chats.filter((c) => c.end), fresh = on.filter((c) => !wrote(c)), talk = S.chats.filter((c) => !c.end && wrote(c)), n = talk.length;
@@ -428,8 +488,9 @@ const OKAY = ' <svg class="ck" viewBox="0 0 24 24" role="img" aria-label="Checke
 const li = (c, x) => {
   const m = last(c.m) || {};
   x = typeof x == "string" ? x : "";
-  return `<button class="it" id="c-${c.id}" data-do="chat" data-i="${c.id}">${c.live && !c.end ? `<span class="on">${av(c.p)}</span>` : av(c.p)}<div><h3>${nm(c.p)}${c.sure ? OKAY : ""}</h3><p class="s">${x && !(c.un && m.s == "t") ? x : m.p ? "Photo" : esc(m.m || "")}</p></div>${c.un && !c.end ? '<span class="dot" role="img" aria-label="New"></span>' : ""}</button>`;
+  return `<button class="it" id="c-${c.id}" data-do="chat" data-i="${c.id}">${c.live && !c.end ? `<span class="on">${av(c.p)}</span>` : av(c.p)}<div><h3>${nm(c.p)}${c.sure ? OKAY : ""}</h3><p class="s">${x && !(c.un && m.s == "t") ? x : m.p ? "Photo" : sticker(m.m) ? "Sticker: " + sticker(m.m).n : esc(m.m || "")}</p></div>${c.un && !c.end ? '<span class="dot" role="img" aria-label="New"></span>' : ""}</button>`;
 };
+const only = (m) => m.p || m.s == "n" ? "" : sticker(m.m) ? " only" : BIG.test(m.m || "") ? " only big" : "";
 const atChatBottom = (log) => log.scrollHeight - log.clientHeight - log.scrollTop <= 1;
 const followSize = (log) => {
   let h = log.clientHeight;
@@ -451,7 +512,7 @@ function chat() {
   if (!$("log") || $("chat")._id != c.id + c.end + c.sure) {
     $("chat")._id = c.id + c.end + c.sure;
     $("chat")._h = null;
-    put($("chat"), `<div class="hd"><button class="rnd" data-do="back" aria-label="Back"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="it" style="padding:0;flex:1" data-do="who">${av(p)}<div><h3>${nm(p)}${c.sure ? OKAY : ""}</h3><p class="s" id="cs"></p></div></button><button class="link" data-do="more">More</button></div><div id="log" aria-live="polite"></div>${c.end ? "" : `<form id="cf"><button type="button" class="rnd" data-do="pick" aria-label="Send a photo"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="9" cy="11" r="1.800"/><path d="M5 18l5-4 3 2 3-3 4 4"/></svg></button><input type="text" id="ci" maxlength="5000" aria-label="Message" autocomplete="off" placeholder="Message" value="${esc(U.draft["c" + c.id] || "")}"><button class="b">Send</button></form>`}`);
+    put($("chat"), `<div class="hd"><button class="rnd" data-do="back" aria-label="Back"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="it" style="padding:0;flex:1" data-do="who">${av(p)}<div><h3>${nm(p)}${c.sure ? OKAY : ""}</h3><p class="s" id="cs"></p></div></button><button class="link" data-do="more">More</button></div><div id="log" aria-live="polite"></div>${c.end ? "" : `<form id="cf"><button type="button" class="rnd" data-do="pick" aria-label="Send a photo"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="9" cy="11" r="1.800"/><path d="M5 18l5-4 3 2 3-3 4 4"/></svg></button><span class="in"><input type="text" id="ci" maxlength="5000" aria-label="Message" autocomplete="off" placeholder="Message" value="${esc(U.draft["c" + c.id] || "")}"><button type="button" class="rnd" id="pkb" data-do="picker" aria-label="Emoji and stickers" aria-expanded="false" aria-controls="pk">${FACE}</button></span><button class="b">Send</button></form><div id="pk" hidden></div>`}`);
     followSize($("log"));
   }
   $("cs").textContent = c.end ? "Ended" : c.live ? "Online" : "Offline. They’ll get it later";
@@ -460,7 +521,7 @@ function chat() {
   log._gap = c.gap;
   const first = `[data-message="${c.more}"]`;
   const oldTop = !follow && c.m.length ? (_a = log.querySelector(first)) == null ? void 0 : _a.offsetTop : void 0;
-  put(log, (c.more ? `<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>` : "") + c.m.map((m, i) => `<p data-message="${c.more + i}" class="${m.s}${m.wait ? " wait" : ""}">${m.p ? onceOr(m) : esc(m.m)}</p>${m.wait && m.p && !m.out ? `<p class="n mine">Not sent yet. ${m.old ? `A photo that opens once only goes to the newest Evenly, and ${esc(c.p.n)} has an older one.` : `It goes when ${esc(c.p.n)} is online.`} <button class="link" data-do="unphoto" data-i="${m.p}">Cancel this photo</button></p>` : ""}`).join("") + (c.m.some((m) => m.wait && (!m.p || m.out)) ? '<p class="n">Faded messages are still on their way.</p>' : "") + (c.gap ? '<p class="n">An earlier message from them is still on its way.</p>' : "") + (U.photo && U.photo.who == c.id && !c.end ? `<p class="n">Your photo is ready.<span style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:6px 0"><button class="link" data-do="sendpic">Send it</button><button class="link" data-do="sendonce">Send to open once</button><button class="link" data-do="sendonce" data-i="3">Once, for 3 seconds</button><button class="link" data-do="sendonce" data-i="10">Once, for 10 seconds</button><button class="link" data-do="nopic">Don’t send</button></span>Once means: ${esc(c.p.n)} can open it one time, and then it is gone from both phones. Someone can still take a picture of their screen with another phone.</p>` : ""));
+  put(log, (c.more ? `<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>` : "") + c.m.map((m, i) => `<p data-message="${c.more + i}" class="${m.s}${m.wait ? " wait" : ""}${only(m)}">${m.p ? onceOr(m) : sticker(m.m) && m.s != "n" ? stick(sticker(m.m)) : esc(m.m)}</p>${m.wait && m.p && !m.out ? `<p class="n mine">Not sent yet. ${m.old ? `A photo that opens once only goes to the newest Evenly, and ${esc(c.p.n)} has an older one.` : `It goes when ${esc(c.p.n)} is online.`} <button class="link" data-do="unphoto" data-i="${m.p}">Cancel this photo</button></p>` : ""}`).join("") + (c.m.some((m) => m.wait && (!m.p || m.out)) ? '<p class="n">Faded messages are still on their way.</p>' : "") + (c.gap ? '<p class="n">An earlier message from them is still on its way.</p>' : "") + (U.photo && U.photo.who == c.id && !c.end ? `<p class="n">Your photo is ready.<span style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:6px 0"><button class="link" data-do="sendpic">Send it</button><button class="link" data-do="sendonce">Send to open once</button><button class="link" data-do="sendonce" data-i="3">Once, for 3 seconds</button><button class="link" data-do="sendonce" data-i="10">Once, for 10 seconds</button><button class="link" data-do="nopic">Don’t send</button></span>Once means: ${esc(c.p.n)} can open it one time, and then it is gone from both phones. Someone can still take a picture of their screen with another phone.</p>` : ""));
   if (follow) log.scrollTop = log.scrollHeight;
   else if (oldTop !== void 0) log.scrollTop = scroll + log.querySelector(first).offsetTop - oldTop;
 }
@@ -681,6 +742,10 @@ window.goBack = () => {
   if (U.page && U.tab == "you") {
     U.page = null;
     render();
+    return true;
+  }
+  if (U.tab == "chat" && $("pk") && !$("pk").hidden) {
+    showPicker(false);
     return true;
   }
   if (U.tab == "chat") {
@@ -920,6 +985,24 @@ const act = {
   wrap() {
     shut();
     tell("wrap", U.cur);
+  },
+  picker() {
+    showPicker($("pk").hidden);
+  },
+  pkt(i) {
+    U.pk = i;
+    $("pk").innerHTML = picker();
+  },
+  emoji(i) {
+    type(i);
+    U.used = [i, ...(U.used || []).filter((x) => x != i)].slice(0, 16);
+    keep();
+  },
+  unemoji() {
+    type("", true);
+  },
+  stick(i) {
+    tell("say", U.cur, STICKERS[i].m);
   },
   tofind() {
     go("find");
@@ -1236,7 +1319,7 @@ const act = {
   },
   async erase() {
     if (U.stay && window.EvenlyNative && EvenlyNative.stay) EvenlyNative.stay(false);
-    Object.assign(U, { stay: false, sure: 0, cur: null, draft: {}, area: null, city: null, find: "", gone: {}, undo: [], pics: {}, top: null, step: -1 });
+    Object.assign(U, { stay: false, sure: 0, cur: null, draft: {}, area: null, city: null, find: "", gone: {}, undo: [], pics: {}, top: null, step: -1, used: [] });
     keep();
     await tell("erase");
   }
@@ -1411,6 +1494,9 @@ document.addEventListener("change", (e) => {
     i.onerror = () => toast("This phone can’t open that photo.");
     i.src = u;
   }
+});
+document.addEventListener("focusin", (e) => {
+  if (e.target.id == "ci" && !$("pk").hidden) showPicker(false);
 });
 document.addEventListener("submit", (e) => {
   e.preventDefault();
