@@ -28,7 +28,7 @@ public class StayService extends Service {
       case "dot": return R.drawable.ic_note_dot;
       case "bell": return R.drawable.ic_note_bell;
       case "chat": return R.drawable.ic_note_chat;
-      default: return R.drawable.ic_note;
+      default: return plain(c) ? R.drawable.ic_note_dot : R.drawable.ic_note;
     }
   }
 
@@ -81,8 +81,13 @@ public class StayService extends Service {
 
   private static PendingIntent open(Context c) { return PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE); }
 
+  // With the neutral look on, a notification does not say who or what: people near the phone can read along.
+  static boolean plain(Context c) { return c.getSharedPreferences("notice", Context.MODE_PRIVATE).getBoolean("plain", false); }
+  static void plain(Context c, boolean on) { c.getSharedPreferences("notice", Context.MODE_PRIVATE).edit().putBoolean("plain", on).apply(); }
+
   static void notice(Context c, String channel, String text) {
-    channels(c).notify(text.hashCode(), new Notification.Builder(c, channel).setSmallIcon(icon(c, channel.equals("matches"))).setContentTitle("Evenly").setContentText(text).setContentIntent(open(c)).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).build());
+    boolean plain = plain(c);
+    channels(c).notify(text.hashCode(), new Notification.Builder(c, channel).setSmallIcon(icon(c, channel.equals("matches"))).setContentTitle(plain ? channel.equals("people") ? "New message" : "Something new" : "Evenly").setContentText(plain ? null : text).setContentIntent(open(c)).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).build());
   }
 
   // Android wants this line as long as the app stays connected in the background. It is no news, so it carries no time and
