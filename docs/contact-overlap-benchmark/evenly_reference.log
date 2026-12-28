@@ -1,0 +1,150 @@
+
+300 real, 0 fakes, 10 fooled
+  2 only         now                                fakes  0.0 | friends of friends 30.0 | real people under a tenth   0% | cards of the fifth with fewest friends  13%, most friends  27% (even: 20%), the most shown tenth gets  16%
+  2 only         part, below usual                  fakes  0.0 | friends of friends 30.0 | real people under a tenth   0% | cards of the fifth with fewest friends  12%, most friends  27% (even: 20%), the most shown tenth gets  16%
+  2 only         part, below an eighth              fakes  0.0 | friends of friends 30.0 | real people under a tenth   0% | cards of the fifth with fewest friends  12%, most friends  27% (even: 20%), the most shown tenth gets  16%
+  2 only         route, below usual                 fakes  0.0 | friends of friends 30.0 | real people under a tenth   0% | cards of the fifth with fewest friends  12%, most friends  27% (even: 20%), the most shown tenth gets  16%
+  2 only         route, below a quarter             fakes  0.0 | friends of friends 30.0 | real people under a tenth   0% | cards of the fifth with fewest friends  12%, most friends  27% (even: 20%), the most shown tenth gets  16%
+  2 only         route, below an eighth             fakes  0.0 | friends of friends 30.0 | real people under a tenth   0% | cards of the fifth with fewest friends  12%, most friends  28% (even: 20%), the most shown tenth gets  16%
+  2 only         route, below a 32nd                fakes  0.0 | friends of friends 30.0 | real people under a tenth   0% | cards of the fifth with fewest friends  12%, most friends  28% (even: 20%), the most shown tenth gets  16%
+  2 to 4         now                                fakes  0.0 | friends of friends  6.3 | real people under a tenth   0% | cards of the fifth with fewest friends  20%, most friends  19% (even: 20%), the most shown tenth gets  19%
+  2 to 4         part, below usual                  fakes  0.0 | friends of friends 14.6 | real people under a tenth  30% | cards of the fifth with fewest friends  14%, most friends  24% (even: 20%), the most shown tenth gets  17%
+  2 to 4         part, below an eighth              fakes  0.0 | friends of friends  7.0 | real people under a tenth   2% | cards of the fifth with fewest friends  17%, most friends  20% (even: 20%), the most shown tenth gets  18%
+  2 to 4         route, below usual                 fakes  0.0 | friends of friends  9.5 | real people under a tenth   7% | cards of the fifth with fewest friends  16%, most friends  22% (even: 20%), the most shown tenth gets  17%
+  2 to 4         route, below a quarter             fakes  0.0 | friends of friends  6.7 | real people under a tenth   0% | cards of the fifth with fewest friends  18%, most friends  20% (even: 20%), the most shown tenth gets  18%
+  2 to 4         route, below an eighth             fakes  0.0 | friends of friends  6.4 | real people under a tenth   0% | cards of the fifth with fewest friends  19%, most friends  19% (even: 20%), the most shown tenth gets  18%
+  2 to 4         route, below a 32nd                fakes  0.0 | friends of friends  6.2 | real people under a tenth   0% | cards of the fifth with fewest friends  19%, most friends  20% (even: 20%), the most shown tenth gets  18%
+  2 and further  now                                fakes  0.0 | friends of friends  6.4 | real people under a tenth   0% | cards of the fifth with fewest friends  20%, most friends  19% (even: 20%), the most shown tenth gets  18%
+  2 and further  part, below usual                  fakes  0.0 | friends of friends 14.7 | real people under a tenth  31% | cards of the fifth with fewest friends  14%, most friends  24% (even: 20%), the most shown tenth gets  17%
+  2 and further  part, below an eighth              fakes  0.0 | friends of friends  6.8 | real people under a tenth   2% | cards of the fifth with fewest friends  18%, most friends  21% (even: 20%), the most shown tenth gets  18%
+  2 and further  route, below usual                 fakes  0.0 | friends of friends  9.7 | real people under a tenth   7% | cards of the fifth with fewest friends  17%, most friends  22% (even: 20%), the most shown tenth gets  18%
+  2 and further  route, below a quarter             fakes  0.0 | friends of friends  6.8 | real people under a tenth   0% | cards of the fifth with fewest friends  18%, most friends  20% (even: 20%), the most shown tenth gets  18%
+  2 and further  route, below an eighth             fakes  0.0 | friends of friends  6.4 | real people under a tenth   0% | cards of the fifth with fewest friends  19%, most friends  20% (even: 20%), the most shown tenth gets  18%
+  2 and further  route, below a 32nd                fakes  0.0 | friends of friends  6.2 | real people under a tenth   0% | cards of the fifth with fewest friends  20%, most friends  19% (even: 20%), the most shown tenth gets  18%
+  5 and further  now                                fakes  0.0 | friends of friends  0.0 | real people under a tenth   0% | cards of the fifth with fewest friends  39%, most friends   8% (even: 20%), the most shown tenth gets  41%
+  5 and further  part, below usual                  fakes  0.0 | friends of friends  0.0 | real people under a tenth   7% | cards of the fifth with fewest friends  38%, most friends  10% (even: 20%), the most shown tenth gets  39%
+  5 and further  part, below an eighth              fakes  0.0 | friends of friends  0.0 | real people under a tenth   0% | cards of the fifth with fewest friends  42%, most friends   8% (even: 20%), the most shown tenth gets  40%
+  5 and further  route, below usual                 fakes  0.0 | friends of friends  0.0 | real people under a tenth   7% | cards of the fifth with fewest friends  38%, most friends  10% (even: 20%), the most shown tenth gets  39%
+  5 and further  route, below a quarter             fakes  0.0 | friends of friends  0.0 | real people under a tenth   2% | cards of the fifth with fewest friends  41%, most friends   8% (even: 20%), the most shown tenth gets  38%
+  5 and further  route, below an eighth             fakes  0.0 | friends of friends  0.0 | real people under a tenth   0% | cards of the fifth with fewest friends  37%, most friends   8% (even: 20%), the most shown tenth gets  38%
+  5 and further  route, below a 32nd                fakes  0.0 | friends of friends  0.0 | real people under a tenth   0% | cards of the fifth with fewest friends  41%, most friends   9% (even: 20%), the most shown tenth gets  41%
+
+300 real, 5000 fakes, 10 fooled
+  2 only         now                                fakes  0.2 | friends of friends 30.0 | real people under a tenth   0%
+  2 only         part, below usual                  fakes  0.2 | friends of friends 30.0 | real people under a tenth   0%
+  2 only         part, below an eighth              fakes  0.2 | friends of friends 30.0 | real people under a tenth   0%
+  2 only         route, below usual                 fakes  0.2 | friends of friends 30.0 | real people under a tenth   0%
+  2 only         route, below a quarter             fakes  0.2 | friends of friends 30.0 | real people under a tenth   0%
+  2 only         route, below an eighth             fakes  0.2 | friends of friends 30.0 | real people under a tenth   0%
+  2 only         route, below a 32nd                fakes  0.1 | friends of friends 30.0 | real people under a tenth   0%
+  2 to 4         now                                fakes  3.1 | friends of friends  5.8 | real people under a tenth   0%
+  2 to 4         part, below usual                  fakes  0.4 | friends of friends 14.4 | real people under a tenth  31%
+  2 to 4         part, below an eighth              fakes  0.8 | friends of friends  6.9 | real people under a tenth   2%
+  2 to 4         route, below usual                 fakes  0.5 | friends of friends  9.5 | real people under a tenth   7%
+  2 to 4         route, below a quarter             fakes  0.9 | friends of friends  6.6 | real people under a tenth   0%
+  2 to 4         route, below an eighth             fakes  1.3 | friends of friends  6.3 | real people under a tenth   0%
+  2 to 4         route, below a 32nd                fakes  2.4 | friends of friends  5.8 | real people under a tenth   0%
+  2 and further  now                                fakes  9.8 | friends of friends  4.4 | real people under a tenth   0%
+  2 and further  part, below usual                  fakes  0.6 | friends of friends 14.4 | real people under a tenth  30%
+  2 and further  part, below an eighth              fakes  1.5 | friends of friends  6.7 | real people under a tenth   2%
+  2 and further  route, below usual                 fakes  2.7 | friends of friends  8.9 | real people under a tenth   6%
+  2 and further  route, below a quarter             fakes  4.9 | friends of friends  5.8 | real people under a tenth   0%
+  2 and further  route, below an eighth             fakes  6.4 | friends of friends  5.1 | real people under a tenth   0%
+  2 and further  route, below a 32nd                fakes  8.6 | friends of friends  4.6 | real people under a tenth   0%
+  5 and further  now                                fakes 28.4 | friends of friends  0.0 | real people under a tenth   0%
+  5 and further  part, below usual                  fakes 27.7 | friends of friends  0.0 | real people under a tenth   2%
+  5 and further  part, below an eighth              fakes 28.0 | friends of friends  0.0 | real people under a tenth   0%
+  5 and further  route, below usual                 fakes 28.0 | friends of friends  0.0 | real people under a tenth   1%
+  5 and further  route, below a quarter             fakes 28.2 | friends of friends  0.0 | real people under a tenth   0%
+  5 and further  route, below an eighth             fakes 28.3 | friends of friends  0.0 | real people under a tenth   0%
+  5 and further  route, below a 32nd                fakes 28.4 | friends of friends  0.0 | real people under a tenth   0%
+
+2000 real, 0 fakes, 10 fooled
+  2 only         now                                fakes  0.0 | friends of friends 30.0 | real people under a tenth   0% | cards of the fifth with fewest friends  11%, most friends  29% (even: 20%), the most shown tenth gets  17%
+  2 only         part, below usual                  fakes  0.0 | friends of friends 30.0 | real people under a tenth   0% | cards of the fifth with fewest friends  11%, most friends  29% (even: 20%), the most shown tenth gets  17%
+  2 only         part, below an eighth              fakes  0.0 | friends of friends 30.0 | real people under a tenth   0% | cards of the fifth with fewest friends  11%, most friends  29% (even: 20%), the most shown tenth gets  17%
+  2 only         route, below usual                 fakes  0.0 | friends of friends 30.0 | real people under a tenth   0% | cards of the fifth with fewest friends  11%, most friends  29% (even: 20%), the most shown tenth gets  17%
+  2 only         route, below a quarter             fakes  0.0 | friends of friends 30.0 | real people under a tenth   0% | cards of the fifth with fewest friends  11%, most friends  29% (even: 20%), the most shown tenth gets  17%
+  2 only         route, below an eighth             fakes  0.0 | friends of friends 30.0 | real people under a tenth   0% | cards of the fifth with fewest friends  11%, most friends  29% (even: 20%), the most shown tenth gets  17%
+  2 only         route, below a 32nd                fakes  0.0 | friends of friends 30.0 | real people under a tenth   0% | cards of the fifth with fewest friends  11%, most friends  29% (even: 20%), the most shown tenth gets  17%
+  2 to 4         now                                fakes  0.0 | friends of friends  1.7 | real people under a tenth   0% | cards of the fifth with fewest friends  15%, most friends  24% (even: 20%), the most shown tenth gets  17%
+  2 to 4         part, below usual                  fakes  0.0 | friends of friends 13.4 | real people under a tenth  82% | cards of the fifth with fewest friends  12%, most friends  28% (even: 20%), the most shown tenth gets  17%
+  2 to 4         part, below an eighth              fakes  0.0 | friends of friends  4.3 | real people under a tenth  41% | cards of the fifth with fewest friends  13%, most friends  26% (even: 20%), the most shown tenth gets  17%
+  2 to 4         route, below usual                 fakes  0.0 | friends of friends  5.4 | real people under a tenth  43% | cards of the fifth with fewest friends  13%, most friends  26% (even: 20%), the most shown tenth gets  17%
+  2 to 4         route, below a quarter             fakes  0.0 | friends of friends  2.7 | real people under a tenth   7% | cards of the fifth with fewest friends  14%, most friends  26% (even: 20%), the most shown tenth gets  18%
+  2 to 4         route, below an eighth             fakes  0.0 | friends of friends  2.1 | real people under a tenth   1% | cards of the fifth with fewest friends  14%, most friends  25% (even: 20%), the most shown tenth gets  18%
+  2 to 4         route, below a 32nd                fakes  0.0 | friends of friends  1.7 | real people under a tenth   0% | cards of the fifth with fewest friends  15%, most friends  24% (even: 20%), the most shown tenth gets  18%
+  2 and further  now                                fakes  0.0 | friends of friends  1.1 | real people under a tenth   0% | cards of the fifth with fewest friends  20%, most friends  19% (even: 20%), the most shown tenth gets  17%
+  2 and further  part, below usual                  fakes  0.0 | friends of friends 12.3 | real people under a tenth  88% | cards of the fifth with fewest friends  13%, most friends  27% (even: 20%), the most shown tenth gets  17%
+  2 and further  part, below an eighth              fakes  0.0 | friends of friends  3.6 | real people under a tenth  52% | cards of the fifth with fewest friends  15%, most friends  25% (even: 20%), the most shown tenth gets  17%
+  2 and further  route, below usual                 fakes  0.0 | friends of friends  3.3 | real people under a tenth  36% | cards of the fifth with fewest friends  16%, most friends  23% (even: 20%), the most shown tenth gets  16%
+  2 and further  route, below a quarter             fakes  0.0 | friends of friends  1.7 | real people under a tenth   6% | cards of the fifth with fewest friends  17%, most friends  22% (even: 20%), the most shown tenth gets  17%
+  2 and further  route, below an eighth             fakes  0.0 | friends of friends  1.3 | real people under a tenth   2% | cards of the fifth with fewest friends  18%, most friends  21% (even: 20%), the most shown tenth gets  17%
+  2 and further  route, below a 32nd                fakes  0.0 | friends of friends  1.2 | real people under a tenth   0% | cards of the fifth with fewest friends  19%, most friends  20% (even: 20%), the most shown tenth gets  17%
+  5 and further  now                                fakes  0.0 | friends of friends  0.0 | real people under a tenth   0% | cards of the fifth with fewest friends  31%, most friends  12% (even: 20%), the most shown tenth gets  22%
+  5 and further  part, below usual                  fakes  0.0 | friends of friends  0.0 | real people under a tenth  15% | cards of the fifth with fewest friends  23%, most friends  17% (even: 20%), the most shown tenth gets  19%
+  5 and further  part, below an eighth              fakes  0.0 | friends of friends  0.0 | real people under a tenth   0% | cards of the fifth with fewest friends  29%, most friends  13% (even: 20%), the most shown tenth gets  21%
+  5 and further  route, below usual                 fakes  0.0 | friends of friends  0.0 | real people under a tenth  17% | cards of the fifth with fewest friends  24%, most friends  16% (even: 20%), the most shown tenth gets  19%
+  5 and further  route, below a quarter             fakes  0.0 | friends of friends  0.0 | real people under a tenth   2% | cards of the fifth with fewest friends  27%, most friends  14% (even: 20%), the most shown tenth gets  20%
+  5 and further  route, below an eighth             fakes  0.0 | friends of friends  0.0 | real people under a tenth   0% | cards of the fifth with fewest friends  28%, most friends  13% (even: 20%), the most shown tenth gets  21%
+  5 and further  route, below a 32nd                fakes  0.0 | friends of friends  0.0 | real people under a tenth   0% | cards of the fifth with fewest friends  31%, most friends  13% (even: 20%), the most shown tenth gets  21%
+
+2000 real, 5000 fakes, 10 fooled
+  2 only         now                                fakes  0.0 | friends of friends 30.0 | real people under a tenth   0%
+  2 only         part, below usual                  fakes  0.0 | friends of friends 30.0 | real people under a tenth   0%
+  2 only         part, below an eighth              fakes  0.0 | friends of friends 30.0 | real people under a tenth   0%
+  2 only         route, below usual                 fakes  0.0 | friends of friends 30.0 | real people under a tenth   0%
+  2 only         route, below a quarter             fakes  0.0 | friends of friends 30.0 | real people under a tenth   0%
+  2 only         route, below an eighth             fakes  0.0 | friends of friends 30.0 | real people under a tenth   0%
+  2 only         route, below a 32nd                fakes  0.0 | friends of friends 30.0 | real people under a tenth   0%
+  2 to 4         now                                fakes  0.2 | friends of friends  1.5 | real people under a tenth   0%
+  2 to 4         part, below usual                  fakes  0.1 | friends of friends 13.5 | real people under a tenth  82%
+  2 to 4         part, below an eighth              fakes  0.1 | friends of friends  4.3 | real people under a tenth  41%
+  2 to 4         route, below usual                 fakes  0.1 | friends of friends  5.3 | real people under a tenth  42%
+  2 to 4         route, below a quarter             fakes  0.1 | friends of friends  2.7 | real people under a tenth   7%
+  2 to 4         route, below an eighth             fakes  0.2 | friends of friends  2.3 | real people under a tenth   1%
+  2 to 4         route, below a 32nd                fakes  0.2 | friends of friends  1.7 | real people under a tenth   0%
+  2 and further  now                                fakes  9.9 | friends of friends  0.8 | real people under a tenth   0%
+  2 and further  part, below usual                  fakes  0.1 | friends of friends 12.0 | real people under a tenth  88%
+  2 and further  part, below an eighth              fakes  0.2 | friends of friends  3.5 | real people under a tenth  53%
+  2 and further  route, below usual                 fakes  0.7 | friends of friends  3.1 | real people under a tenth  35%
+  2 and further  route, below a quarter             fakes  1.0 | friends of friends  1.5 | real people under a tenth   5%
+  2 and further  route, below an eighth             fakes  1.6 | friends of friends  1.1 | real people under a tenth   2%
+  2 and further  route, below a 32nd                fakes  3.4 | friends of friends  0.8 | real people under a tenth   0%
+  5 and further  now                                fakes 10.0 | friends of friends  0.0 | real people under a tenth   0%
+  5 and further  part, below usual                  fakes  1.4 | friends of friends  0.0 | real people under a tenth  14%
+  5 and further  part, below an eighth              fakes  2.9 | friends of friends  0.0 | real people under a tenth   0%
+  5 and further  route, below usual                 fakes  2.6 | friends of friends  0.0 | real people under a tenth  16%
+  5 and further  route, below a quarter             fakes  4.2 | friends of friends  0.0 | real people under a tenth   2%
+  5 and further  route, below an eighth             fakes  5.7 | friends of friends  0.0 | real people under a tenth   0%
+  5 and further  route, below a 32nd                fakes  8.8 | friends of friends  0.0 | real people under a tenth   0%
+
+2000 real, 5000 fakes, 100 fooled
+  2 only         now                                fakes  0.4 | friends of friends 30.0 | real people under a tenth   0%
+  2 only         part, below usual                  fakes  0.4 | friends of friends 30.0 | real people under a tenth   0%
+  2 only         part, below an eighth              fakes  0.4 | friends of friends 30.0 | real people under a tenth   0%
+  2 only         route, below usual                 fakes  0.4 | friends of friends 30.0 | real people under a tenth   0%
+  2 only         route, below a quarter             fakes  0.4 | friends of friends 30.0 | real people under a tenth   0%
+  2 only         route, below an eighth             fakes  0.4 | friends of friends 30.0 | real people under a tenth   0%
+  2 only         route, below a 32nd                fakes  0.4 | friends of friends 30.0 | real people under a tenth   0%
+  2 to 4         now                                fakes  1.9 | friends of friends  1.4 | real people under a tenth   0%
+  2 to 4         part, below usual                  fakes  0.6 | friends of friends 13.3 | real people under a tenth  82%
+  2 to 4         part, below an eighth              fakes  0.9 | friends of friends  4.3 | real people under a tenth  41%
+  2 to 4         route, below usual                 fakes  0.8 | friends of friends  5.2 | real people under a tenth  42%
+  2 to 4         route, below a quarter             fakes  1.1 | friends of friends  2.5 | real people under a tenth   7%
+  2 to 4         route, below an eighth             fakes  1.5 | friends of friends  1.9 | real people under a tenth   1%
+  2 to 4         route, below a 32nd                fakes  2.0 | friends of friends  1.6 | real people under a tenth   0%
+  2 and further  now                                fakes  9.9 | friends of friends  0.5 | real people under a tenth   0%
+  2 and further  part, below usual                  fakes  0.9 | friends of friends 11.9 | real people under a tenth  88%
+  2 and further  part, below an eighth              fakes  1.5 | friends of friends  3.4 | real people under a tenth  52%
+  2 and further  route, below usual                 fakes  3.6 | friends of friends  2.7 | real people under a tenth  32%
+  2 and further  route, below a quarter             fakes  5.2 | friends of friends  1.2 | real people under a tenth   5%
+  2 and further  route, below an eighth             fakes  6.4 | friends of friends  1.0 | real people under a tenth   1%
+  2 and further  route, below a 32nd                fakes  9.2 | friends of friends  0.6 | real people under a tenth   0%
+  5 and further  now                                fakes 10.0 | friends of friends  0.0 | real people under a tenth   0%
+  5 and further  part, below usual                  fakes  5.6 | friends of friends  0.0 | real people under a tenth  12%
+  5 and further  part, below an eighth              fakes  9.1 | friends of friends  0.0 | real people under a tenth   0%
+  5 and further  route, below usual                 fakes  8.4 | friends of friends  0.0 | real people under a tenth  12%
+  5 and further  route, below a quarter             fakes  9.6 | friends of friends  0.0 | real people under a tenth   1%
+  5 and further  route, below an eighth             fakes  9.8 | friends of friends  0.0 | real people under a tenth   0%
+  5 and further  route, below a 32nd                fakes  9.9 | friends of friends  0.0 | real people under a tenth   0%
