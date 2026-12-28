@@ -11,6 +11,7 @@ import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.WindowInsets;
 import android.webkit.*;
 import android.widget.FrameLayout;
@@ -23,10 +24,18 @@ public class MainActivity extends Activity {
   private String shared = "";
   private Core core;
   private boolean ready;
-  private static int restarts;
+  private static final long[] restarts = new long[3]; // when the screen was started again, the oldest first
   private ValueCallback<Uri[]> picking;
   private String insets = "";
   private String saving; // the text of a backup, while someone chooses where to keep it
+
+  // Not more than three times a minute, like on iPhone. A screen that stops now and then may always start again.
+  private static boolean again() {
+    long now = SystemClock.elapsedRealtime();
+    if (restarts[0] != 0 && now - restarts[0] < 60_000) return false;
+    restarts[0] = restarts[1]; restarts[1] = restarts[2]; restarts[2] = now;
+    return true;
+  }
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
@@ -45,7 +54,7 @@ public class MainActivity extends Activity {
         return true;
       }
       // Android may kill the drawing process to save memory. Start the screen again; the core keeps running.
-      @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { ready = false; core.screen(null); if (restarts++ < 3) recreate(); else finish(); return true; }
+      @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { ready = false; core.screen(null); if (again()) recreate(); else finish(); return true; }
       // Whatever the core said before the page was ready is lost, so ask for everything again. Otherwise the screen can stay empty.
       @Override public void onPageFinished(WebView v, String u) { ready = true; js(insets); core.send("{\"id\":0,\"cmd\":\"state\"}"); js(shared); shared = ""; }
     });
