@@ -75,7 +75,8 @@ The core is JavaScript and runs in Bare, a small engine inside both apps, away f
 | --- | --- |
 | `ui-src/app.js`, `base.css`, `body.html` | All screens. `tools/build-ui.js` turns them into `ui/index.html`, which is in the repository |
 | `android/…/Core.kt` | One engine per process, lines to and from it, freezing it, texts of notifications |
-| `android/…/MainActivity.java` | The window with the page: share, paste, save, back, keyboard, no screenshots of a photo that opens once |
+| `android/…/MainActivity.java` | The window with the page: share, paste, save, back, keyboard, camera, no screenshots of a photo that opens once |
+| `android/…/CameraFile.java` | The one file where the camera app puts a photo for a chat. It goes as soon as the page has read it |
 | `android/…/StayService.java` | "Stay connected": the service and the notifications |
 | `ios/app/App.swift` | The same for iPhone. No notifications yet, and nothing runs while the app is closed |
 | `ios/EvenlyCore/` | The engine for iPhone |

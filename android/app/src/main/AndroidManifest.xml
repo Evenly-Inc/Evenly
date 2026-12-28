@@ -23,6 +23,8 @@
         <data android:mimeType="text/plain"/>
       </intent-filter>
     </activity>
+    <!-- The camera app writes its photo here. It may only do so when Evenly asks it to. -->
+    <provider android:name=".CameraFile" android:authorities="${applicationId}.camera" android:exported="false" android:grantUriPermissions="true"/>
     <service android:name=".StayService" android:exported="false" android:foregroundServiceType="specialUse">
       <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Peer-to-peer messaging without a server. The person switches it on to stay reachable."/>
     </service>

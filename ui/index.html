@@ -62,7 +62,7 @@ dialog.match{max-width:none;max-height:none;width:100%;height:100%;margin:0;bord
 .fresh{display:flex;gap:14px;overflow-x:auto;margin:0 -18px;padding:2px 18px 6px;scrollbar-width:none}.fresh button{flex:none;width:86px;border:0;background:none;padding:0;display:grid;justify-items:center;gap:6px;font-weight:650}.fresh button>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ring{padding:4px;border-radius:50%;background:var(--duo)}.ring .av{border:3px solid var(--bg);width:78px;height:78px;font-size:30px}
 .on{position:relative;flex:none;display:block}.on::after{content:'';position:absolute;right:1px;bottom:1px;width:15px;height:15px;border-radius:50%;background:#1f9d61;border:3px solid var(--bg)}
 .req{background:var(--tint);border-radius:26px;padding:16px;display:grid;gap:12px}.req .quote{font-size:22px}
-#chat{display:flex;flex-direction:column;padding-bottom:12px}#chat .hd{display:flex;gap:10px;align-items:center;width:100%}#chat .hd .av{width:46px;height:46px;font-size:19px}#log{flex:1;overflow-y:auto;width:100%;display:flex;flex-direction:column;gap:7px;padding:14px 0}#log p{max-width:80%;padding:10px 15px;border-radius:22px 22px 22px 6px;overflow-wrap:anywhere;align-self:flex-start;background:var(--tint)}#log .m{border-radius:22px 22px 6px 22px;align-self:flex-end;background:var(--main);color:var(--on)}#log .n{align-self:center;background:none;color:var(--soft);font-size:14.5px;text-align:center}#log .wait{opacity:.6}#log .n.mine{align-self:flex-end;text-align:end;padding-top:0}#log img{display:block;max-width:100%;height:auto;border-radius:12px}#cf{display:flex;gap:8px;width:100%;align-items:center}#cf .b{padding:12px 18px;flex:none}#cf .rnd{flex:none}
+#chat{display:flex;flex-direction:column;padding-bottom:12px}#chat .hd{display:flex;gap:10px;align-items:center;width:100%}#chat .hd .av{width:46px;height:46px;font-size:19px}#log{flex:1;overflow-y:auto;width:100%;display:flex;flex-direction:column;gap:7px;padding:14px 0}#log p{max-width:80%;padding:10px 15px;border-radius:22px 22px 22px 6px;overflow-wrap:anywhere;align-self:flex-start;background:var(--tint)}#log .m{border-radius:22px 22px 6px 22px;align-self:flex-end;background:var(--main);color:var(--on)}#log .n{align-self:center;background:none;color:var(--soft);font-size:14.5px;text-align:center}#log .wait{opacity:.6}#log .n.mine{align-self:flex-end;text-align:end;padding-top:0}#log img{display:block;max-width:100%;height:auto;border-radius:12px}#cf{display:flex;gap:8px;width:100%;align-items:center}#cf .b{padding:12px 18px;flex:none}#cf>.rnd{flex:none;width:40px;margin-left:-6px}
 /* you, joining */
 .pg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pg>*{aspect-ratio:4/5;border-radius:20px;position:relative;overflow:hidden}.pg .add{border:2px dashed var(--line);background:none;display:grid;place-content:center;justify-items:center;color:var(--soft);font-weight:600}.pg img{width:100%;height:100%;object-fit:cover;display:block}.pg .x{position:absolute;right:8px;top:8px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(42,13,31,.75);color:#fff;font-size:22px}
 .opts{display:flex;flex-wrap:wrap;gap:8px}.opts button{min-height:46px;padding:9px 17px;border-radius:23px;border:2px solid var(--line);background:none;font-weight:600}.opts [aria-pressed=true]{background:var(--main);border-color:var(--main);color:var(--on)}.opts.ico button{width:62px;display:grid;place-content:center}.ico svg{width:24px;height:24px;fill:currentColor}.opts.v{display:grid}.opts.v button{text-align:start;min-height:56px;border-radius:18px}
@@ -102,7 +102,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--main)}
 <main id="find" hidden><div id="top"><b><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path class="l" d="M11.400 20.500C6 16.500 2 13 2 8.600A5.300 5.300 0 0 1 11.400 5.500Z"/><path class="r" d="M12.600 20.500C18 16.500 22 13 22 8.600A5.300 5.300 0 0 0 12.600 5.500Z"/></svg>Evenly</b><span class="row" style="gap:0"><button class="rnd" data-do="undo" id="undo" aria-label="Undo last pass"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a6 6 0 010 12h-3"/></svg></button><button class="rnd" data-do="filters" aria-label="Filters"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg></button></span></div><div id="deck"></div></main>
 <main id="chats" hidden></main><main id="friends" hidden></main><main id="chat" hidden></main><main id="you" hidden></main><main id="join" hidden></main>
 <nav aria-label="Main"><a href="#friends" id="n-friends"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 20c.7-4 3-5.500 6.500-5.500s5.800 1.500 6.500 5.500z"/><path d="M15.500 5.300a3.500 3.500 0 010 6.400M18 14.800c2 .7 3.100 2.300 3.500 5.200"/></svg>Friends<i id="fb"></i></a><a href="#find" id="n-find"><svg viewBox="0 0 24 24"><path d="M11.400 20.500C6 16.500 2 13 2 8.600A5.300 5.300 0 0 1 11.400 5.500Z"/><path class="r" d="M12.600 20.500C18 16.500 22 13 22 8.600A5.300 5.300 0 0 0 12.600 5.500Z"/></svg>Dating</a><a href="#chats" id="n-chats"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg>Chats<i id="badge"></i></a><a href="#you" id="n-you"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7z"/></svg>You</a></nav>
-<dialog id="dlg"></dialog><button id="toast" aria-live="polite"></button><input type="file" id="file" accept="image/*" hidden><input type="file" id="bkfile" hidden>
+<dialog id="dlg"></dialog><button id="toast" aria-live="polite"></button><input type="file" id="file" accept="image/*" hidden><input type="file" id="cam" accept="image/*" capture="environment" hidden><input type="file" id="bkfile" hidden>
 <script>
 {
 const $ = (i) => document.getElementById(i), esc = (s) => String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";"), last = (a) => a[a.length - 1];
@@ -594,7 +594,7 @@ function chat() {
   if (!$("log") || $("chat")._id != c.id + c.end + c.sure) {
     $("chat")._id = c.id + c.end + c.sure;
     $("chat")._h = null;
-    put($("chat"), `<div class="hd"><button class="rnd" data-do="back" aria-label="Back"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="it" style="padding:0;flex:1" data-do="who">${av(p)}<div><h3>${nm(p)}${c.sure ? OKAY : ""}</h3><p class="s" id="cs"></p></div></button><button class="link" data-do="more">More</button></div><div id="log" aria-live="polite"></div>${c.end ? "" : `<div id="re" hidden></div><form id="cf"><button type="button" class="rnd" data-do="pick" aria-label="Send a photo"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="9" cy="11" r="1.800"/><path d="M5 18l5-4 3 2 3-3 4 4"/></svg></button><span class="in"><input type="text" id="ci" maxlength="5000" aria-label="Message" autocomplete="off" placeholder="Message" value="${esc(U.draft["c" + c.id] || "")}"><button type="button" class="rnd" id="pkb" data-do="picker" aria-label="Emoji and stickers" aria-expanded="false" aria-controls="pk">${FACE}</button></span><button class="b">Send</button></form><div id="pk" hidden></div>`}`);
+    put($("chat"), `<div class="hd"><button class="rnd" data-do="back" aria-label="Back"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="it" style="padding:0;flex:1" data-do="who">${av(p)}<div><h3>${nm(p)}${c.sure ? OKAY : ""}</h3><p class="s" id="cs"></p></div></button><button class="link" data-do="more">More</button></div><div id="log" aria-live="polite"></div>${c.end ? "" : `<div id="re" hidden></div><form id="cf"><button type="button" class="rnd" data-do="pick" aria-label="Send a photo"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="9" cy="11" r="1.800"/><path d="M5 18l5-4 3 2 3-3 4 4"/></svg></button><button type="button" class="rnd" data-do="snap" aria-label="Take a photo"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h3.500l1.500-2.500h6L16.500 7H20a1 1 0 011 1v11a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1z"/><circle cx="12" cy="13" r="3.800"/></svg></button><span class="in"><input type="text" id="ci" maxlength="5000" aria-label="Message" autocomplete="off" placeholder="Message" value="${esc(U.draft["c" + c.id] || "")}"><button type="button" class="rnd" id="pkb" data-do="picker" aria-label="Emoji and stickers" aria-expanded="false" aria-controls="pk">${FACE}</button></span><button class="b">Send</button></form><div id="pk" hidden></div>`}`);
     followSize($("log"));
     showReply();
   }
@@ -1156,6 +1156,10 @@ const act = {
     U.pick = "chat";
     $("file").click();
   },
+  snap() {
+    U.pick = "chat";
+    $("cam").click();
+  },
   sendpic() {
     const p = U.photo;
     U.photo = null;
@@ -1469,6 +1473,13 @@ const act = {
     await tell("erase");
   }
 };
+const picked = () => {
+  try {
+    if (window.EvenlyNative && EvenlyNative.picked) EvenlyNative.picked();
+  } catch {
+  }
+};
+window.nocam = () => toast("There is no camera app on this phone.");
 const jpeg = (c, cap) => {
   let q = 0.84, d;
   do {
@@ -1631,10 +1642,11 @@ document.addEventListener("change", (e) => {
       act.bkin();
     };
     r.readAsText(f);
-  } else if (t.id == "file" && t.files[0]) {
+  } else if ((t.id == "file" || t.id == "cam") && t.files[0]) {
     const u = URL.createObjectURL(t.files[0]), i = new Image(), me = U.pick == "me", who = U.cur;
     t.value = "";
     i.onload = () => {
+      picked();
       const c = document.createElement("canvas"), g = c.getContext("2d");
       let W = i.width, H = i.height;
       if (me) return crop(i, u);
@@ -1646,7 +1658,10 @@ document.addEventListener("change", (e) => {
       U.photo = { who, d: jpeg(c, 38e4) };
       render();
     };
-    i.onerror = () => toast("This phone can’t open that photo.");
+    i.onerror = () => {
+      picked();
+      toast("This phone can’t open that photo.");
+    };
     i.src = u;
   }
 });
