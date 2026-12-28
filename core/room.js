@@ -1119,7 +1119,7 @@ class Room {
     const ch = this.S.chats[who]; text = String(text).trim().slice(0, 5000); if (!ch || ch.end || !text) return
     const x = to && this._own(ch, to); ch.m.push({ s: 'm', m: text, t: this.now(), i: ch.out, ...(x ? { q: quote(x) } : {}) }); this.changed(); return this._mailOut(who, { m: text, ...(x ? { re: this._ref(x) } : {}) })
   }
-  read (who) { const ch = this.S.chats[who]; if (ch && ch.un) { ch.un = 0; delete ch.rn; this.save(); this.changed() } }
+  read (who) { const ch = this.S.chats[who]; if (ch && ch.un) { ch.un = 0; delete ch.rn; for (const x of ch.m) if (x.nr) { delete x.nr; delete this._saved[who] } this.save(); this.changed() } }
 
   /* Replies and reactions. Messages have no number that both phones know, and older ones never had. So a message is found by
      who wrote it, how it starts and when. Of two that are the same, the one nearest in time is meant. */
@@ -1142,8 +1142,11 @@ class Room {
   _reacted (who, b) {
     const ch = this.S.chats[who]; const x = !ch.end && b.re && typeof b.re === 'object' && this._meant(ch, b.re); if (!x || (b.e && !isEmoji(b.e))) return
     this._mark(who, x, 't', b.e || ''); if (x.s !== 'm') return
-    // rn: a reaction to something of mine that I have not seen yet
-    if (b.e) { if (!ch.rn) ch.un = (ch.un || 0) + 1; ch.rn = b.e; this.note('reacted', who, { e: b.e }) } else if (ch.rn) { delete ch.rn; ch.un = Math.max(0, (ch.un || 0) - 1) }
+    // nr: when a reaction came that I have not seen yet, kept with its own message. rn: the newest of those, for the list of chats.
+    if (b.e) { x.nr = this.now(); if (!ch.rn) ch.un = (ch.un || 0) + 1; ch.rn = b.e; return this.note('reacted', who, { e: b.e }) }
+    delete x.nr; if (!ch.rn) return
+    let last = null; for (const y of ch.m) if (y.nr && (!last || y.nr >= last.nr)) last = y
+    if (last) ch.rn = last.r.t; else { delete ch.rn; ch.un = Math.max(0, (ch.un || 0) - 1) }
   }
   wrap (who) { const ch = this.S.chats[who]; if (!ch || ch.end) return; if (this.S.friends[who]) return this.unfriend(who); ch.end = 1; ch.m.push({ s: 'n', m: 'You ended this chat.' }); this.publishSheet(); this.changed(); this.save(); for (const w in this.S.glances) this._checkGlance(w); return this._mailOut(who, { k: 'end' }) }
 

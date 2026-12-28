@@ -31,6 +31,15 @@ async function main () {
   await pass(Anna, Max, () => Anna.react(M, row(a()[3]), '😂')); assert.deepStrictEqual(m()[2].r, { m: '👍' }); assert.deepStrictEqual(a()[3].r, { t: '👍' }); assert.strictEqual(Max.S.chats[A].un, un); assert(!Max.S.chats[A].rn)
   ok('a reaction arrives, changes, is on disk, and is taken back by choosing it again')
 
+  // Reactions to two messages of mine. Taking one back leaves the other one new, until the chat is opened.
+  const mx = Max.S.chats[A]; const seen = () => [mx.un, mx.rn]; const first = row(a()[1]); const second = row(a()[3]); const put = (x, e) => pass(Anna, Max, () => Anna.react(M, x, e))
+  Max.read(A); await put(first, '❤️'); await put(second, '👍'); assert.deepStrictEqual(seen(), [1, '👍']); await put(first, '❤️'); assert.deepStrictEqual(seen(), [1, '👍']); await put(second, '👍'); assert.deepStrictEqual(seen(), [0, undefined])
+  await put(first, '❤️'); await put(second, '👍'); await put(second, '👍'); assert.deepStrictEqual(seen(), [1, '❤️']) // the newest was taken back, so the older one shows
+  Max.save(true); assert(make(Max.dir).S.chats[A].m[1].nr); Max.read(A); assert.deepStrictEqual(seen(), [0, undefined]); Max.save(true); assert(!make(Max.dir).S.chats[A].m.some(x => x.nr))
+  await put(second, '😂'); await put(second, '😂'); assert.deepStrictEqual(seen(), [0, undefined]); assert.deepStrictEqual(m()[1].r, { t: '❤️' }) // the first was seen already
+  await put(first, '❤️'); assert.deepStrictEqual(seen(), [0, undefined])
+  ok('taking one reaction back does not hide another one that was not seen yet')
+
   Anna.S.chats[M].m.push({ s: 'm', p: 'aa'.repeat(12), t: now }, { s: 't', p: 'bb'.repeat(12), t: now }); Max.S.chats[A].m.push({ s: 't', p: 'cc'.repeat(12), oi: 'aa'.repeat(12), t: now + 9 })
   await pass(Max, Anna, () => Max.react(A, row(m().at(-1)), '🔥')); assert.deepStrictEqual(a().at(-2).r, { t: '🔥' }); await pass(Max, Anna, () => Max.say(A, 'Nice', row(m().at(-1)))); assert.deepStrictEqual(a().at(-1).q, { s: 'm', t: a().at(-3).t, p: 'aa'.repeat(12) })
   Anna.sent = []; await Anna.react(M, row(a().at(-2)), '🔥'); assert(!a().at(-2).r && !Anna.sent.length) // came from an old version, without a name that both know
