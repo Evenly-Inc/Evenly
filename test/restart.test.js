@@ -41,6 +41,23 @@ async function main () {
   { const { Max, A } = await pair(); Max.direct = () => null; Max.photo(A, JPG); Max.save(true); const id = Max.S.chats[A].m.at(-1).p; assert(Max.unphoto(A, id)); await Max.say(A, 'No photo after all'); Max.save(true); Max.closed = true
     const l = make(Max.dir).S.chats[A].m; assert.strictEqual(l.at(-1).m, 'No photo after all'); assert(!l.some(x => x.p === id)); ok('a message right after a photo that was taken back is still there after a restart') }
 
+  // Their chat ended, and now they are friends again. The first new message comes while the file on disk is just as long.
+  { const { Anna, Max, A, M, give } = await pair(); Anna.S.chats[M].got = undefined; Anna.S.chats[M].end = 1; Anna.S.chats[M].m = [{ s: 't', m: 'Old one', t: now }, { s: 'm', m: 'Never left', t: now, i: 0 }, { s: 'n', m: 'You ended this chat.' }]; Anna.S.chats[M].box = { 0: { t: now, body: { m: 'Never left' } } }; Anna.save(true)
+    const late = await (async () => { Max.sent = []; await Max.say(A, 'Late, from the old chat'); return Max.sent.find(x => x.a === 'mail').r })(); const oldKeys = [...Anna.S.chats[M].ks]; Max.S.chats[A].end = 1
+    const key = c.hex(c.random(32)); Anna._startChat(M, [{ s: 'n', m: 'You’re friends now.' }], [key], 1); Max._startChat(A, [{ s: 'n', m: 'You’re friends now.' }], [key], 1); const all = () => Anna.S.chats[M].m.map(x => x.m)
+    assert.deepStrictEqual(all(), ['Old one', 'You ended this chat.', 'You’re friends now.']); ok('who are friends again still have their earlier messages, but not what never left')
+    for (let i = 0; i < 4; i++) { Max.sent = []; await Max.say(A, 'New ' + i); if (i === 1) Anna._mail(late, con); assert(give(Anna, Max.sent.find(x => x.a === 'mail').r)) }
+    assert.deepStrictEqual(texts(Anna, M), ['Old one', 'New 0', 'New 1', 'New 2', 'New 3']); ok('a late message from the old chat does not take the place of a new one'); assert.deepStrictEqual(Anna.S.chats[M].old, oldKeys)
+    Anna.S.chats[M].end = 1; Anna.save(true); const n = Anna.S.chats[M].m.length; Anna.S.chats[M].m.length = n - 1; Anna.save(true); Anna._startChat(M, [{ s: 'n', m: 'Again' }], [c.hex(c.random(32))], 1); assert.strictEqual(Anna.S.chats[M].m.length, n); Anna.save(true); Anna.closed = true
+    assert.strictEqual(make(Anna.dir).S.chats[M].m.at(-1).m, 'Again'); ok('and it is on disk, also when the chat is as long as it was') }
+
+  // The app is stopped the moment a message left, before the short wait for saving is over.
+  { const { Anna, Max, A, M, give } = await pair(); await give(Anna, (await (async () => { Max.sent = []; await Max._deliver(A, 0); return Max.sent.find(x => x.a === 'mail').r })())); Max.sent = []; await Max.say(A, 'Just before it stopped'); const r = Max.sent.find(x => x.a === 'mail').r; assert(give(Anna, r)); Max.closed = true
+    const Back = make(Max.dir); Back.rm = 'x1'; assert(Back.S.chats[A].m.some(x => x.m === 'Just before it stopped')); await Back.say(A, 'And after'); Anna._mail(Back.sent.filter(x => x.a === 'mail').at(-1).r, con); assert.strictEqual(texts(Anna, M).at(-1), 'And after'); ok('a message that left is not forgotten, and the next one gets its own number') }
+
+  // A full disk: the message waits, and goes when there is room.
+  { const { Max, A } = await pair(); Max.sent = []; const write = Max._write; Max._write = () => { throw Error('ENOSPC') }; await Max.say(A, 'Full'); assert(!Max.sent.some(x => x.a === 'mail')); assert(Max.state().chats[0].m.at(-1).wait); Max._write = write; Max._resend(true); await new Promise(resolve => setTimeout(resolve, 60)); assert(Max.sent.some(x => x.a === 'mail')); ok('with a full disk a message waits, and goes later') }
+
   for (const r of rooms) { r.closed = true; for (const t of r.timers || []) clearTimeout(t) }
   for (const d of dirs) fs.rmSync(d, { recursive: true, force: true })
   console.log('restart: all passed'); process.exit(0)

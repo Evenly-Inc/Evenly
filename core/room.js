@@ -88,7 +88,7 @@ class Room {
     this._owed = true // until all of it is written: a full disk stops halfway
     const chats = {} // messages have a file per chat, written when something was added
     for (const id in this.S.chats) { const { m, ...x } = this.S.chats[id]; chats[id] = x; if (this._saved[id] !== m.length) this._saveChat(id, m) }
-    this._write('me.json', { ...this.S, chats }); this._owed = false
+    this._write('me.json', { ...this.S, chats }); this._owed = false; this._counted = false
   }
 
   // The shared storage is a growing file: only what is new gets added. It is rewritten when half of it is outdated.
@@ -703,8 +703,7 @@ class Room {
     const held = ch.got; delete ch.got; this._held(who, held); if (ch.end) return this.save(true)
     const wait = Object.keys(ch.box).map(Number).sort((a, b) => a - b).map(i => [i, ch.box[i].body])
     ch.old = [...(ch.old || []), ...ch.ks]; ch.ks = [m.ck]; ch.in = 0; ch.out = 0; ch.box = {}; ch.re = m.t; ch.rs = 1; delete ch.gap; delete ch.again
-    for (const [t, w] of this.tagWanted) if (w.who === who) this.tagWanted.delete(t)
-    this._upto = null // make them again, see _expect
+    this._newCount(who)
     const f = this.S.friends[who]; const sure = f?.sure || ch.sure; if (f) delete f.sure; delete ch.sure; this.compared.delete(who)
     ch.m.push({ s: 'n', m: this.name(who) + ' put back a backup.' + (sure ? ' Compare your numbers again, to be sure it is them.' : ''), t: this.now() })
     const nr = new Map(wait.map(([i], n) => [i, n])); for (const x of ch.m) if (x.i !== undefined) { if (nr.has(x.i)) x.i = nr.get(x.i); else delete x.i }
@@ -756,7 +755,8 @@ class Room {
   refriend (id) {
     const S = this.S; if (!S.lost?.includes(id)) return
     S.lost = S.lost.filter(x => x !== id); const ck = c.hex(c.random(32)); S.friends[id] = { t: this.now(), ck, ok: 1, n: this.name(id) }
-    this._startChat(id, [{ s: 'n', m: 'You’re friends again.' }], [ck], 1); Object.assign(S.chats[id], { rs: 1, again: {} })
+    // A chat that is in the backup starts again already, see _againLetters. Its messages stay, and what waits still goes.
+    const ch = S.chats[id]; if (ch && !ch.end) { ch.fr = 1; ch.m.push({ s: 'n', m: 'You’re friends again.' }); ch.un = (ch.un || 0) + 1; this.publishSheet() } else { this._startChat(id, [{ s: 'n', m: 'You’re friends again.' }], [ck], 1); Object.assign(S.chats[id], { rs: 1, again: {} }) }
     this.sync.again(true); this.publishCard(); this._friendLetters(); this.save(); this.changed()
   }
   notfriend (id) { const S = this.S; if (!S.lost?.includes(id)) return; S.lost = S.lost.filter(x => x !== id); S.lostNo = [...(S.lostNo || []), id]; this.sync.old = true; this._shade = null; this.publishCard(); this.save(); this.changed() }
@@ -921,6 +921,7 @@ class Room {
   async glance (who) {
     const p = this.get('p:' + who); if (this.S.chats[who] || !p || !this.sure(who)) return
     const waiting = Object.values(this.S.inbox).find(h => h.a === who); if (waiting) { if (this.answer(waiting.id) !== 'wait') this.note('glance', who); return } // they answered your question and you like them: that is a match, and you see it like every other one
+    if (this.S.glances[who]) return // tapped twice: a second key would leave each phone sending with another one
     delete this.S.no[who]; this.S.glances[who] = { t: this.now(), ck: c.hex(c.random(32)), todo: 1 }; this.save(); this.changed()
     return this._glance(who)
   }
@@ -1029,12 +1030,30 @@ class Room {
 
   /* ---------- chats: end-to-end encrypted, direct when both are online ---------- */
   // The first key is the one I send with. After a backup that is my own: the other phone may no longer listen to the older one.
+  // When there was a chat before, that ended, its messages stay above the new ones.
   _startChat (who, m, ks, fr) {
+    const was = this.S.chats[who]; if (was) m = [...this._keptOf(was), ...m]
     this.S.chats[who] = { fr: fr ? 1 : 0, ks: this.S.restored ? ks : [...ks].sort(), m, out: 0, in: 0, un: 1, t: this.now(), re: this.now(), end: 0, box: {}, p: slim(this.get('p:' + who) || this.S.sent[who]?.p || this.get('f:' + who)) }
+    if (was) { this._newCount(who); this.S.chats[who].old = [...(was.old || []), ...was.ks].filter(k => !ks.includes(k)) }
     delete this.S.sent[who]; delete this.S.glances[who]; delete this.S.liked[who]; delete this.S.skipped?.[who]
     for (const id in this.S.inbox) if (this.S.inbox[id].a === who) this._closeInbox(this.S.inbox[id], 'a')
     this.save(); this._expect(who); this._meet(who); this.publishSheet(); this.changed()
     this._mails()
+  }
+
+  // What never left can not go any more, so it does not stay in the chat as if it did.
+  _keptOf (was) {
+    return was.m.filter(x => {
+      if ((x.i !== undefined && was.box[x.i]) || (x.w && !x.out)) { if (x.p) try { fs.unlinkSync(path.join(this.dir, 'photos', x.p)) } catch {} return false }
+      delete x.i; delete x.w; delete x.out; delete x.old; delete x.tell; return true
+    })
+  }
+  // The messages count from the start again: nothing late from before may take the place of a new one, and the file of the chat
+  // has to be written, also when it happens to be as long as it was.
+  _newCount (who) {
+    for (const [t, w] of this.tagWanted) if (w.who === who) this.tagWanted.delete(t)
+    this._upto = null // make them again, see _expect
+    delete this._saved[who]
   }
 
   // Both people may have opened the chat at the same moment, each with a key of their own. Either key works.
@@ -1075,7 +1094,7 @@ class Room {
 
   async _mailOut (who, body) {
     const ch = this.S.chats[who]; const i = ch.out++
-    ch.box[i] = { t: this.now(), body }; this.save()
+    ch.box[i] = { t: this.now(), body }; this._counted = true; this.save()
     await this._deliver(who, i)
   }
 
@@ -1087,6 +1106,9 @@ class Room {
       const r = await c.work(this.rec({ k: 'm', tag: R.tagOf(o.pre), box: c.lock(this._lockKey(key, this.me.id, i), fill({ t: o.t, b: o.body })) }), R.BITS.m)
       if (!o.r) { o.r = r; o.v = 2; this.save() }
     }
+    // First on disk, then on its way. If the app stopped in between, the next message would get the same number, and the other
+    // phone would take it for one it has. When the disk is full it waits, and goes with a later round.
+    if (this._counted) try { this.save(true) } catch (e) { this.emit('error', String(e?.stack || e)); return }
     const con = this.direct(who)
     if (con) { this._send(con, { a: 'mail', r: o.r }); this.later(8000, () => { if (this.S.chats[who]?.box[i]) this.put(o.r) }) } else this.put(o.r)
   }

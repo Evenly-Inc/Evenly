@@ -318,7 +318,7 @@ function find() {
 function leave(dir, fn) {
   U.swiped = 1;
   const c = $("card"), id = c && c.dataset.id;
-  if (!id) return;
+  if (!id || c.classList.contains("go")) return;
   c.classList.add("go");
   c.style.transform = `translateX(${dir * 130}%) rotate(${dir * 14}deg)`;
   setTimeout(() => {
