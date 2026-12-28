@@ -345,17 +345,30 @@ async function introRun(pairs){
 async function eraseAccount(){
  const owner=S.me.id,wait=U.introRunning;
  U.introStop=true;introAbort?.();
- const erase=async(clear)=>{
+ const erase=async()=>{
   if(S?.me?.id!==owner)return true;
+  let journal,round;
+  try{
+   const raw=localStorage.getItem(INTRO_KEY),data=JSON.parse(raw);
+   if(data?.owner===owner){journal=raw;round=data.round}
+  }catch{}
   Object.assign(U,{sure:0,cur:null,draft:{},area:null,city:null,find:'',gone:{},undo:[],pics:{},top:null,step:-1});keep();
   try{
-   if(clear&&introDocument)await introCommand('erase');else await ask('erase');
-   if(clear){try{const old=JSON.parse(localStorage.getItem(INTRO_KEY));if(old?.owner===owner)localStorage.removeItem(INTRO_KEY)}catch{}}
+   if(introDocument)await introCommand('erase');else await ask('erase');
+   if(journal&&!S?.me){
+    // Progress can advance in another view while erase is in flight. Remove only
+    // the erased account's original round, and recheck the value before removal.
+    try{
+     const raw=localStorage.getItem(INTRO_KEY),data=JSON.parse(raw);
+     const sameRound=typeof round==='string'&&data?.owner===owner&&data.round===round;
+     if((raw===journal||sameRound)&&localStorage.getItem(INTRO_KEY)===raw)localStorage.removeItem(INTRO_KEY);
+    }catch{}
+   }
   }catch(e){toast(e.message)}
   return true;
  };
- if(!introCanLock()||!introDocument)return erase(false);
- try{if(!await introWithLock(()=>erase(true),wait))toast('Stop introductions in the other tab before erasing this account.')}
+ if(!introCanLock()||!introDocument)return erase();
+ try{if(!await introWithLock(erase,wait))toast('Stop introductions in the other tab before erasing this account.')}
  catch{toast('Could not check introduction progress. Try erasing again.')}
 }
 const act={shut,

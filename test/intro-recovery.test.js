@@ -17,7 +17,15 @@ const visible = locator => locator.waitFor({ state: 'visible', timeout })
 const open = page => page.getByRole('button', { name: 'Introduce friends', exact: true }).click()
 const more = page => page.getByRole('button', { name: 'Continue with remaining pairs', exact: true }).click()
 const status = (page, text) => visible(page.locator('#intro-progress').getByText(text, { exact: true }))
-const statuses = page => page.evaluate(k => JSON.parse(localStorage.getItem(k))?.pairs.map(p => p.status), key)
+const journal = page => page.evaluate(k => localStorage.getItem(k), key)
+const statuses = async page => JSON.parse(await journal(page))?.pairs.map(p => p.status)
+const withoutLocks = page => page.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }))
+
+async function eraseProfile (page) {
+  await page.locator('#n-you').click()
+  await page.getByRole('button', { name: 'Delete my profile', exact: true }).click()
+  await page.getByRole('button', { name: 'Erase everything', exact: true }).click()
+}
 const waitReply = (page, id) => page.waitForFunction(id => window.replyIds.includes(id), id, { timeout })
 const toast = (page, message) => visible(page.locator('#toast').getByText(message, { exact: true }))
 
@@ -35,9 +43,9 @@ async function start (page) {
   await page.getByRole('button', { name: 'Introduce them', exact: true }).click()
 }
 
-async function ready (page, reload = false) {
+async function ready (page, reload = false, index = 0) {
   if (reload) await page.reload()
-  else await page.goto('http://127.0.0.1:4100/#friends')
+  else await page.goto('http://127.0.0.1:' + (4100 + index) + '/#friends')
   await visible(page.locator('#friends h1'))
 }
 
@@ -76,7 +84,7 @@ async function main () {
       return held[count - 1]
     }
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
-    const scenario = async check => {
+    const scenario = async (check, { index = 0, noLocks = false } = {}) => {
       held.length = 0
       const context = await browser.newContext({ viewport: { width: 390, height: 810 } })
       await context.addInitScript(() => {
@@ -93,7 +101,11 @@ async function main () {
         }
       })
       const page = await context.newPage()
-      try { await ready(page); await check(page, context) } finally { await context.close() }
+      try {
+        if (noLocks) await withoutLocks(page)
+        await ready(page, false, index)
+        await check(page, context)
+      } finally { await context.close() }
     }
 
     await scenario(async a => {
@@ -169,21 +181,87 @@ async function main () {
       console.log('recovery: storage failure after a real send preserved the uncertain pair and explicit untouched-only resume')
     })
 
-    await scenario(async a => {
+    const identities = apis.map(api => api.room.me.id)
+    const seedJournal = async (page, index, round = 1) => {
+      const owner = identities[index], [a, b] = identities.filter(id => id !== owner).sort()
+      const raw = JSON.stringify({ v: 1, owner, round: 'intro-' + 'a'.repeat(32) + '-' + round, pairs: [{ a, b, status: 'unknown' }] })
+      await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [key, raw])
+      return raw
+    }
+
+    await scenario(async (a, context) => {
       await start(a)
-      const late = await getCommand(1)
-      await a.getByRole('button', { name: 'Close (stop after current request)', exact: true }).click()
-      await a.locator('#n-you').click()
-      await a.getByRole('button', { name: 'Delete my profile', exact: true }).click()
-      await a.getByRole('button', { name: 'Erase everything', exact: true }).click()
+      const first = await getCommand(1)
+      const intercept = host.handle
+      let pendingErase
+      host.handle = async m => { if (m.cmd === 'erase') pendingErase = m; else await intercept(m) }
+      const b = await context.newPage()
+      await withoutLocks(b)
+      await ready(b)
+      await open(b)
+      await status(b, '0 introductions requested · 1 not confirmed · 2 left')
+      await b.getByRole('button', { name: 'Done', exact: true }).click()
+      assert.deepEqual(await statuses(b), ['sending', 'pending', 'pending'])
+      await eraseProfile(b)
+      await until('held erase during dispatch', () => !!pendingErase)
+      await handle(first)
+      const late = await getCommand(2)
+      assert.deepEqual(await statuses(b), ['queued', 'sending', 'pending'])
+      await handle(pendingErase)
+      await visible(b.locator('#join'))
       await visible(a.locator('#join'))
-      await until('erased journal', async () => (await statuses(a)) === undefined)
+      await waitReply(b, pendingErase.id)
+      assert(await journal(b) === null, 'successful no-lock erase must clear its interrupted journal')
       await handle(late)
-      await waitReply(a, late.id)
-      assert.equal(await statuses(a), undefined)
-      assert.equal(held.length, 1)
-      console.log('recovery: erasing from the UI while a request was held prevented the late reply from recreating progress')
+      await waitReply(b, late.id)
+      assert.equal(await journal(b), null)
+      assert.equal(await journal(a), null)
+      assert.equal(held.length, 2)
+      console.log('erase: no-lock erase cleared a journal that advanced during the erase, and a late reply did not recreate it')
     })
+
+    await scenario(async a => {
+      const raw = await seedJournal(a, 1)
+      const room = peers[0].room, erase = room.erase
+      try {
+        room.erase = async () => { throw Error('Fixture refused erase') }
+        await eraseProfile(a)
+        await toast(a, 'Fixture refused erase')
+        assert.equal(await journal(a), raw)
+        assert.equal(peers[0].room.me.id, identities[1])
+      } finally { room.erase = erase }
+      await a.reload()
+      await visible(a.locator('#you'))
+      await eraseProfile(a)
+      await visible(a.locator('#join'))
+      await until('locked erase clears its journal', async () => (await journal(a)) === null)
+      console.log('erase: failed erase kept progress, and normal erase cleared the journal after success')
+    }, { index: 1 })
+
+    await scenario(async a => {
+      const other = await seedJournal(a, 0)
+      await eraseProfile(a)
+      await visible(a.locator('#join'))
+      assert.equal(await journal(a), other)
+      console.log('erase: a different account’s journal survived successful erase without Web Locks')
+    }, { index: 2, noLocks: true })
+
+    await scenario(async a => {
+      const account = peers[2], handle = account.handle.bind(account)
+      let pending
+      account.handle = async m => { if (m.cmd === 'erase') pending = m; else await handle(m) }
+      await seedJournal(a, 3)
+      await eraseProfile(a)
+      await until('held erase', () => !!pending)
+      const replacement = await seedJournal(a, 3, 2)
+      await handle(pending)
+      await waitReply(a, pending.id)
+      await visible(a.locator('#join'))
+      assert.equal(await journal(a), replacement)
+      console.log('erase: a replacement round survived successful erase without Web Locks')
+    }, { index: 3, noLocks: true })
+
+
   } finally {
     try { if (browser) await browser.close() }
     finally { try { await Promise.all(apis.map(api => api.room.close())) } finally { await net.destroy() } }
