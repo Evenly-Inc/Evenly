@@ -103,3 +103,17 @@ test('after choosing a photo you say how it goes: normal, to open once, or not a
   await page.locator('[data-do="pick"]').click().catch(() => {}); await pick(); await page.getByRole('button', { name: 'Send it', exact: true }).click()
   assert.equal((await sent('photo'))[2].args.length, 2); assert.deepEqual(errors, [])
 })
+
+test('the camera button opens the camera, and its photo goes the same way as a chosen one', async t => {
+  const { page, errors, sent } = await chat(t, [{ s: 't', m: 'Hi', t: 1 }])
+  await page.evaluate(() => { window.read = 0; window.EvenlyNative.picked = () => window.read++ })
+  const file = { name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(JPG.split(',')[1], 'base64') }
+  const chosen = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'Take a photo' }).click()
+  const chooser = await chosen; assert.equal(await chooser.element().getAttribute('capture'), 'environment'); await chooser.setFiles(file)
+  await page.getByText('Your photo is ready.').waitFor(); assert.equal((await sent('photo')).length, 0, 'nothing goes before you say so')
+  assert.equal(await page.evaluate(() => window.read), 1, 'Android hears that the file of the camera can go')
+  await page.getByRole('button', { name: 'Send it', exact: true }).click()
+  const { args } = (await sent('photo'))[0]; assert.equal(args[0], 'friend'); assert.match(args[1], /^data:image\/jpeg/)
+  const gallery = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'Send a photo' }).click()
+  assert.equal(await (await gallery).element().getAttribute('capture'), null, 'the other button still opens the gallery'); assert.deepEqual(errors, [])
+})

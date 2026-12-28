@@ -12,6 +12,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.provider.MediaStore;
 import android.view.WindowInsets;
 import android.webkit.*;
 import android.widget.FrameLayout;
@@ -39,7 +40,7 @@ public class MainActivity extends Activity {
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
-    core = Core.get(this);
+    core = Core.get(this); CameraFile.clear(this);
     web = new WebView(this);
     WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
@@ -62,6 +63,12 @@ public class MainActivity extends Activity {
       @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
         if (picking != null) picking.onReceiveValue(null);
         picking = cb;
+        if (p.isCaptureEnabled()) { // the camera app takes the photo, so Evenly itself needs no permission for the camera
+          CameraFile.clear(MainActivity.this); Uri to = CameraFile.uri(MainActivity.this); int may = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+          Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, to).addFlags(may); i.setClipData(ClipData.newRawUri(null, to));
+          try { startActivityForResult(i, 3); } catch (Exception e) { picking = null; cb.onReceiveValue(null); js("nocam()"); }
+          return true;
+        }
         // Photos, or any file when the page asks for one: a backup is a file of text.
         String[] types = p.getAcceptTypes(); boolean photo = types != null && types.length > 0 && types[0] != null && types[0].startsWith("image/");
         try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(photo ? "image/*" : "*/*"), 1); } catch (Exception e) { picking = null; return false; }
@@ -109,6 +116,10 @@ public class MainActivity extends Activity {
       String text = saving; saving = null; Uri to = r == RESULT_OK && d != null ? d.getData() : null;
       new Thread(() -> { boolean ok = to != null && write(to, text); runOnUiThread(() -> { if (!isDestroyed()) js("saved(" + ok + ")"); }); }).start(); return;
     }
+    if (q == 3) {
+      boolean ok = r == RESULT_OK && picking != null && CameraFile.file(this).length() > 0; if (!ok) CameraFile.clear(this);
+      if (picking != null) { picking.onReceiveValue(ok ? new Uri[] { CameraFile.uri(this) } : null); picking = null; } return;
+    }
     if (picking != null) { picking.onReceiveValue(r == RESULT_OK && d != null && d.getData() != null ? new Uri[] { d.getData() } : null); picking = null; }
   }
 
@@ -137,6 +148,8 @@ public class MainActivity extends Activity {
     @JavascriptInterface public void save(String name, String text) {
       runOnUiThread(() -> { saving = text; try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, name), 2); } catch (Exception e) { saving = null; js("saved(false)"); } });
     }
+    // The page has read the photo from the camera, so the file can go.
+    @JavascriptInterface public void picked() { CameraFile.clear(MainActivity.this); }
     // While a photo that opens once is on the screen, screenshots and screen recordings come out black.
     @JavascriptInterface public void secure(boolean on) {
       runOnUiThread(() -> { if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); });
