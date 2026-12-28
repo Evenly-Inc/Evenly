@@ -92,16 +92,41 @@ test('an opened photo offers nothing to tap', async t => {
   assert.equal(await page.getByRole('button', { name: /Tap to open/ }).count(), 0); assert.deepEqual(errors, [])
 })
 
-test('after choosing a photo you say how it goes: normal, to open once, or not at all', async t => {
+const choose = async (page) => { await page.locator('#file').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(JPG.split(',')[1], 'base64') }); await page.getByRole('heading', { name: 'Send this photo to Bowen?' }).waitFor() }
+
+test('a chosen photo is shown first, you say how it goes, and only Send sends it', async t => {
   const { page, errors, sent } = await chat(t, [{ s: 't', m: 'Hi', t: 1 }])
-  const pick = async () => { await page.locator('#file').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(JPG.split(',')[1], 'base64') }); await page.getByText('Your photo is ready.').waitFor() }
-  await pick(); await page.getByText('can open it one time, and then it is gone from both phones').waitFor()
-  await page.getByRole('button', { name: 'Don’t send', exact: true }).click(); assert.equal(await page.getByText('Your photo is ready.').count(), 0); assert.equal((await sent('photo')).length, 0)
-  await page.locator('[data-do="pick"]').click().catch(() => {}); await pick(); await page.getByRole('button', { name: 'Send to open once' }).click()
-  const a = (await sent('photo'))[0].args; assert.equal(a[0], 'friend'); assert.match(a[1], /^data:image\/jpeg/); assert.equal(a[2], true)
-  await page.locator('[data-do="pick"]').click().catch(() => {}); await pick(); await page.getByRole('button', { name: 'Once, for 3 seconds' }).click(); assert.equal((await sent('photo'))[1].args[2], 3)
-  await page.locator('[data-do="pick"]').click().catch(() => {}); await pick(); await page.getByRole('button', { name: 'Send it', exact: true }).click()
-  assert.equal((await sent('photo'))[2].args.length, 2); assert.deepEqual(errors, [])
+  const how = name => page.getByRole('button', { name, exact: true }); const send = () => page.locator('#pf').getByRole('button', { name: 'Send', exact: true }).click()
+  await choose(page); assert.match(await page.getByAltText('The photo you chose').getAttribute('src'), /^data:image\/jpeg/)
+  assert.equal(await how('Normal').getAttribute('aria-pressed'), 'true'); await page.getByText('It stays in the chat').waitFor()
+  await how('Don’t send').click(); assert.equal(await page.locator('#dlg').evaluate(d => d.open), false)
+  await choose(page); await how('Once').click(); assert.equal(await how('Normal').getAttribute('aria-pressed'), 'false'); await page.getByText('Bowen can open it one time. Then it is gone from both phones').waitFor()
+  await page.evaluate(() => window.goBack()); assert.equal((await sent('photo')).length, 0, 'choosing, closing and going back send nothing')
+  await choose(page); assert.equal(await how('Normal').getAttribute('aria-pressed'), 'true', 'a new photo starts again'); await send()
+  await choose(page); await how('Once').click(); await send()
+  await choose(page); await how('10 sec').click(); await how('3 sec').click(); await page.getByText('one time, for 3 seconds').waitFor(); await send()
+  const all = await sent('photo'); assert.deepEqual(all.map(m => m.args.slice(2)), [[], [true], [3]])
+  for (const m of all) { assert.equal(m.args[0], 'friend'); assert.match(m.args[1], /^data:image\/jpeg/) }
+  assert.equal(await page.locator('#dlg img').count(), 0, 'the photo does not stay behind in the page'); assert.deepEqual(errors, [])
+})
+
+test('the photo, the choices and Send fit on the screen without scrolling', async t => {
+  const { page } = await chat(t, [{ s: 't', m: 'Hi', t: 1 }])
+  for (const [width, height] of [[320, 480], [412, 915]]) for (const [w, h] of [[600, 1800], [1800, 600]]) {
+    await page.setViewportSize({ width, height })
+    const jpg = await page.evaluate(([w, h]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').fillRect(0, 0, w, h); return c.toDataURL('image/jpeg') }, [w, h])
+    await page.locator('#file').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpg.split(',')[1], 'base64') }); await page.locator('#pf img').waitFor()
+    await page.getByRole('button', { name: '10 sec' }).click() // the longest text
+    const d = await page.locator('#dlg').evaluate(d => ({ more: d.scrollHeight - d.clientHeight, wide: d.scrollWidth - d.clientWidth, photo: d.querySelector('img').clientHeight, end: d.querySelector('.row').getBoundingClientRect().bottom }))
+    assert(d.more <= 0 && d.wide <= 0 && d.photo >= 80 && d.end <= height, JSON.stringify([width, height, w, h, d]))
+    await page.evaluate(() => window.goBack())
+  }
+})
+
+test('a photo is not sent into a chat that ended meanwhile', async t => {
+  const { page, sent } = await chat(t, [{ s: 't', m: 'Hi', t: 1 }]); await choose(page)
+  const s = state([{ s: 't', m: 'Hi', t: 1 }]); s.chats[0].end = 1; await page.evaluate(s => window.fromCore({ ev: 'state', data: s }), s)
+  await page.locator('#pf').getByRole('button', { name: 'Send', exact: true }).click(); await page.getByText('This chat has ended.').waitFor(); assert.equal((await sent('photo')).length, 0)
 })
 
 test('the camera button opens the camera, and its photo goes the same way as a chosen one', async t => {
@@ -110,9 +135,9 @@ test('the camera button opens the camera, and its photo goes the same way as a c
   const file = { name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(JPG.split(',')[1], 'base64') }
   const chosen = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'Take a photo' }).click()
   const chooser = await chosen; assert.equal(await chooser.element().getAttribute('capture'), 'environment'); await chooser.setFiles(file)
-  await page.getByText('Your photo is ready.').waitFor(); assert.equal((await sent('photo')).length, 0, 'nothing goes before you say so')
+  await page.getByRole('heading', { name: 'Send this photo to Bowen?' }).waitFor(); assert.equal((await sent('photo')).length, 0, 'nothing goes before you say so')
   assert.equal(await page.evaluate(() => window.read), 1, 'Android hears that the file of the camera can go')
-  await page.getByRole('button', { name: 'Send it', exact: true }).click()
+  await page.locator('#pf').getByRole('button', { name: 'Send', exact: true }).click()
   const { args } = (await sent('photo'))[0]; assert.equal(args[0], 'friend'); assert.match(args[1], /^data:image\/jpeg/)
   const gallery = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'Send a photo' }).click()
   assert.equal(await (await gallery).element().getAttribute('capture'), null, 'the other button still opens the gallery'); assert.deepEqual(errors, [])
