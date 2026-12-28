@@ -166,6 +166,8 @@ A field that was added later is missing on older phones, so read it with a defau
 
 **A first message.** `hello` (what I publish) keeps it in `S.sent` → `_hello` locks it and does the work → `put` stores it and tells the others → on the other phone `put` checks it → `_react` sees it is for me → `_readInbox` opens it into `S.inbox` → `state()` → the screen. `answer` or `pass` puts the outcome on the sheet `s`, and that is how the sender hears.
 
+**A first message after a backup.** Whoever put a backup back does not know the chats that began after it was made. Their first messages and likes say when they put it back (`back`), and `_forgot` on the other phone then starts such an older chat again, like `again` does for a chat that is in the backup. A letter from before the backup was put back may have been answered already on the lost phone, so `answer` writes a first message of its own.
+
 **A chat message.** `say` → `_mailOut` makes a new key for each message. With a direct line it goes as `mail` and comes back as `got`. Without one it becomes a record `m` that others hold, and `d` clears it up. Both ways end in `_incoming`.
 
 **Who is on the cards.** Invitations `v` and cards `f` → `trust.js` works out distances and shares → `sync.js` decides whom to keep → `people()` picks who fits and is near enough → `state()`.

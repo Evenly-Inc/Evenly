@@ -712,6 +712,16 @@ class Room {
     this._mails(); this.changed()
   }
 
+  // A chat that began after a backup was made is not in it. So whoever put it back writes to that person, or likes them, as if they
+  // never met, while the other phone goes on counting in the old chat and would leave out what comes. First messages and likes
+  // therefore say when the backup was put back. A chat from before that starts again with the key of the letter.
+  _back () { return this.S.restored ? { back: this.S.restored } : {} }
+  _forgot (m) {
+    const ch = this.S.chats[m.pk]
+    if (!ch || ch.end || !Number.isInteger(m.back) || m.back > m.t || !(ch.t < m.back) || ch.ks.includes(m.ck) || ch.old?.includes(m.ck)) return false
+    this._restarted(m); return ch.ks[0] === m.ck
+  }
+
   /* ---------- after a backup: what happened since it was made ---------- */
   // A backup is from an earlier moment. Friends made after it and invitations given after it are not in it, but other
   // phones still hold my last card and my invitations, both signed by me. Until those are read:
@@ -804,7 +814,7 @@ class Room {
     const keys = this.keysFor(m.pk)
     if (!keys) { this._aside(id, r); return }
     if (!c.verify(m, keys) || !c.isHex(m.ck, 32) || !fits || this.S.blocked.includes(m.pk)) return
-    if (m.k === 'like') { this.S.liked[m.pk] = { t: r.t, ck: m.ck }; this.save(); this._delivered(m.pre); this._checkGlance(m.pk); return }
+    if (m.k === 'like') { this.S.liked[m.pk] = { t: r.t, ck: m.ck }; this.save(); this._delivered(m.pre); if (this._forgot(m)) this._likeBack(m.pk); else this._checkGlance(m.pk); return }
     if (m.k === 'again') { if (this._early(m)) return; this._delivered(m.pre); return this._restarted(m) } // from a phone whose time was wrong. It sends another one
     this.S.adds = this.S.adds.filter(a => a.to !== m.pk); this._befriend(m.pk); const f = this.S.friends[m.pk]; this._delivered(m.pre)
     f.n = this.name(m.pk); if (c.isHex(m.nk, 16) && m.t > (f.nt || 0) && m.t <= this.now() + R.SKEW) { const other = f.nk && f.nk !== m.nk; f.nk = m.nk; f.nt = m.t; if (other) this._meets() } // an older letter can come later
@@ -868,15 +878,19 @@ class Room {
     if (waiting) return this.answer(waiting.id, text)
     if (this.S.chats[to]) throw Error('You already have a chat.')
     if (this.S.sent[to]) throw Error('You already wrote to them.')
-    this.S.started.push(this.now()); delete this.S.no[to]; const ck = c.hex(c.random(32)); this.S.sent[to] = { id: null, t: this.now(), text, p: slim(p), ck }
-    this.save(true); this.changed()
-    await this._hello(to); this.publishSheet()
+    this.S.started.push(this.now()); await this._writeTo(to, text, p); this.publishSheet()
   }
+
+  _writeTo (to, text, p) {
+    delete this.S.no[to]; this.S.sent[to] = { id: null, t: this.now(), text, p: slim(p), ck: c.hex(c.random(32)) }
+    this.save(true); this.changed(); return this._hello(to)
+  }
+  _older (t) { return !!this.S.restored && !(t > this.S.restored) }
 
   // Without an id the letter was not made yet. The app may close in between, so this can also happen after a restart.
   async _hello (to) {
     const s = this.S.sent[to]; if (this.writing.has(s)) return
-    this.writing.add(s); const letter = c.sign({ k: 'hello', pk: this.me.id, to, m: s.text, ck: s.ck, t: this.now() }, this.me)
+    this.writing.add(s); const letter = c.sign({ k: 'hello', pk: this.me.id, to, m: s.text, ck: s.ck, t: this.now(), ...this._back() }, this.me)
     const r = await c.work(this.rec({ k: 'h', to, box: c.seal(letter, this.keysFor(to)) }), R.BITS.h)
     this.writing.delete(s); if (this.closed) return
     if (s.id) s.was = [...(s.was || []), s.id].slice(-20) // the answer can also be to an earlier one
@@ -906,17 +920,23 @@ class Room {
   // A like is a signed letter that only the other phone can open. That phone keeps it to itself until it is returned.
   async glance (who) {
     const p = this.get('p:' + who); if (this.S.chats[who] || !p || !this.sure(who)) return
-    const waiting = Object.values(this.S.inbox).find(h => h.a === who); if (waiting) { this.answer(waiting.id); this.note('glance', who); return } // they answered your question and you like them: that is a match, and you see it like every other one
+    const waiting = Object.values(this.S.inbox).find(h => h.a === who); if (waiting) { if (this.answer(waiting.id) !== 'wait') this.note('glance', who); return } // they answered your question and you like them: that is a match, and you see it like every other one
     delete this.S.no[who]; this.S.glances[who] = { t: this.now(), ck: c.hex(c.random(32)), todo: 1 }; this.save(); this.changed()
     return this._glance(who)
   }
 
   async _glance (who) {
     const g = this.S.glances[who]; if (this.writing.has(g)) return
-    this.writing.add(g); const pre = g.pre || c.hex(c.random(32)); const letter = c.sign({ k: 'like', pk: this.me.id, to: who, ck: g.ck, pre, t: this.now() }, this.me)
+    this.writing.add(g); const pre = g.pre || c.hex(c.random(32)); const letter = c.sign({ k: 'like', pk: this.me.id, to: who, ck: g.ck, pre, t: this.now(), ...this._back() }, this.me)
     const r = await c.work(this.rec({ k: 'g', tag: R.tagOf(pre), hint: c.hint(who, nightOf(this.now())), box: c.seal(letter, this.keysFor(who)) }), R.BITS.g)
     this.writing.delete(g); if (this.closed) return
     delete g.todo; g.pre = pre; g.id = c.idOf(r); this.put(r); this.saveRoom(); this.save(); this._checkGlance(who)
+  }
+
+  // They liked me before, and again after a backup. My like is what opens the chat on their phone.
+  _likeBack (who) {
+    const ck = c.hex(c.random(32)); this.S.chats[who].ks.push(ck); delete this.S.liked[who]; this.S.glances[who] = { t: this.now(), ck, todo: 1 }
+    this.save(true); this._expect(who); this._meet(who); this._glance(who)
   }
 
   _checkGlance (who) {
@@ -939,7 +959,7 @@ class Room {
       const cl = this.cl.get(r.pk); const s = this.S.sent[r.pk]; const how = s && [s.id, ...(s.was || [])].map(x => x && cl.get(x)).find(x => x && x !== 'v')
       if (how) { // void is no answer: a copy of my letter may have arrived first
         delete this.S.sent[r.pk]
-        if (how === 'a') { this._startChat(r.pk, [{ s: 'n', m: s.p.q }, { s: 'm', m: s.text, t: s.t }], [s.ck]); this.note('answered', r.pk) } else { this.S.passed[r.pk] = this.now(); this.note('passed', r.pk) }
+        if (how === 'a') { this._startChat(r.pk, s.text ? [{ s: 'n', m: s.p.q }, { s: 'm', m: s.text, t: s.t }] : [{ s: 'n', m: 'You like each other.' }], [s.ck]); this._later(); this.note('answered', r.pk) } else { this.S.passed[r.pk] = this.now(); this.note('passed', r.pk) }
         this.save()
       }
     } else if (r.k === 'm') this._mail(r, null)
@@ -959,25 +979,29 @@ class Room {
       const a = m.pk; const keys = this.keysFor(a)
       if (!keys || !this.linked(a) || !this.get('p:' + a)) { if (r.t < this.now() - 3 * DAY) bad(); else { this.waiting++; this._opened.set(id, m) } continue } // their profile or their chain has not reached us yet
       if (!c.verify(m, keys) || !this.sure(a)) { bad(); continue }
-      if (this.S.chats[a] && !this.S.chats[a].end) { this._addKey(a, m.ck); this._closeHello(id, 'a'); continue }
+      if (this.S.chats[a] && !this.S.chats[a].end) {
+        if (this._forgot(m)) { if (m.m) { const ch = this.S.chats[a]; ch.m.push({ s: 'n', m: this.S.profile.q }, { s: 't', m: m.m.slice(0, 1000), t: r.t }); ch.un = (ch.un || 0) + 1; this.note('message', a) } } else this._addKey(a, m.ck)
+        this._closeHello(id, 'a'); continue
+      }
       const had = Object.values(this.S.inbox).find(h => h.a === a)
       if (had) { // one person waits once. The same letter again may be a copy by someone else, or the real one. A newer letter replaces the older
         if (had.ck === m.ck) (had.same = had.same || []).push(id); else if (m.t > (had.s || 0)) Object.assign(had, { m: m.m.slice(0, 1000), ck: m.ck, s: m.t, same: [id] })
         bad(); continue
       }
-      if (!this.shown(a) || this.S.chats[a] || this.S.no[a]) { this._closeHello(id, 'n'); continue }
+      if (!this.shown(a) || this.S.chats[a] || this.S.no[a] || (this.S.passed[a] && this._older(m.t))) { this._closeHello(id, 'n'); continue }
       const theirs = this.get('p:' + a); if (theirs && (!wants(this.S.profile.sk, theirs.g) || !wants(theirs.sk, this.S.profile.g))) { this._closeHello(id, 'n'); continue } // their card would never come, so they hear it now and do not wait
       if (this.S.sent[a] && !this.S.sent[a].id) continue // mine is still being made, and they need it too
+      if (this.S.sent[a] && this._older(m.t)) { this._opened.set(id, m); continue } // my own letter goes first, see answer
       if (this.S.sent[a]) { // you both said hello
         const mine = this.S.sent[a]; delete this.S.sent[a]
-        this._closeHello(id, 'a'); this._startChat(a, [{ s: 'n', m: 'You both wrote first.' }, { s: 't', m: m.m.slice(0, 1000), t: r.t }, { s: 'm', m: mine.text, t: mine.t }], [m.ck, mine.ck]); this.note('answered', a); continue
+        this._closeHello(id, 'a'); this._startChat(a, [{ s: 'n', m: 'You both wrote first.' }, ...(m.m ? [{ s: 't', m: m.m.slice(0, 1000), t: r.t }] : []), ...(mine.text ? [{ s: 'm', m: mine.text, t: mine.t }] : [])], [mine.ck, m.ck]); this.note('answered', a); continue
       }
       this.S.inbox[id] = { id, a: a, m: m.m.slice(0, 1000), t: r.t, ck: m.ck, s: m.t }
-      this.save(); if (this._likes(a)) { this.answer(id); this.note('glance', a); continue } // you liked them already
+      this.save(); if (this._likes(a)) { if (this.answer(id) !== 'wait') this.note('glance', a); continue } // you liked them already
       this.note('hello', a)
     }
     for (const id in this.S.inbox) if (this.S.inbox[id].t < this.now() - 14 * DAY) delete this.S.inbox[id]
-    for (const id of Object.keys(this.S.inbox)) { const a = this.S.inbox[id]?.a; if (a && this._likes(a)) { this.answer(id); this.note('glance', a) } } // a letter that waited from before, from someone you liked: that is a match too
+    for (const id of Object.keys(this.S.inbox)) { const a = this.S.inbox[id]?.a; if (a && this._likes(a) && this.answer(id) !== 'wait') this.note('glance', a) } // a letter that waited from before, from someone you liked: that is a match too
     this.changed(true)
   }
 
@@ -989,6 +1013,9 @@ class Room {
 
   answer (id, text) {
     const h = this.S.inbox[id]; if (!h) return
+    // A letter from before the backup was put back may have been answered already, by the phone I lost. The other phone is then
+    // in that chat, with that key. So the answer is a first message of my own, and works for them either way.
+    const p = this.get('p:' + h.a); if (this._older(h.s) && p) { delete this.S.inbox[id]; this._writeTo(h.a, String(text || '').trim().slice(0, 1000), p); return 'wait' }
     this._closeInbox(h, 'a')
     this._startChat(h.a, [{ s: 'n', m: this.S.profile.q }, { s: 't', m: h.m, t: h.t }], [h.ck])
     if (text) { const q = this.get('p:' + h.a)?.q; if (q) this.S.chats[h.a].m.push({ s: 'n', m: q }); this.say(h.a, text) } // both questions, each with its answer
@@ -1001,8 +1028,9 @@ class Room {
     for (const to in this.S.sent) if (this.S.sent[to].t < this.now() - 14 * DAY) { delete this.S.sent[to]; this.S.passed[to] = this.now(); this.note('expired', to); this.save() } }
 
   /* ---------- chats: end-to-end encrypted, direct when both are online ---------- */
+  // The first key is the one I send with. After a backup that is my own: the other phone may no longer listen to the older one.
   _startChat (who, m, ks, fr) {
-    this.S.chats[who] = { fr: fr ? 1 : 0, ks: [...ks].sort(), m, out: 0, in: 0, un: 1, t: this.now(), re: this.now(), end: 0, box: {}, p: slim(this.get('p:' + who) || this.S.sent[who]?.p || this.get('f:' + who)) }
+    this.S.chats[who] = { fr: fr ? 1 : 0, ks: this.S.restored ? ks : [...ks].sort(), m, out: 0, in: 0, un: 1, t: this.now(), re: this.now(), end: 0, box: {}, p: slim(this.get('p:' + who) || this.S.sent[who]?.p || this.get('f:' + who)) }
     delete this.S.sent[who]; delete this.S.glances[who]; delete this.S.liked[who]; delete this.S.skipped?.[who]
     for (const id in this.S.inbox) if (this.S.inbox[id].a === who) this._closeInbox(this.S.inbox[id], 'a')
     this.save(); this._expect(who); this._meet(who); this.publishSheet(); this.changed()
