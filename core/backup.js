@@ -24,8 +24,10 @@ function make (room, password) {
   if (String(password || '').trim().length < 8) throw Error('Choose a password of at least 8 characters.')
   room.save(true)
   const pics = {}; for (const h of room.S.profile.ph || []) try { pics[h] = fs.readFileSync(path.join(room.dir, 'pics', h), 'base64') } catch {}
+  // The words with a photo that opens once are as short-lived as the photo, so they stay out of the file too.
+  const chats = {}; for (const id in room.S.chats) { const ch = room.S.chats[id]; chats[id] = { ...ch, m: ch.m.map(m => { if (!m.o || !m.c) return m; const { c: words, ...rest } = m; return rest }) } }
   const salt = c.random(sodium.crypto_pwhash_SALTBYTES)
-  return JSON.stringify({ evenly: 'backup', v: 1, t: room.now(), salt: c.hex(salt), ops: OPS, mem: MEM, box: c.lock(key(password, salt, OPS, MEM), { S: room.S, pics, t: room.now() }) })
+  return JSON.stringify({ evenly: 'backup', v: 1, t: room.now(), salt: c.hex(salt), ops: OPS, mem: MEM, box: c.lock(key(password, salt, OPS, MEM), { S: { ...room.S, chats }, pics, t: room.now() }) })
 }
 
 // What is in a file, or null when the password is wrong or the file is damaged.

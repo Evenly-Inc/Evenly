@@ -112,7 +112,7 @@ Each line is encrypted by Hyperswarm. A message is four bytes with the length an
 | `code` | What became of your request: the code was used, is too old, or a yes that has to wait. Signed by whoever made the code |
 | `here` | I am the one you chat with, proven with a key only we two have |
 | `mail`, `got` | A chat message directly, and it arrived |
-| `photo`, `pgot` | A photo in a chat, and it arrived |
+| `photo`, `pgot` | A photo in a chat, with words if there are any, and it arrived. A phone says in `here` that it knows words with a photo |
 | `seen`, `shot` | A photo that opens once was opened, and there was a screenshot |
 
 Every message costs a little of a budget per line, and too much rubbish ends the line. Old and new versions ignore a message they do not know.
