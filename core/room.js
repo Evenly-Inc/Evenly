@@ -881,8 +881,8 @@ class Room {
     this.S.started.push(this.now()); await this._writeTo(to, text, p); this.publishSheet()
   }
 
-  _writeTo (to, text, p) {
-    delete this.S.no[to]; this.S.sent[to] = { id: null, t: this.now(), text, p: slim(p), ck: c.hex(c.random(32)) }
+  _writeTo (to, text, p, had) { // had: the letter this answers, for my own chat
+    delete this.S.no[to]; this.S.sent[to] = { id: null, t: this.now(), text, p: slim(p), ck: c.hex(c.random(32)), ...(had ? { had } : {}) }
     this.save(true); this.changed(); return this._hello(to)
   }
   _older (t) { return !!this.S.restored && !(t > this.S.restored) }
@@ -959,7 +959,7 @@ class Room {
       const cl = this.cl.get(r.pk); const s = this.S.sent[r.pk]; const how = s && [s.id, ...(s.was || [])].map(x => x && cl.get(x)).find(x => x && x !== 'v')
       if (how) { // void is no answer: a copy of my letter may have arrived first
         delete this.S.sent[r.pk]
-        if (how === 'a') { this._startChat(r.pk, s.text ? [{ s: 'n', m: s.p.q }, { s: 'm', m: s.text, t: s.t }] : [{ s: 'n', m: 'You like each other.' }], [s.ck]); this._later(); this.note('answered', r.pk) } else { this.S.passed[r.pk] = this.now(); this.note('passed', r.pk) }
+        if (how === 'a') { this._startChat(r.pk, [...(s.had ? [{ s: 'n', m: this.S.profile.q }, { s: 't', ...s.had }] : []), ...(s.text ? [{ s: 'n', m: s.p.q }, { s: 'm', m: s.text, t: s.t }] : [])], [s.ck]); this._later(); this.note('answered', r.pk) } else { this.S.passed[r.pk] = this.now(); this.note('passed', r.pk) }
         this.save()
       }
     } else if (r.k === 'm') this._mail(r, null)
@@ -1015,7 +1015,7 @@ class Room {
     const h = this.S.inbox[id]; if (!h) return
     // A letter from before the backup was put back may have been answered already, by the phone I lost. The other phone is then
     // in that chat, with that key. So the answer is a first message of my own, and works for them either way.
-    const p = this.get('p:' + h.a); if (this._older(h.s) && p) { delete this.S.inbox[id]; this._writeTo(h.a, String(text || '').trim().slice(0, 1000), p); return 'wait' }
+    const p = this.get('p:' + h.a); if (this._older(h.s) && p) { delete this.S.inbox[id]; this._writeTo(h.a, String(text || '').trim().slice(0, 1000), p, { m: h.m, t: h.t }); return 'wait' }
     this._closeInbox(h, 'a')
     this._startChat(h.a, [{ s: 'n', m: this.S.profile.q }, { s: 't', m: h.m, t: h.t }], [h.ck])
     if (text) { const q = this.get('p:' + h.a)?.q; if (q) this.S.chats[h.a].m.push({ s: 'n', m: q }); this.say(h.a, text) } // both questions, each with its answer

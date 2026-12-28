@@ -35,11 +35,11 @@ async function main () {
   { const w = await world('anna'); const { New, Ben, A, Bn } = w; await New.glance(Bn); await meet(New, Ben); assert(New.S.chats[Bn], 'no chat after a like'); await talk(w); assert(texts(Ben, A).includes('t:old A3')); ok('a like to someone you had a chat with opens it again too') }
   { const w = await world('likes'); const { New, Ben, Bn } = w; await New.glance(Bn); await meet(New, Ben); assert(New.S.chats[Bn]); await talk(w); ok('also when it began with likes') }
   for (const text of [undefined, 'Yes, again']) {
-    const w = await world('ben'); const { New, Ben, A, Bn } = w; const id = Object.keys(New.S.inbox)[0]; assert(id); assert.strictEqual(New.answer(id, text), 'wait'); await meet(New, Ben); assert(New.S.chats[Bn]); assert.deepStrictEqual(Object.keys(New.S.inbox), []); assert(!texts(Ben, A).includes('t:')); if (text) assert(texts(Ben, A).includes('t:' + text)); await talk(w)
+    const w = await world('ben'); const { New, Ben, A, Bn } = w; const id = Object.keys(New.S.inbox)[0]; assert(id); assert.strictEqual(New.answer(id, text), 'wait'); await meet(New, Ben); assert(New.S.chats[Bn]); assert.deepStrictEqual(Object.keys(New.S.inbox), []); assert(!texts(Ben, A).includes('t:')); if (text) assert(texts(Ben, A).includes('t:' + text)); assert.deepStrictEqual(texts(New, Bn).filter(x => !/:old /.test(x)), ['t:Sea', ...(text ? ['m:' + text] : [])]); await talk(w)
   }
   ok('a letter that was answered on the lost phone can be answered again')
   for (const text of [undefined, 'Hills']) {
-    const w = await world('open'); const { New, Ben, A, Bn } = w; const id = Object.keys(New.S.inbox)[0]; assert(id); New.answer(id, text); await meet(New, Ben); assert(New.S.chats[Bn] && Ben.S.chats[A]); assert(!Ben.S.chats[A].m.some(x => /backup/.test(x.m) || x.m === '')); await talk(w)
+    const w = await world('open'); const { New, Ben, A, Bn } = w; const id = Object.keys(New.S.inbox)[0]; assert(id); New.answer(id, text); await meet(New, Ben); assert(New.S.chats[Bn] && Ben.S.chats[A]); assert(!Ben.S.chats[A].m.some(x => /backup/.test(x.m) || x.m === '')); assert.deepStrictEqual(texts(New, Bn), ['t:Sea', ...(text ? ['m:' + text] : [])]); await talk(w)
   }
   ok('and one that was not answered yet as well, without a word about a backup')
   { const Ann = make(); const Bo = make(); await Ann.signup(prof('Ann', 'Sea?'), 'x1', null); const d = fs.mkdtempSync(path.join(os.tmpdir(), 'forgot-')); const f = B.make(Ann, PW); Ann.closed = true; now += 1000; B.restore(d, f, PW, now); const New = make(d); await begin(New); for (const x of ['1', '2', '3']) New._answered(x); await Bo.signup(prof('Bo', 'Tea?'), 'x1', null); await begin(Bo); now += 60e3; await meet(New, Bo); const w = { New, Ben: Bo, A: New.me.id, Bn: Bo.me.id }
