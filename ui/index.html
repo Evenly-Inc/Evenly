@@ -784,8 +784,10 @@ function you() {
  ${S.passed.length ? `<section id="passed"><h2>People you passed</h2>${passed()}</section>` : ""}
  ${S.blocked.length ? `<section><h2>Blocked</h2>${S.blocked.map((b) => `<div class="it"><div style="flex:1"><h3>${esc(b.n)}</h3>${b.warned ? '<p class="s" style="white-space:normal">Your friends were warned. Unblocking takes that back.</p>' : ""}</div><button class="link" data-do="unblock" data-i="${b.id}" style="color:var(--main)">Unblock</button></div>`).join("")}<p class="s">Chats that ended stay ended. To be friends again, unblock them and use a code.</p></section>` : ""}
  ${canBk() ? '<section><h2>Backup</h2><p class="s">A file with your profile, friends and chats, locked with a password. With it you come back as yourself on a new phone. The photos in your chats are not in it.</p><button class="b o" data-do="bk">Make a backup</button></section>' : ""}
- <section><h2>Leave</h2><p class="s">Wipes your identity, chats and photos from this phone. Copies of your profile on other phones expire within 14 days, your name and your list of friends within a year.</p>${U.sure ? `<div class="row"><button class="b" data-do="erase" style="background:#b3122b;color:#fff">Erase everything</button><button class="link" data-do="unsure">Keep it</button></div>` : '<button class="b o" data-do="sure">Delete my profile</button>'}</section>`);
+ <section><h2>Leave</h2><p class="s">Wipes your identity, chats and photos from this phone. Copies of your profile on other phones expire within 14 days, your name and your list of friends within a year.</p>${U.sure ? `${leaving()}<div class="row"><button class="b" data-do="erase" style="background:#b3122b;color:#fff">Erase everything</button><button class="link" data-do="unsure">Keep it</button></div>` : '<button class="b o" data-do="sure">Delete my profile</button>'}</section>`);
 }
+const canGive = () => !(window.webkit && webkit.messageHandlers);
+const leaving = () => `<div class="g" id="found" role="group" aria-labelledby="fq"><h3 id="fq">Did you find someone here?</h3><div class="opts">${[["yes", "Yes"], ["no", "No"]].map(([k, l]) => `<button id="f-${k}" data-do="found" data-i="${k}" aria-pressed="${U.found == k}">${l}</button>`).join("")}</div><div class="g" aria-live="polite">${U.found == "yes" ? `<p><b>That’s the best reason to leave.</b> ${canGive() ? 'Evenly is made by a few people in their own time, without ads and without selling your data. Want to help the next person find someone?</p><button class="b o" data-do="soon">A donation button can go here</button>' : "We’re happy for you both.</p>"}` : U.found == "no" ? '<p><b>Sorry it didn’t work out.</b> What should we do better?</p><button class="b o" data-do="soon">A feedback button can go here</button>' : '<p class="s">You can skip this. Your answer is not saved or sent.</p>'}</div></div>`;
 const V = { find, chats, friends, chat, you, join }, TABS = ["find", "chats", "friends", "you"];
 function render() {
   if (!S) return;
@@ -1514,15 +1516,24 @@ const act = {
   },
   sure() {
     U.sure = 1;
+    U.found = "";
     render();
   },
   unsure() {
     U.sure = 0;
+    U.found = "";
     render();
+  },
+  found(k) {
+    U.found = U.found == k ? "" : k;
+    render();
+  },
+  soon() {
+    toast("This button does nothing yet.");
   },
   async erase() {
     if (U.stay && window.EvenlyNative && EvenlyNative.stay) EvenlyNative.stay(false);
-    Object.assign(U, { stay: false, sure: 0, cur: null, draft: {}, area: null, city: null, find: "", gone: {}, undo: [], pics: {}, top: null, step: -1, used: [], liked: {}, re: null });
+    Object.assign(U, { stay: false, sure: 0, found: "", cur: null, draft: {}, area: null, city: null, find: "", gone: {}, undo: [], pics: {}, top: null, step: -1, used: [], liked: {}, re: null });
     keep();
     await tell("erase");
   }
