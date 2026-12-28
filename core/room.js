@@ -1219,7 +1219,13 @@ class Room {
     const ch = this.S.chats[who]
     if (b.k === 'warn') return this._heard(who, b)
     if (b.k === 'intro') return this._intro(who, b)
-    if (b.k === 'end') { if (!ch.end) { ch.end = 1; if (this.S.friends[who]) { delete this.S.friends[who]; this._newKey(); this._shade = null; this.publishCard() } ch.m.push({ s: 'n', m: this.name(who) + ' ended this chat.' }); this.publishSheet(); this.note('ended', who) } } else if (typeof b.m === 'string') { if (ch.end) return; ch.m.push({ s: 't', m: b.m.slice(0, 5000), t }); ch.un = (ch.un || 0) + 1; this.note('message', who) }
+    if (b.k === 'react') { this._reacted(who, b); return this.changed() }
+    if (b.k === 'end') { if (!ch.end) { ch.end = 1; if (this.S.friends[who]) { delete this.S.friends[who]; this._newKey(); this._shade = null; this.publishCard() } ch.m.push({ s: 'n', m: this.name(who) + ' ended this chat.' }); this.publishSheet(); this.note('ended', who) } } else if (typeof b.m === 'string') {
+      if (ch.end) return
+      // The words above a reply come from my own copy of that message. So nobody can put words there that were never written.
+      const x = b.re && typeof b.re === 'object' ? this._meant(ch, b.re) : null
+      ch.m.push({ s: 't', m: b.m.slice(0, 5000), t, ...(b.re && typeof b.re === 'object' ? { q: x ? quote(x) : { s: b.re.by ? 't' : 'm' } } : {}) }); ch.un = (ch.un || 0) + 1; delete ch.rn; this.note('message', who)
+    }
     this.changed()
   }
 
@@ -1228,8 +1234,36 @@ class Room {
     for (const ch of Object.values(this.S.chats)) if (ch.again?.pre === pre) { ch.again = { done: 1 }; this.save() }
     for (const who in this.S.chats) { const box = this.S.chats[who].box; for (const i in box) if (box[i].pre === pre) { delete box[i]; this.save(); this.changed(); return } } }
 
-  say (who, text) { const ch = this.S.chats[who]; text = String(text).trim().slice(0, 5000); if (!ch || ch.end || !text) return; ch.m.push({ s: 'm', m: text, t: this.now(), i: ch.out }); this.changed(); return this._mailOut(who, { m: text }) }
-  read (who) { const ch = this.S.chats[who]; if (ch && ch.un) { ch.un = 0; this.save(); this.changed() } }
+  say (who, text, to) { // to: the message this is a reply to
+    const ch = this.S.chats[who]; text = String(text).trim().slice(0, 5000); if (!ch || ch.end || !text) return
+    const x = to && this._own(ch, to); ch.m.push({ s: 'm', m: text, t: this.now(), i: ch.out, ...(x ? { q: quote(x) } : {}) }); this.changed(); return this._mailOut(who, { m: text, ...(x ? { re: this._ref(x) } : {}) })
+  }
+  read (who) { const ch = this.S.chats[who]; if (ch && ch.un) { ch.un = 0; delete ch.rn; this.save(); this.changed() } }
+
+  /* Replies and reactions. Messages have no number that both phones know, and older ones never had. So a message is found by
+     who wrote it, how it starts and when. Of two that are the same, the one nearest in time is meant. */
+  _row (ch, s, fits, t) { let best = null; for (const x of ch.m) if (x.s === s && fits(x) && (!best || Math.abs((x.t || 0) - t) < Math.abs((best.t || 0) - t))) best = x; return best }
+  _own (ch, x) { return x && (x.s === 'm' || x.s === 't') ? this._row(ch, x.s, y => x.p ? y.p === x.p : !y.p && y.m === x.m, x.t || 0) : null } // as my own screen names it
+  _ref (x) { const mine = x.s === 'm'; return { by: mine ? 1 : 0, t: x.t, ...(x.p ? { p: mine ? x.p : x.oi } : { m: start(x.m) }) } } // as the other phone can find it. by: 1 when I wrote it
+  _meant (ch, r) {
+    const s = r.by ? 't' : 'm'; const t = Number.isFinite(r.t) ? r.t : 0
+    if (c.isHex(r.p, 12)) return this._row(ch, s, x => x.p && (s === 'm' ? x.p : x.oi) === r.p, t)
+    return typeof r.m === 'string' && r.m ? this._row(ch, s, x => !x.p && typeof x.m === 'string' && x.m.startsWith(r.m) && start(x.m) === r.m, t) : null
+  }
+  // One emoji from each person. The same one again takes it back.
+  react (who, to, e) {
+    const ch = this.S.chats[who]; const x = ch && !ch.end && this._own(ch, to); if (!x || !isEmoji(e) || (x.p && (x.w || (x.s === 't' && !x.oi)))) return // a photo that is not there yet, or has no name that both know
+    const off = x.r?.m === e; this._mark(who, x, 'm', off ? '' : e); this.changed()
+    // An older version does not know reactions and shows the line of text.
+    return this._mailOut(who, { k: 'react', re: this._ref(x), e: off ? '' : e, ...(off ? {} : { m: `${e} ${x.p ? 'to a photo' : `to “${start(x.m, 60)}”`}` }) })
+  }
+  _mark (who, x, side, e) { const r = { ...x.r }; if (e) r[side] = e; else delete r[side]; if (r.m || r.t) x.r = r; else delete x.r; delete this._saved[who]; this.save() } // no message was added, so say that the file of this chat has to be written
+  _reacted (who, b) {
+    const ch = this.S.chats[who]; const x = !ch.end && b.re && typeof b.re === 'object' && this._meant(ch, b.re); if (!x || (b.e && !isEmoji(b.e))) return
+    this._mark(who, x, 't', b.e || ''); if (x.s !== 'm') return
+    // rn: a reaction to something of mine that I have not seen yet
+    if (b.e) { if (!ch.rn) ch.un = (ch.un || 0) + 1; ch.rn = b.e; this.note('reacted', who, { e: b.e }) } else if (ch.rn) { delete ch.rn; ch.un = Math.max(0, (ch.un || 0) - 1) }
+  }
   wrap (who) { const ch = this.S.chats[who]; if (!ch || ch.end) return; if (this.S.friends[who]) return this.unfriend(who); ch.end = 1; ch.m.push({ s: 'n', m: 'You ended this chat.' }); this.publishSheet(); this.changed(); this.save(); for (const w in this.S.glances) this._checkGlance(w); return this._mailOut(who, { k: 'end' }) }
 
   // Photos never enter the shared storage. They go straight from one phone to the other.
@@ -1520,12 +1554,15 @@ class Room {
       night: nightOf(this.now()), blocked: this.S.blocked.map(id => ({ id, n: this.S.names?.[id] || this.name(id), warned: this.S.warn[id] ? 1 : 0 })), people: P.tonight, eligible: P.eligible, within: P.within, others: [...this.of('p')].filter(k => k.slice(2) !== this.me.id && this.linked(k.slice(2))).length, circle: this.circleState(),
       inbox: this._waits().map(h => ({ ...h, p: card(h.a), card: P.tonight.some(p => p.id === h.a) })), // card: their card really comes
       sent: Object.keys(this.S.sent).map(id => ({ id, p: this.S.sent[id].p })),
-      chats: Object.entries(this.S.chats).map(([id, x]) => ({ id, p: card(id), more: Math.max(0, x.m.length - (this._pages?.[id] || PAGE)), m: x.m.slice(-(this._pages?.[id] || PAGE)).map(m => (m.i !== undefined && x.box[m.i]) || m.w ? { ...m, wait: 1 } : m), un: x.un, end: x.end, fr: x.fr, sure: this.S.friends[id]?.sure || x.sure ? 1 : 0, via: this.S.friends[id]?.via && this.name(this.S.friends[id].via), mut: x.fr && !x.end ? this.knownBy(id) : 0, gap: x.gap && !x.end && this.now() - x.gap > GAP ? 1 : 0, live: !!this.direct(id), t: x.m.at(-1)?.t || x.t })).sort((a, b) => b.t - a.t),
+      chats: Object.entries(this.S.chats).map(([id, x]) => ({ id, p: card(id), more: Math.max(0, x.m.length - (this._pages?.[id] || PAGE)), m: x.m.slice(-(this._pages?.[id] || PAGE)).map(m => (m.i !== undefined && x.box[m.i]) || m.w ? { ...m, wait: 1 } : m), un: x.un, rn: x.rn, end: x.end, fr: x.fr, sure: this.S.friends[id]?.sure || x.sure ? 1 : 0, via: this.S.friends[id]?.via && this.name(this.S.friends[id].via), mut: x.fr && !x.end ? this.knownBy(id) : 0, gap: x.gap && !x.end && this.now() - x.gap > GAP ? 1 : 0, live: !!this.direct(id), t: x.m.at(-1)?.t || x.t })).sort((a, b) => b.t - a.t),
       facts: { ...f, w: this._waits().length, o: this.openChats(), st: this.startedWeek() }, looks: this.S.looks.filter(x => x[0] > this.now() - 7 * DAY).length, ranks: this.ranks()
     }
   }
 }
 
+const start = (m, n = 120) => { const a = [...m.slice(0, n * 2)]; return a.length > n || m.length > n * 2 ? a.slice(0, n).join('') : m } // whole characters only, also of emoji
+const quote = (x) => ({ s: x.s, t: x.t, ...(x.p ? { p: x.p } : { m: start(x.m) }) })
+const isEmoji = (e) => typeof e === 'string' && e.length <= 32 && /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator})[\p{Extended_Pictographic}\p{Emoji_Component}]*$/u.test(e)
 const slim = (p) => { if (!p) return p; const { keys, sig, w, fr, ...rest } = p; return rest }
 const wants = (sk, g) => sk === 'a' || sk === g
 function push (map, k, v) { const a = map.get(k); if (a) { if (!a.includes(v)) a.push(v) } else map.set(k, [v]) }
