@@ -67,6 +67,7 @@ class Room {
     if (this.S && this.S.v !== 2) { this._write('old.json', { profile: this.S.profile, city: this.S.city }); this.S = null; for (const f of ['me.json', 'room.json']) try { fs.unlinkSync(path.join(this.dir, f)) } catch {} } // version 0.1 used other keys
     this.old = this._try(() => this._load('old.json')) || null
     if (this.S) {
+      try { this._bad = fs.readdirSync(path.join(this.dir, 'chats')).some(x => x.includes('.bad')) } catch {} // seldom, so not looked up for every chat
       for (const id in this.S.chats) this.S.chats[id].m = this._loadChat(id)
       this._cleanOnce()
       this.me = c.identity(c.unhex(this.S.seed), this.S.by)
@@ -78,18 +79,28 @@ class Room {
   _load (f) {
     const p = path.join(this.dir, f); let text
     try { text = fs.readFileSync(p, 'utf8') } catch (e) { if (e.code === 'ENOENT') return null; throw e }
-    try { return JSON.parse(text) } catch { fs.renameSync(p, p + '.bad'); return null }
+    try { return JSON.parse(text) } catch { this._setAside(p); return null }
   }
-  // One chat that can not be read does not keep the others away.
+  // Under a name of its own: what was put aside before stays too.
+  _asides (p) { const b = path.basename(p) + '.bad'; try { return fs.readdirSync(path.dirname(p)).filter(x => x.startsWith(b)).map(x => +x.slice(b.length)).filter(n => n > 0).sort((a, b) => a - b) } catch { return [] } }
+  _setAside (p) { this._bad = true; fs.renameSync(p, p + '.bad' + ((this._asides(p).at(-1) || 0) + 1)) }
+  // One chat that can not be read does not keep the others away. A line stands where its messages were. When they can be read
+  // after all they take the place of that line, so this happens once, also when the app stops halfway.
   _loadChat (id) {
     const f = 'chats/' + id; const p = path.join(this.dir, f); let m = null
-    try { m = this._load(f) } catch { try { fs.renameSync(p, p + '.bad') } catch {} }
-    let bad = false; try { fs.accessSync(p + '.bad'); bad = true } catch {}
-    if (bad) {
-      try { const was = JSON.parse(fs.readFileSync(p + '.bad', 'utf8')); if (Array.isArray(was)) { m = [...was, ...(Array.isArray(m) ? m : []).filter(x => !x.lost)]; this._write(f, m); fs.unlinkSync(p + '.bad') } } catch {} // it was only for a moment
-      if (!m) m = [{ s: 'n', lost: 1, m: 'The messages from before could not be read on this phone.', t: this.now() }]
+    try { m = this._load(f) } catch { try { this._setAside(p) } catch {} }
+    if (!Array.isArray(m)) m = null
+    const aside = this._bad ? this._asides(p) : []; if (!aside.length) return m || []
+    m = m || aside.map(n => ({ s: 'n', lost: n, m: 'The messages from before could not be read on this phone.', t: this.now() }))
+    const done = []; let back = false
+    for (const n of aside.reverse()) { // the last one put aside can hold the line of an earlier one
+      const at = m.findIndex(x => x.lost === n); if (at < 0) { done.push(n); continue }
+      let was; try { was = JSON.parse(fs.readFileSync(p + '.bad' + n, 'utf8')) } catch {}
+      if (!Array.isArray(was)) continue
+      const lines = new Set(m.map(x => x.lost)); m = [...m.slice(0, at), ...was.filter(x => !x.lost || (aside.includes(x.lost) && !lines.has(x.lost))), ...m.slice(at + 1)]; done.push(n); back = true
     }
-    return Array.isArray(m) ? m : []
+    try { if (back) this._write(f, m); for (const n of done) fs.unlinkSync(p + '.bad' + n) } catch {} // a full disk: another time
+    return m
   }
   // Written next to the old one first, all the way to the disk, and only then in its place. So a phone that stops halfway has one of the two.
   _write (f, v) { this._put(f, JSON.stringify(v), true) }
@@ -1356,7 +1367,7 @@ class Room {
     await new Promise(resolve => setTimeout(resolve, 600 / this.fast))
     this.S = null; this._shade = null; this.closed = this.erased = true; // from here on nothing is written any more, also not when the phone goes to sleep
     clearInterval(this.beat); for (const t of this.timers) clearTimeout(t)
-    for (const f of ['me.json', 'me.json.bad', 'me.json.tmp', 'room.log', 'room.log.tmp']) { try { fs.unlinkSync(path.join(this.dir, f)) } catch {} }
+    for (const f of ['me.json', 'me.json.tmp', 'room.log', 'room.log.tmp', ...this._asides(path.join(this.dir, 'me.json')).map(n => 'me.json.bad' + n)]) { try { fs.unlinkSync(path.join(this.dir, f)) } catch {} }
     try { for (const d of ['photos', 'chats']) fs.rmSync(path.join(this.dir, d), { recursive: true, force: true }); if (!keepPics) fs.rmSync(path.join(this.dir, 'pics'), { recursive: true, force: true }) } catch {}
     if (this.swarm) await this.swarm.destroy().catch(() => {})
   }
