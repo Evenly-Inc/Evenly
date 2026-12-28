@@ -1167,7 +1167,10 @@ class Room {
      This is a promise of the other person's app, not a lock: a changed app, or a second camera, can still keep it. */
   once (who, id) {
     const ch = this.S.chats[who]; const m = ch && ch.m.find(m => m.s === 't' && m.o === 1 && m.p === id); if (!m) return null
-    let data = null; try { data = this.photoData(id) } catch {}
+    let data = null
+    try { data = this.photoData(id) } catch (e) {
+      if (e.code !== 'ENOENT') throw e
+    }
     // Save the chat's place in me.json first. The chat file then commits the open and its pending notice together.
     this.save(true)
     m.o = 2

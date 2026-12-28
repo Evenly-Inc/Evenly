@@ -107,6 +107,33 @@ async function viewOnceFaults () {
   assert.deepStrictEqual(await h.session().once(h.p), { re: 1, ok: null })
   ok('failure to clear a sent notice cannot undo or fail the committed open')
 
+  for (const code of ['EACCES', 'EIO']) {
+    const f = await fixture()
+    const read = fs.readFileSync
+    const write = f.room._write
+    const fault = Object.assign(Error('photo read failed: ' + code), { code })
+    const writes = []
+    f.room._write = function (name, value) { writes.push(name); return write.call(this, name, value) }
+    fs.readFileSync = function (file, ...args) {
+      if (file === f.file) throw fault
+      return read.call(this, file, ...args)
+    }
+    let reply
+    try { reply = await f.once() } finally { fs.readFileSync = read }
+    assert.deepStrictEqual(reply, { re: 1, err: fault.message })
+    assert.deepStrictEqual(writes, [])
+    assert.deepStrictEqual(f.wire, [])
+    assert.strictEqual(fs.readFileSync(f.file, 'utf8'), data)
+    assert.strictEqual(f.room.S.chats[who].m[0].o, 1)
+    assert.strictEqual(f.session().room.S.chats[who].m[0].o, 1)
+    assert.deepStrictEqual(await f.once(), { re: 1, ok: data })
+    assert.deepStrictEqual(f.wire.map(m => m.a), ['seen'])
+    assert.strictEqual(f.saved().o, 2)
+    assert.strictEqual(fs.existsSync(f.file), false)
+    assert.deepStrictEqual(await f.once(), { re: 1, ok: null })
+    ok('a photo read that fails with ' + code + ' leaves the photo unopened and available for retry')
+  }
+
   const gone = await fixture(); fs.unlinkSync(gone.file)
   assert.deepStrictEqual(await gone.once(), { re: 1, ok: null })
   assert.strictEqual(gone.saved().o, 2)
