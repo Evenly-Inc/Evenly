@@ -27,6 +27,9 @@ async function main () {
   { const { Anna, M } = await pair(); now += 5000; Anna._restarted({ pk: M, ck: c.hex(c.random(32)), t: now }); const l = Anna.S.chats[M].m; assert.deepStrictEqual(texts(Anna, M), ['The second']); assert(/put back a backup/.test(l.at(-1).m)); assert(!Anna.S.chats[M].got)
     ok('and also when the other one put back a backup') }
 
+  { const { Anna, M } = await pair(); const bad = 'cd'.repeat(32); Anna.S.warn[bad] = { tag: 'ab'.repeat(8), t: now }; Anna.S.friends[M] = { t: now, ck: '11'.repeat(32), ok: 1 }; Anna.inside = () => true; Anna.neighbours = () => [M]; const warned = () => Object.values(Anna.S.chats[M].box).filter(o => o.body.k === 'warn').length
+    Anna.publishWarnings(); Anna.publishWarnings(); assert.strictEqual(warned(), 1); Anna.S.chats[M].box = {}; now += 5000; Anna._restarted({ pk: M, ck: c.hex(c.random(32)), t: now }); Anna.publishWarnings(); assert.strictEqual(warned(), 1); ok('a friend who put back a backup hears my warnings again') }
+
   { const { Anna, M } = await pair(); Anna.S.chats[M].got[2] = { t: now, b: { m: 7, k: {} } }; Anna.S.chats[M].got[3] = { t: now, b: { k: 'warn', it: 5 } }; now += 5000; Anna._restarted({ pk: M, ck: 'ab'.repeat(32), t: now }); assert.deepStrictEqual(texts(Anna, M), ['The second']); assert.deepStrictEqual(Anna.S.chats[M].ks, ['ab'.repeat(32)])
     ok('odd contents do not stop that') }
 

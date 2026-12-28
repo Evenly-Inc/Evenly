@@ -36,3 +36,7 @@ test('a new code says what goes from this phone', async t => {
   assert.match(await read({ circle: { late: 'used', by: 'Max' }, blocked }), /Your profile stays the same\. You start again as someone new, so your chats, your friends and the people you blocked go from this phone/)
   assert.match(await read({ blocked }), /You’ll become friends/)
 })
+test('someone you wrote to can be blocked', async t => {
+  const { page, say, sent } = await open(t); await say({ me: { sk: 'a' }, sent: [{ id: 'ab', p: { n: 'D\'Arcy', age: 31, ph: [] } }] }); await page.locator('#n-chats').click()
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT }); await page.getByRole('button', { name: 'Block D\'Arcy' }).click(); await page.getByRole('button', { name: 'Just block' }).click(); assert.deepEqual(await sent('block'), [['ab']])
+})

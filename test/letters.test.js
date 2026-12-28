@@ -43,6 +43,18 @@ async function main () {
   // Two quick taps on Like, and one key.
   const Eva = await join('Eva'); know(Eva, Cor); await Promise.all([Eva.glance(Cor.me.id), Eva.glance(Cor.me.id)]); const { ck, id } = Eva.S.glances[Cor.me.id]; await Eva.glance(Cor.me.id); await rest(30); assert.deepStrictEqual([Eva.S.glances[Cor.me.id].ck, Eva.S.glances[Cor.me.id].id, Eva.of('g').size], [ck, id, 1]); ok('tapping Like twice sends one like')
 
+  // Someone answered, and I pass their card by accident. Undo within half a minute brings it back with the answer.
+  const Fay = await join('Fay'); const Gil = await join('Gil'); know(Fay, Gil); know(Gil, Fay); const F = Fay.me.id; const G = Gil.me.id; const letter = () => Gil.get('h:' + Gil.S.sent[F].id)
+  await Gil.hello(F, 'Hello Fay'); Fay.put(letter(), from); Fay._readInbox(); assert.strictEqual(Fay.state().inbox.length, 1); Fay.skip(G); assert.strictEqual(Fay.state().inbox.length, 0); assert(!Fay.S.closes.length); Fay.unskip(G); assert.strictEqual(Fay.state().inbox[0].m, 'Hello Fay'); await rest(700); assert(!Fay.S.closes.length); ok('passing someone who answered can be undone, with the answer')
+  Fay.skip(G); await rest(700); now += 31e3; Fay._readInbox(); assert.deepStrictEqual(Fay.S.closes.map(x => x[1]), ['n']); assert(!Object.keys(Fay.S.inbox).length); ok('and half a minute later they hear it')
+
+  // Moving ends what is open, and is not the same as passing people.
+  { const M = await join('Mo'); know(M, Gil); know(Gil, M); await Gil.hello(M.me.id, 'Hello Mo'); M.put(Gil.get('h:' + Gil.S.sent[M.me.id].id), from); M._readInbox(); assert.strictEqual(M.state().inbox.length, 1); await M.prepareMove('x2'); assert.deepStrictEqual([M.S.no, M.S.skipped || {}, M.S.closes.map(x => x[1])], [{}, {}, ['n']]); ok('who moves has not passed the people whose answers were open') }
+
+  // Blocking someone I wrote to, and who answers after that.
+  { const H = await join('Hal'); know(H, Gil); know(Gil, H); Gil.S.intros = { [H.me.id]: { n: 'Hal', by: F, t: now } }; await Gil.hello(H.me.id, 'Hello Hal'); H.put(Gil.get('h:' + Gil.S.sent[H.me.id].id), from); H._readInbox(); Gil.block(H.me.id); assert(!Gil.S.sent[H.me.id] && !Gil.S.intros[H.me.id]); H.answer(Object.keys(H.S.inbox)[0], 'Hi'); now += 1000; H.publishSheet(); Gil.put(H.get('s:' + H.me.id), from); assert(!Gil.S.chats[H.me.id]); ok('an answer from someone I blocked meanwhile opens no chat')
+    assert.throws(() => Gil.addFriend(H.invite()), /You blocked Hal\. Unblock them first/); ok('and their code says that I blocked them') }
+
   for (const x of dirs) fs.rmSync(x, { recursive: true, force: true }); console.log('letters: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })

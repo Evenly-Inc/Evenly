@@ -13,6 +13,7 @@ const { search } = require('./chat-search')
 
 const { DAY, PHOTOS, FRIENDS, nightOf } = R
 const WINDOW = 30  // cards handed to the screen at a time, more follow while you swipe
+const UNDO = 30e3 // how long passing someone who answered can be undone
 const PAGE = 200   // chat messages handed to the screen at a time
 const MEETS = 16 // friends and matches I actively look for, the most recent first
 const NEAR = 8   // friends whose friends I also look for
@@ -210,7 +211,7 @@ class Room {
   async prepareMove (city) {
     city = String(city)
     if (!this.S || !/^[\w-]{1,20}$/.test(city) || city === this.S.city) return false
-    for (const id in this.S.inbox) this.pass(id)
+    for (const id in this.S.inbox) this._closeInbox(this.S.inbox[id], 'n') // no for now, and not for ever: they are not people I passed
     this.S.sent = {}; this.S.glances = {}; this.S.hidden = {}
     await new Promise(resolve => setTimeout(resolve, 600 / this.fast))
     this.S.liked = {}
@@ -523,6 +524,7 @@ class Room {
     const i = this._read1(code, 'That code is not complete. Copy the whole message.')
     if (i.id === this.me.id) throw Error('That is your own code.')
     if (this.S.friends[i.id]?.ok) throw Error('You’re already friends.')
+    if (this.S.blocked.includes(i.id)) throw Error('You blocked ' + (this.S.names?.[i.id] || i.name) + '. Unblock them first, under You.')
     this.S.adds = this.S.adds.filter(a => a.to !== i.id).concat({ to: i.id, s: i.s, name: i.name, t: this.now() }); this.save(); this._doors(); this.changed(); return this._ask()
   }
 
@@ -969,7 +971,7 @@ class Room {
   _later () { if (!this._reading) this._reading = this.later(50, () => { this._reading = null; this._readInbox() }) }
 
   _readInbox () {
-    const me = this.me.id; this.waiting = 0; this._readAgain = false
+    this._passOn(); const me = this.me.id; this.waiting = 0; this._readAgain = false
     const done = new Set(this.S.closes.map(x => x[0])); const opened = this._opened || new Map(); this._opened = new Map() // opening one takes work, so those that have to wait stay open
     for (const id of this.byTo.get(me) || []) {
       if (this.S.inbox[id] || done.has(id)) continue
@@ -1002,7 +1004,7 @@ class Room {
       this.note('hello', a)
     }
     for (const id in this.S.inbox) if (this.S.inbox[id].t < this.now() - 14 * DAY) delete this.S.inbox[id]
-    for (const id of Object.keys(this.S.inbox)) { const a = this.S.inbox[id]?.a; if (a && this._likes(a) && this.answer(id) !== 'wait') this.note('glance', a) } // a letter that waited from before, from someone you liked: that is a match too
+    for (const id of Object.keys(this.S.inbox)) { const a = this.S.inbox[id]?.a; if (a && !this.S.inbox[id].no && this._likes(a) && this.answer(id) !== 'wait') this.note('glance', a) } // a letter that waited from before, from someone you liked: that is a match too
     this.changed(true)
   }
 
@@ -1014,6 +1016,7 @@ class Room {
 
   answer (id, text) {
     const h = this.S.inbox[id]; if (!h) return
+    delete this.S.no[h.a]
     // A letter from before the backup was put back may have been answered already, by the phone I lost. The other phone is then
     // in that chat, with that key. So the answer is a first message of my own, and works for them either way.
     const p = this.get('p:' + h.a); if (this._older(h.s) && p) { delete this.S.inbox[id]; this._writeTo(h.a, String(text || '').trim().slice(0, 1000), p, { m: h.m, t: h.t }); return 'wait' }
@@ -1022,7 +1025,10 @@ class Room {
     if (text) { const q = this.get('p:' + h.a)?.q; if (q) this.S.chats[h.a].m.push({ s: 'n', m: q }); this.say(h.a, text) } // both questions, each with its answer
   }
 
-  pass (id) { if (!this.S.inbox[id]) return; const h = this.S.inbox[id]; this._skipped(h.a); this.S.no[h.a] = this.now(); this._closeInbox(h, 'n'); this.save(); this.changed() }
+  // They hear it half a minute later. Until then Undo brings the card back with the answer on it.
+  pass (id) { const h = this.S.inbox[id]; if (!h) return; this._skipped(h.a); this.S.no[h.a] = h.no = this.now(); this.later(UNDO, () => this._passOn()); this.save(); this.changed() }
+  _passOn () { const now = this.now(); for (const h of Object.values(this.S.inbox)) if (h.no && !(h.no <= now && h.no > now - UNDO / this.fast)) { this._closeInbox(h, 'n'); this.save() } }
+  _waits () { return Object.values(this.S.inbox).filter(h => !h.no) }
   _likes (w) { const g = this.S.glances[w]; return !!g && !(g.t < this.now() - 60 * DAY) } // a like counts for 60 days; this is the one place that says so
   _expireSent () { for (const w in this.S.glances) if (!this._likes(w)) delete this.S.glances[w]
     for (const w in this.S.liked) if (this.S.liked[w].t < this.now() - 60 * DAY) delete this.S.liked[w]
@@ -1053,7 +1059,7 @@ class Room {
   _newCount (who) {
     for (const [t, w] of this.tagWanted) if (w.who === who) this.tagWanted.delete(t)
     this._upto = null // make them again, see _expect
-    delete this._saved[who]
+    delete this._saved[who]; delete this.S.told?.[who] // a phone with a backup from before my warning does not know it
   }
 
   // Both people may have opened the chat at the same moment, each with a key of their own. Either key works.
@@ -1276,14 +1282,21 @@ class Room {
   _skipped (who) { (this.S.skipped = this.S.skipped || {})[who] = this.now() }
   skip (who) { const waiting = Object.values(this.S.inbox).find(h => h.a === who); if (waiting) return this.pass(waiting.id)
     this._skipped(who); this.save(); this.changed() }
-  unskip (who) { delete this.S.skipped?.[who]; delete this.S.passed[who]; delete this.S.no[who]; this.save(); this.changed() }
+  unskip (who) { for (const h of Object.values(this.S.inbox)) if (h.a === who) delete h.no
+     delete this.S.skipped?.[who]; delete this.S.passed[who]; delete this.S.no[who]; this.save(); this.changed() }
   // Only the already-retained history of the requested chat is searched.
   searchMessages (who, query, before, limit) { return search(this.S, who, query, before, limit) }
   more (who) { this._pages = this._pages || {}; this._pages[who] = (this._pages[who] || PAGE) + PAGE; this.changed() } // older messages
   hide (who) { this.S.hidden[who] = 1; this.save(); this.changed() }
   unhide (who) { delete this.S.hidden[who]; this.save(); this.changed() }
   // Their name is kept with it, because their profile disappears from this phone after a while.
-  _shut (who) { if (!this.S.blocked.includes(who)) this.S.blocked.push(who); this.S.names = this.S.names || {}; this.S.names[who] = this.name(who) }
+  // What was still open with them ends too: an answer that comes later opens no chat.
+  _shut (who) {
+    for (const x of [this.S.sent, this.S.glances, this.S.liked, this.S.intros]) if (x) delete x[who]
+    this.S.adds = this.S.adds.filter(a => a.to !== who)
+    if (!this.S.blocked.includes(who)) this.S.blocked.push(who)
+     this.S.names = this.S.names || {}; this.S.names[who] = this.name(who)
+  }
 
   // Takes back a block, and the warning if there was one: friends get a new list without it. A chat that ended stays ended.
   unblock (who) {
@@ -1294,7 +1307,7 @@ class Room {
   block (who) {
     this._shut(who)
     if (this.S.friends[who]) this.unfriend(who)
-    for (const id in this.S.inbox) if (this.S.inbox[id].a === who) this.pass(id)
+    for (const id in this.S.inbox) if (this.S.inbox[id].a === who) { this.S.no[who] = this.now(); this._closeInbox(this.S.inbox[id], 'n') }
     if (this.S.chats[who] && !this.S.chats[who].end) this.wrap(who)
     this.save(); this.changed()
   }
@@ -1370,7 +1383,7 @@ class Room {
 
   people () {
     const me = this.S.profile; const night = nightOf(this.now()); const out = []
-    const wrote = new Map(Object.values(this.S.inbox).map(h => [h.a, h])) // they answered your question: their card comes first, with the answer on it
+    const wrote = new Map(this._waits().map(h => [h.a, h])) // they answered your question: their card comes first, with the answer on it
     if (!this.inside()) return { eligible: 0, tonight: [], within: [] }
     const far = this.S.prefs.steps || 6; const within = Array(7).fill(0) // how many people each distance would show
     const shade = this.shade(); const part = this.shares().s
@@ -1440,10 +1453,10 @@ class Room {
       back: this.S.restored ? { lost: (this.S.lost || []).map(id => ({ id, n: this.name(id), ph: this.get('p:' + id)?.ph || [] })), wait: this.unsure() ? 1 : 0 } : null, // after a backup: friends to add again, and whether letting new people in still has to wait
       passed: Object.keys(this.S.skipped || {}).filter(id => this.get('p:' + id) && this.shown(id) && !this.S.chats[id]).sort((a, b) => this.S.skipped[b] - this.S.skipped[a]).slice(0, 200).map(id => { const p = this.get('p:' + id); return { id, n: p.n, age: p.age, ph: p.ph } }),
       night: nightOf(this.now()), blocked: this.S.blocked.map(id => ({ id, n: this.S.names?.[id] || this.name(id), warned: this.S.warn[id] ? 1 : 0 })), people: P.tonight, eligible: P.eligible, within: P.within, others: [...this.of('p')].filter(k => k.slice(2) !== this.me.id && this.linked(k.slice(2))).length, circle: this.circleState(),
-      inbox: Object.values(this.S.inbox).map(h => ({ ...h, p: card(h.a), card: P.tonight.some(p => p.id === h.a) })), // card: their card really comes
+      inbox: this._waits().map(h => ({ ...h, p: card(h.a), card: P.tonight.some(p => p.id === h.a) })), // card: their card really comes
       sent: Object.keys(this.S.sent).map(id => ({ id, p: this.S.sent[id].p })),
       chats: Object.entries(this.S.chats).map(([id, x]) => ({ id, p: card(id), more: Math.max(0, x.m.length - (this._pages?.[id] || PAGE)), m: x.m.slice(-(this._pages?.[id] || PAGE)).map(m => (m.i !== undefined && x.box[m.i]) || m.w ? { ...m, wait: 1 } : m), un: x.un, end: x.end, fr: x.fr, sure: this.S.friends[id]?.sure || x.sure ? 1 : 0, via: this.S.friends[id]?.via && this.name(this.S.friends[id].via), mut: x.fr && !x.end ? this.knownBy(id) : 0, gap: x.gap && !x.end && this.now() - x.gap > GAP ? 1 : 0, live: !!this.direct(id), t: x.m.at(-1)?.t || x.t })).sort((a, b) => b.t - a.t),
-      facts: { ...f, w: Object.keys(this.S.inbox).length, o: this.openChats(), st: this.startedWeek() }, looks: this.S.looks.filter(x => x[0] > this.now() - 7 * DAY).length, ranks: this.ranks()
+      facts: { ...f, w: this._waits().length, o: this.openChats(), st: this.startedWeek() }, looks: this.S.looks.filter(x => x[0] > this.now() - 7 * DAY).length, ranks: this.ranks()
     }
   }
 }
