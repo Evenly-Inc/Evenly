@@ -47,6 +47,19 @@ test('an emoji goes into the message where the cursor is, and the delete button 
   assert.deepEqual(errors, [])
 })
 
+for (const old of [false, true]) {
+  test(`the delete button takes away a whole character that came from the keyboard${old ? ', also on a phone without Intl.Segmenter' : ''}`, async t => {
+    const { page, errors } = await chat(t, [{ s: 't', m: 'Hello', t: 1 }]); if (old) await page.evaluate(() => { delete Intl.Segmenter })
+    assert.equal(await page.evaluate(() => !Intl.Segmenter), old)
+    for (const e of ['1️⃣', '#️⃣', 'e\u0301', '❤️', '👩‍❤️‍👩', '👍🏽', '🇳🇱', '🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}', 'x']) {
+      await page.locator('#ci').fill('Tea🇧🇪' + e); await page.getByRole('button', { name: 'Emoji and stickers' }).click()
+      await page.getByRole('button', { name: 'Delete' }).click(); assert.equal(await page.locator('#ci').inputValue(), 'Tea🇧🇪', e)
+      await page.getByRole('button', { name: 'Delete' }).click(); assert.equal(await page.locator('#ci').inputValue(), 'Tea', e)
+    }
+    assert.deepEqual(errors, [])
+  })
+}
+
 test('a sticker goes out as a line of text, keeps the message that was being typed, and is drawn', async t => {
   const { page, errors, sent } = await chat(t, [{ s: 't', m: '👋 Hi! (sticker)', t: 1 }, { s: 'm', m: '😂👍', t: 2 }, { s: 't', m: 'Nice 👍', t: 3 }, { s: 't', m: '12', t: 4 }, { s: 'm', m: 'Hi! (sticker)', t: 5 }])
   assert.deepEqual(await page.locator('#log p').evaluateAll(ps => ps.map(p => p.className)), ['t only', 'm only big', 't', 't', 'm'])
