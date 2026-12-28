@@ -81,6 +81,11 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--main)}
 .pl{flex:1;overflow-y:auto;overscroll-behavior:contain;outline:0}.pl h3{color:var(--soft);font-size:14.5px;padding:10px 4px 2px}.em{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr))}.em button{height:44px;padding:0;border:0;border-radius:12px;background:none;font-size:27px;line-height:1}.em button:active,.ss button:active{background:var(--tint)}
 .ss{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;padding-top:8px}.ss button{border:0;border-radius:18px;background:none;padding:6px;color:var(--soft);font-size:14px;font-weight:600}.stk{display:block;overflow:visible;width:100%;height:auto}.stk .u *{stroke:#fff;stroke-linejoin:round;stroke-linecap:round;stroke-width:16px}.stk g[transform] .u *{stroke-width:2.2px}
 #log .only{background:none;color:inherit;padding:2px 0}#log .only .stk{width:150px}#log .big{font-size:46px;line-height:1.2}
+/* reply and react */
+#log .m,#log .t{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.qt{display:block;width:100%;text-align:start;border:0;border-left:4px solid var(--main);border-radius:12px;padding:7px 11px;background:var(--tint);font-size:14.5px;line-height:1.35}.qt b,.qt span{display:block;overflow:hidden}.qt span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+#log .qt{margin:0 0 7px;background:rgba(128,60,90,.14);color:inherit}#log .m:not(.only) .qt{background:rgba(255,255,255,.2);border-color:currentColor}#log .hit{animation:hit 1.4s}@keyframes hit{0%,60%{box-shadow:0 0 0 4px var(--pop)}}
+.rx{align-self:flex-start;margin:-15px 0 2px 12px;position:relative;min-height:30px;padding:2px 9px;border:2px solid var(--bg);border-radius:16px;background:var(--tint);color:var(--ink);font-size:15.5px;line-height:1.4;font-weight:650}#log .rx.m{align-self:flex-end;margin:-15px 12px 2px 0;background:var(--tint);color:var(--ink);border-radius:16px}
+#re{display:flex;gap:8px;align-items:center;width:100%;padding:0 0 8px}#re[hidden]{display:none}#re .qt{flex:1}#re .rnd{flex:none}#all h3{color:var(--soft);font-size:14.5px;padding:10px 4px 2px}#all{max-height:34vh;overflow-y:auto;overscroll-behavior:contain}.em.top{grid-template-columns:repeat(7,1fr)}.em.top button{height:50px;font-size:31px;display:grid;place-content:center}.em [aria-pressed=true]{background:var(--tint);box-shadow:inset 0 0 0 2px var(--main)}
 </style></head><body>
 <main id="find" hidden><div id="top"><b><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path class="l" d="M11.400 20.500C6 16.500 2 13 2 8.600A5.300 5.300 0 0 1 11.400 5.500Z"/><path class="r" d="M12.600 20.500C18 16.500 22 13 22 8.600A5.300 5.300 0 0 0 12.600 5.500Z"/></svg>Evenly</b><span class="row" style="gap:0"><button class="rnd" data-do="undo" id="undo" aria-label="Undo last pass"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a6 6 0 010 12h-3"/></svg></button><button class="rnd" data-do="filters" aria-label="Filters"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg></button></span></div><div id="deck"></div></main>
 <main id="chats" hidden></main><main id="friends" hidden></main><main id="chat" hidden></main><main id="you" hidden></main><main id="join" hidden></main>
@@ -139,7 +144,7 @@ try {
 }
 const keep = () => {
   try {
-    localStorage.setItem("ui", JSON.stringify({ ranks: U.ranks, draft: U.draft, stay: U.stay, icon: U.icon, area: U.area, near: U.near, used: U.used }));
+    localStorage.setItem("ui", JSON.stringify({ ranks: U.ranks, draft: U.draft, stay: U.stay, icon: U.icon, area: U.area, near: U.near, used: U.used, liked: U.liked }));
   } catch {
   }
 };
@@ -160,12 +165,12 @@ $("toast").onclick = () => {
 };
 function note(d) {
   const n = d.name, c = () => toChat(d.who);
-  if ((d.kind == "message" || d.kind == "photo") && U.tab == "chat" && U.cur == d.who) return;
+  if ((d.kind == "message" || d.kind == "photo" || d.kind == "reacted") && U.tab == "chat" && U.cur == d.who) return;
   if (d.kind == "glance") {
     U.matched = d.who;
     return render();
   }
-  const f = () => go("friends"), m = { intro: [`${n} wants you to meet ${d.other}`, f], knock: [`${n} used your code. Is it who you think?`, f], friend: [`You and ${n} are friends now`, c], in: ["You’re in", () => go(S.me.sk == "x" ? "friends" : "find")], reach: [`Through ${n}, ${d.n} ${d.n == 1 ? "person" : "people"} came within reach`, () => go("find")], code: [`${d.why == "old" ? "That code is too old." : "That code was already used."} Ask ${esc(d.n)} for a new one`, f], noroom: [d.days > 0 ? `Someone used your code. You can let them in ${d.days == 1 ? "tomorrow" : "in " + d.days + " days"}` : "Someone used your code, but your invitations for this month are used up", f], hello: [`${n} answered your question`, () => go("find")], answered: [`${n} answered you`, c], message: [`${n}: new message`, c], photo: [`${n} sent you a photo`, c], passed: [`${n} read your message and passed`], expired: [`${n} didn’t get to your message`], ended: [`${n} ended your chat`, c] }[d.kind];
+  const f = () => go("friends"), m = { intro: [`${n} wants you to meet ${d.other}`, f], knock: [`${n} used your code. Is it who you think?`, f], friend: [`You and ${n} are friends now`, c], in: ["You’re in", () => go(S.me.sk == "x" ? "friends" : "find")], reach: [`Through ${n}, ${d.n} ${d.n == 1 ? "person" : "people"} came within reach`, () => go("find")], code: [`${d.why == "old" ? "That code is too old." : "That code was already used."} Ask ${esc(d.n)} for a new one`, f], noroom: [d.days > 0 ? `Someone used your code. You can let them in ${d.days == 1 ? "tomorrow" : "in " + d.days + " days"}` : "Someone used your code, but your invitations for this month are used up", f], hello: [`${n} answered your question`, () => go("find")], answered: [`${n} answered you`, c], message: [`${n}: new message`, c], photo: [`${n} sent you a photo`, c], reacted: [`${n} reacted ${d.e} to your message`, c], passed: [`${n} read your message and passed`], expired: [`${n} didn’t get to your message`], ended: [`${n} ended your chat`, c] }[d.kind];
   if (m) toast(...m);
 }
 function put(el, html) {
@@ -467,9 +472,68 @@ const OKAY = ' <svg class="ck" viewBox="0 0 24 24" role="img" aria-label="Checke
 const li = (c, x) => {
   const m = last(c.m) || {};
   x = typeof x == "string" ? x : "";
-  return `<button class="it" id="c-${c.id}" data-do="chat" data-i="${c.id}">${c.live && !c.end ? `<span class="on">${av(c.p)}</span>` : av(c.p)}<div><h3>${nm(c.p)}${c.sure ? OKAY : ""}</h3><p class="s">${x && !(c.un && m.s == "t") ? x : m.p ? "Photo" : sticker(m.m) ? "Sticker: " + sticker(m.m).n : esc(m.m || "")}</p></div>${c.un && !c.end ? '<span class="dot" role="img" aria-label="New"></span>' : ""}</button>`;
+  return `<button class="it" id="c-${c.id}" data-do="chat" data-i="${c.id}">${c.live && !c.end ? `<span class="on">${av(c.p)}</span>` : av(c.p)}<div><h3>${nm(c.p)}${c.sure ? OKAY : ""}</h3><p class="s">${c.un && c.rn ? `Reacted ${esc(c.rn)} to your message` : x && !(c.un && m.s == "t") ? x : esc(words(m))}</p></div>${c.un && !c.end ? '<span class="dot" role="img" aria-label="New"></span>' : ""}</button>`;
 };
 const only = (m) => m.p || m.s == "n" ? "" : sticker(m.m) ? " only" : BIG.test(m.m || "") ? " only big" : "";
+const words = (m) => m.p ? "Photo" : sticker(m.m) ? "Sticker: " + sticker(m.m).n : m.m || "";
+const quoted = (q, n) => `<b>${q.s == "m" ? "You" : esc(n)}</b><span>${q.p || q.m ? esc(words(q)) : "An earlier message"}</span>`;
+const rx = (m, n, i) => {
+  if (!m.r) return "";
+  const a = m.r.m, b = m.r.t;
+  return `<button class="rx ${m.s}" data-do="hold" data-i="${i}" aria-label="${[a && "You reacted " + esc(a), b && esc(n) + " reacted " + esc(b)].filter(Boolean).join(". ")}">${a == b ? esc(a) + " 2" : esc((b || "") + (a || ""))}</button>`;
+};
+const often = () => {
+  const n = U.liked || {};
+  return [.../* @__PURE__ */ new Set([...Object.keys(n).sort((a, b) => n[b] - n[a]), "👍", "❤️", "😂", "😮", "😢", "🙏"])].slice(0, 6);
+};
+function showReply() {
+  const e = $("re"), r = U.re, c = S.chats.find((c2) => c2.id == U.cur);
+  if (!e) return;
+  e.hidden = !r || r.who != U.cur;
+  e.innerHTML = e.hidden ? "" : `<p class="qt">${quoted(r, c.p.n)}</p><button type="button" class="rnd" data-do="noreply" aria-label="Don’t reply to this message"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+}
+const which = ({ s, t, m, p }) => p ? { s, t, p } : { s, t, m };
+const say = (t) => {
+  const r = U.re && U.re.who == U.cur ? U.re : null;
+  if (r) {
+    U.re = null;
+    showReply();
+  }
+  return r ? tell("say", U.cur, t, which(r)) : tell("say", U.cur, t);
+};
+let press = null, held = false;
+const unpress = () => {
+  if (press) clearTimeout(press.t);
+  press = null;
+}, heldOn = (e) => e.target.closest && e.target.closest("#log p.m,#log p.t");
+document.addEventListener("pointerdown", (e) => {
+  held = false;
+  unpress();
+  const p = heldOn(e);
+  if (p && e.isPrimary && !e.button) press = { x: e.clientX, y: e.clientY, t: setTimeout(() => {
+    press = null;
+    held = true;
+    act.hold(p.dataset.message);
+  }, 450) };
+});
+document.addEventListener("pointermove", (e) => {
+  if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) unpress();
+});
+for (const k of ["pointerup", "pointercancel", "scroll"]) document.addEventListener(k, unpress, true);
+document.addEventListener("contextmenu", (e) => {
+  const p = heldOn(e);
+  if (!p) return;
+  e.preventDefault();
+  unpress();
+  if (!$("dlg").open) act.hold(p.dataset.message);
+});
+document.addEventListener("click", (e) => {
+  if (held && e.detail) {
+    held = false;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+}, true);
 const atChatBottom = (log) => log.scrollHeight - log.clientHeight - log.scrollTop <= 1;
 const followSize = (log) => {
   let h = log.clientHeight;
@@ -491,16 +555,18 @@ function chat() {
   if (!$("log") || $("chat")._id != c.id + c.end + c.sure) {
     $("chat")._id = c.id + c.end + c.sure;
     $("chat")._h = null;
-    put($("chat"), `<div class="hd"><button class="rnd" data-do="back" aria-label="Back"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="it" style="padding:0;flex:1" data-do="who">${av(p)}<div><h3>${nm(p)}${c.sure ? OKAY : ""}</h3><p class="s" id="cs"></p></div></button><button class="link" data-do="more">More</button></div><div id="log" aria-live="polite"></div>${c.end ? "" : `<form id="cf"><button type="button" class="rnd" data-do="pick" aria-label="Send a photo"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="9" cy="11" r="1.800"/><path d="M5 18l5-4 3 2 3-3 4 4"/></svg></button><span class="in"><input type="text" id="ci" maxlength="5000" aria-label="Message" autocomplete="off" placeholder="Message" value="${esc(U.draft["c" + c.id] || "")}"><button type="button" class="rnd" id="pkb" data-do="picker" aria-label="Emoji and stickers" aria-expanded="false" aria-controls="pk">${FACE}</button></span><button class="b">Send</button></form><div id="pk" hidden></div>`}`);
+    put($("chat"), `<div class="hd"><button class="rnd" data-do="back" aria-label="Back"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="it" style="padding:0;flex:1" data-do="who">${av(p)}<div><h3>${nm(p)}${c.sure ? OKAY : ""}</h3><p class="s" id="cs"></p></div></button><button class="link" data-do="more">More</button></div><div id="log" aria-live="polite"></div>${c.end ? "" : `<div id="re" hidden></div><form id="cf"><button type="button" class="rnd" data-do="pick" aria-label="Send a photo"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="9" cy="11" r="1.800"/><path d="M5 18l5-4 3 2 3-3 4 4"/></svg></button><span class="in"><input type="text" id="ci" maxlength="5000" aria-label="Message" autocomplete="off" placeholder="Message" value="${esc(U.draft["c" + c.id] || "")}"><button type="button" class="rnd" id="pkb" data-do="picker" aria-label="Emoji and stickers" aria-expanded="false" aria-controls="pk">${FACE}</button></span><button class="b">Send</button></form><div id="pk" hidden></div>`}`);
     followSize($("log"));
+    showReply();
   }
   $("cs").textContent = c.end ? "Ended" : c.live ? "Online" : "Offline. They’ll get it later";
   const log = $("log"), scroll = log.scrollTop;
-  const follow = opened || grew && l.s == "m" || (grew || !log._gap != !c.gap) && atChatBottom(log);
+  const follow = opened || grew && l.s == "m" || (grew || !log._gap != !c.gap || !log._rx != !l.r) && atChatBottom(log);
   log._gap = c.gap;
+  log._rx = l.r;
   const first = `[data-message="${c.more}"]`;
   const oldTop = !follow && c.m.length ? (_a = log.querySelector(first)) == null ? void 0 : _a.offsetTop : void 0;
-  put(log, (c.more ? `<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>` : "") + c.m.map((m, i) => `<p data-message="${c.more + i}" class="${m.s}${m.wait ? " wait" : ""}${only(m)}">${m.p ? onceOr(m) : sticker(m.m) && m.s != "n" ? stick(sticker(m.m)) : esc(m.m)}</p>${m.wait && m.p && !m.out ? `<p class="n mine">Not sent yet. ${m.old ? `A photo that opens once only goes to the newest Evenly, and ${esc(c.p.n)} has an older one.` : `It goes when ${esc(c.p.n)} is online.`} <button class="link" data-do="unphoto" data-i="${m.p}">Cancel this photo</button></p>` : ""}`).join("") + (c.m.some((m) => m.wait && (!m.p || m.out)) ? '<p class="n">Faded messages are still on their way.</p>' : "") + (c.gap ? '<p class="n">An earlier message from them is still on its way.</p>' : "") + (U.photo && U.photo.who == c.id && !c.end ? `<p class="n">Your photo is ready.<span style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:6px 0"><button class="link" data-do="sendpic">Send it</button><button class="link" data-do="sendonce">Send to open once</button><button class="link" data-do="sendonce" data-i="3">Once, for 3 seconds</button><button class="link" data-do="sendonce" data-i="10">Once, for 10 seconds</button><button class="link" data-do="nopic">Don’t send</button></span>Once means: ${esc(c.p.n)} can open it one time, and then it is gone from both phones. Someone can still take a picture of their screen with another phone.</p>` : ""));
+  put(log, (c.more ? `<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>` : "") + c.m.map((m, i) => `<p data-message="${c.more + i}" class="${m.s}${m.wait ? " wait" : ""}${only(m)}">${m.q ? `<button class="qt" data-do="jump" data-i="${i}">${quoted(m.q, p.n)}</button>` : ""}${m.p ? onceOr(m) : sticker(m.m) && m.s != "n" ? stick(sticker(m.m)) : esc(m.m)}</p>${rx(m, p.n, c.more + i)}${m.wait && m.p && !m.out ? `<p class="n mine">Not sent yet. ${m.old ? `A photo that opens once only goes to the newest Evenly, and ${esc(c.p.n)} has an older one.` : `It goes when ${esc(c.p.n)} is online.`} <button class="link" data-do="unphoto" data-i="${m.p}">Cancel this photo</button></p>` : ""}`).join("") + (c.m.some((m) => m.wait && (!m.p || m.out)) ? '<p class="n">Faded messages are still on their way.</p>' : "") + (c.gap ? '<p class="n">An earlier message from them is still on its way.</p>' : "") + (U.photo && U.photo.who == c.id && !c.end ? `<p class="n">Your photo is ready.<span style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:6px 0"><button class="link" data-do="sendpic">Send it</button><button class="link" data-do="sendonce">Send to open once</button><button class="link" data-do="sendonce" data-i="3">Once, for 3 seconds</button><button class="link" data-do="sendonce" data-i="10">Once, for 10 seconds</button><button class="link" data-do="nopic">Don’t send</button></span>Once means: ${esc(c.p.n)} can open it one time, and then it is gone from both phones. Someone can still take a picture of their screen with another phone.</p>` : ""));
   if (follow) log.scrollTop = log.scrollHeight;
   else if (oldTop !== void 0) log.scrollTop = scroll + log.querySelector(first).offsetTop - oldTop;
 }
@@ -973,7 +1039,58 @@ const act = {
     type("", true);
   },
   stick(i) {
-    tell("say", U.cur, STICKERS[i].m);
+    say(STICKERS[i].m);
+  },
+  hold(i) {
+    const c = S.chats.find((c2) => c2.id == U.cur), m = c && c.m[i - c.more];
+    if (!m || m.s == "n") return;
+    U.on = { ...m, who: c.id };
+    const mine = m.r && m.r.m, b = (x) => `<button data-do="react" data-i="${x}" aria-pressed="${x == mine}">${x}</button>`, top = often();
+    if (mine && !top.includes(mine)) top[5] = mine;
+    sheet(`<div class="g"><p class="qt">${quoted(m, c.p.n)}</p>${c.end || m.p && (m.wait || m.s == "t" && !m.oi) ? "" : `<div class="em top" role="group" aria-label="React">${top.map(b).join("")}<button data-do="allemoji" aria-label="More emoji" aria-expanded="false" id="alb"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div><div id="all" hidden>${EMOJI.map(([n, l]) => `<h3>${n}</h3><div class="em">${l.map(b).join("")}</div>`).join("")}</div>`}${c.end ? "" : '<button class="b w" data-do="reply">Reply</button>'}${m.p || sticker(m.m) ? "" : '<button class="b o w" data-do="copy">Copy</button>'}<button class="link" data-do="shut">Cancel</button></div>`);
+  },
+  allemoji() {
+    const a = $("all");
+    a.hidden = !a.hidden;
+    $("alb").setAttribute("aria-expanded", !a.hidden);
+  },
+  react(e) {
+    const m = U.on;
+    shut();
+    if (!m.r || m.r.m != e) {
+      U.liked = { ...U.liked, [e]: ((U.liked || {})[e] || 0) + 1 };
+      keep();
+    }
+    tell("react", m.who, which(m), e);
+  },
+  reply() {
+    U.re = U.on;
+    shut();
+    showReply();
+    $("ci").focus();
+  },
+  noreply() {
+    U.re = null;
+    showReply();
+  },
+  copy() {
+    const a = document.createElement("textarea");
+    a.value = U.on.m;
+    $("dlg").append(a);
+    a.select();
+    const ok = document.execCommand("copy");
+    a.remove();
+    shut();
+    toast(ok ? "Copied" : "Could not copy here.");
+  },
+  jump(i) {
+    const c = S.chats.find((c2) => c2.id == U.cur), q = c.m[i].q, n = c.m.findIndex((x) => x.s == q.s && x.t === q.t && (q.p ? x.p == q.p : q.m && (x.m || "").startsWith(q.m)));
+    if (n < 0) return toast(q.p || q.m ? "That message is further back. Tap Older messages first." : "That message is not on this phone.");
+    const e = $("log").querySelector(`[data-message="${c.more + n}"]`);
+    e.scrollIntoView({ block: "center" });
+    e.classList.remove("hit");
+    void e.offsetWidth;
+    e.classList.add("hit");
   },
   tofind() {
     go("find");
@@ -1289,7 +1406,7 @@ const act = {
     render();
   },
   async erase() {
-    Object.assign(U, { sure: 0, cur: null, draft: {}, area: null, city: null, find: "", gone: {}, undo: [], pics: {}, top: null, step: -1, used: [] });
+    Object.assign(U, { sure: 0, cur: null, draft: {}, area: null, city: null, find: "", gone: {}, undo: [], pics: {}, top: null, step: -1, used: [], liked: {}, re: null });
     keep();
     await tell("erase");
   }
@@ -1471,7 +1588,7 @@ document.addEventListener("submit", (e) => {
   delete U.draft["c" + U.cur];
   keep();
   $("ci").value = "";
-  tell("say", U.cur, t);
+  say(t);
 });
 document.addEventListener("keydown", (e) => {
   if (S && S.me && U.tab == "find" && !$("dlg").open && U.top) {
