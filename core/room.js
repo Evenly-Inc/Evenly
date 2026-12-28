@@ -123,6 +123,8 @@ class Room {
     if (!now) { if (!this._saving && this.S) this._saving = this.later(400, () => { this._saving = null; this._try(() => this.save(true)) }); return }
     if (this._saving) { clearTimeout(this._saving); this._saving = null }
     if (!this.S) return
+    if (this.now() - (this.S.last ?? this.now()) > DAY) this._doubt = true // see _due
+    if (!this._doubt) this.S.last = this.now()
     this._owed = true // until all of it is written: a full disk stops halfway
     try {
       const chats = {} // messages have a file per chat, written when something was added
@@ -225,6 +227,7 @@ class Room {
     if (this.keeper) try { fs.rmSync(path.join(this.dir, 'pics'), { recursive: true, force: true }) } catch (e) { console.error('Old photos could not be erased. Please delete this folder yourself: ' + path.join(this.dir, 'pics') + ' (' + e.message + ')') } // earlier versions of a keeper stored photos
     if (this.me) for (const v of this.S.chain) this.put(v, null, true, R.TRUST)
     if (this.me) for (const i of this.S.invites) if (i.v) this.put(i.v, null, true, R.TRUST) // someone I let in may not have it yet, and the app may have stopped before it was in the shared storage
+    if (this.me && this.now() - (this.S.last ?? this.now()) > DAY) this._doubt = true // see _due. A backup from long ago does this too
     if (this.me) this._fromBackup()
     if (this.me) for (const who in this.S.chats) this._expect(who)
     this.swarm = new Hyperswarm({ maxPeers: this.keeper ? 64 : 24, ...this.swarmOpts })
@@ -312,12 +315,14 @@ class Room {
 
   _data (con, d) {
     con.buf.push(d); con.len += d.byteLength; this.sync.stats.in += d.byteLength
+    if (con.len < (con.need || 4)) { if (con.buf.length > 1000) con.buf = [b4a.concat(con.buf)]; return } // put together once it is whole, not at every piece
     while (con.len >= 4) {
       let all = con.buf.length === 1 ? con.buf[0] : b4a.concat(con.buf)
       con.buf = [all]
       const n = new DataView(all.buffer, all.byteOffset, 4).getUint32(0)
       if (n > FRAME) return con.stream.destroy()
-      if (all.byteLength < 4 + n) return
+      con.need = 4 + n; if (all.byteLength < 4 + n) return
+      con.need = 0
       const body = all.subarray(4, 4 + n); all = all.subarray(4 + n)
       con.buf = all.byteLength ? [all] : []; con.len = all.byteLength
       let msg; try { msg = JSON.parse(b4a.toString(body)) } catch { return con.stream.destroy() }
@@ -350,8 +355,9 @@ class Room {
       else if (!m.on && [...this.of('p')].some(k => this.get(k).ph.includes(m.h))) { con.budget -= 20; con.photos.add(m.h); this.img(m.h, con).then(give) } // those two may not reach each other. One step only, so a question never goes round
     } else if (m.a === 'code') { if (this.me) this._heardCode(m.m) } else if (m.a === 'pic' && c.isHex(m.h, 32)) { if (this.asked.has(m.h) && !this._keepPic(m.h, m.d)) con.bad++ } else if (m.a === 'here' && this.me && Array.isArray(m.t)) { // direct line for a chat
       if (m.g) con.rcpt = 1; if (m.o) con.once = 1
+      const named = new Set(m.t.slice(0, 5000)); con.budget -= m.t.length / 50
       for (const who in this.S.chats) {
-        if (this.keysOf(who).some(k => m.t.includes(this._here(k, con.pk))) && !con.chats.has(who)) { con.chats.add(who); this._announceChats(con); this._resend(false, who); this._photosOut(who); this._onceOut(who); this.save(); this.changed() }
+        if (!con.chats.has(who) && this.keysOf(who).some(k => named.has(this._here(k, con.pk)))) { con.chats.add(who); this._announceChats(con); this._resend(false, who); this._photosOut(who); this._onceOut(who); this.save(); this.changed() }
       }
     } else if (m.a === 'mail' && m.r && this.me) { if (c.isHex(m.r.tag, 32) && R.valid(m.r, String(m.r.rm).slice(0, 20), this.now())) this._mail(m.r, con) } else if (m.a === 'got' && c.isHex(m.pre, 32)) this._acked(m.pre)
     else if (m.a === 'photo' && con.chats.has(m.who) && this.me) this._photo(m, con)
@@ -374,10 +380,15 @@ class Room {
   // again: they then send what I refused.
   _timeSet () {
     const now = this.now(); const gone = now - (this._ticked ?? now); this._ticked = now
+    if (gone > DAY) this._doubt = true
     if (!this.clocks || Math.abs(gone) < R.SKEW) return
     const wrong = this.offTime(); this.clocks.clear(); this._searched = 0
     for (const con of [...this.conns]) if (wrong) con.stream.destroy(); else this._send(con, { ...this._hi(), ask: 1 })
   }
+  // My phone slept for days, or somebody set the time ahead. Which one it is, I hear from other phones. Until then nothing of
+  // mine expires: the answer to a letter may be about to come in, and what was thrown away does not come back. The shared
+  // storage does not wait: that comes back from others, and a letter that is missing is made again.
+  _due () { if (this._doubt && this.offTime() === 0) this._doubt = false; return !this._doubt }
   // What I made while my time was ahead has a date that still has to come, and nobody took it. Make it again, but only when
   // others confirm that my time is right now: with a phone that runs behind, everything seems to come from the future.
   _early (r) { return !!r && r.t > this.now() + R.SKEW }
@@ -388,6 +399,7 @@ class Room {
     for (const f of Object.values(S.friends)) if (this._early(f.g)) { this._drop(R.keyOf(f.g)); delete f.g }
     for (const ch of Object.values(S.chats)) { if (this._early({ t: ch.re })) { ch.re = this.now(); if (ch.again && !ch.again.done) delete ch.again.g } for (const o of Object.values(ch.box || {})) if (this._early(o.r)) { this._drop(R.keyOf(o.r)); delete o.r } }
     for (const a of [...S.adds, S.claim]) if (this._early(a?.q)) { this._drop(R.keyOf(a.q)); delete a.q }
+    for (const l of [S.passed, S.no, S.skipped]) for (const w in l) if (this._early({ t: l[w] })) l[w] = this.now()
     // The same person under the same number, so this is no second use of an invitation.
     const a = this.allowance(); for (const i of S.invites) if (this._early(i.v) && this.now() >= a.from && i.v.n < a.total) {
       this._drop(R.keyOf(i.v)); const { sig, ...v } = i.v; i.v = c.sign({ ...v, t: this.now() }, this.me); i.at = this.now(); this.save(true); this.put(i.v)
@@ -581,7 +593,7 @@ class Room {
     if (this._asking) return
     this._asking = true
     try {
-      this.S.adds = this.S.adds.filter(a => a.t > this.now() - 14 * DAY)
+      if (this._due()) this.S.adds = this.S.adds.filter(a => a.t > this.now() - 14 * DAY)
       const all = this.S.adds.concat(this.S.claim && !this.S.claim.no && !this.inside() ? [this.S.claim] : [])
       for (const a of all) {
         const tag = this._claim(a.s, this.me.kh, this.me.by)
@@ -619,7 +631,10 @@ class Room {
   }
   _tellCode (q, con) {
     const x = this._codeState(q); if (!x) return
-    const m = { a: 'code', m: c.sign({ k: 'code', t: this.now(), tag: q.tag, ...x, by: this.me.by, keys: this.me.keys }, this.me) }; for (const to of con ? [con] : this.conns) this._send(to, m)
+    // Signing takes work, so the same answer is signed once a day, and goes over one line once.
+    const key = q.tag + x.s + (x.d || ''); this.codes = this.codes || new Map(); let m = this.codes.get(key)
+    if (!m || Math.abs(this.now() - m.m.t) > DAY) { m = { a: 'code', m: c.sign({ k: 'code', t: this.now(), tag: q.tag, ...x, by: this.me.by, keys: this.me.keys }, this.me) }; if (this.codes.size > 500) this.codes.clear(); this.codes.set(key, m) }
+    for (const to of con ? [con] : this.conns) { const told = to.told = to.told || new Set(); if (told.has(m)) continue; told.add(m); this._send(to, m) }
   }
   _tellWait (who) { for (const k of this.of('q')) { const r = this.get(k); if (r?.to === this.me.id && c.idFrom(r.kh, r.by) === who) this._tellCode(r) } }
   _heardCode (m) {
@@ -911,7 +926,7 @@ class Room {
 
   publishSheet () {
     const now = this.now(); const cur = this._last('s:')
-    this.S.closes = this.S.closes.filter(x => x[2] > now - 15 * DAY)
+    if (this._due()) this.S.closes = this.S.closes.filter(x => x[2] > now - 15 * DAY)
     const body = { o: this.openChats(), st: this.startedWeek(), cl: this._outcomes() }
     if (cur && cur.t > now - 3 * DAY && c.canon({ o: cur.o, st: cur.st, cl: cur.cl }) === c.canon(body)) return
     if (!this.get('p:' + this.me.id)) return
@@ -1049,7 +1064,7 @@ class Room {
       this.save(); if (this._likes(a)) { if (this.answer(id) !== 'wait') this.note('glance', a); continue } // you liked them already
       this.note('hello', a)
     }
-    for (const id in this.S.inbox) if (this.S.inbox[id].t < this.now() - 14 * DAY) delete this.S.inbox[id]
+    if (this._due()) for (const id in this.S.inbox) if (this.S.inbox[id].t < this.now() - 14 * DAY) delete this.S.inbox[id]
     for (const id of Object.keys(this.S.inbox)) { const a = this.S.inbox[id]?.a; if (a && !this.S.inbox[id].no && this._likes(a) && this.answer(id) !== 'wait') this.note('glance', a) } // a letter that waited from before, from someone you liked: that is a match too
     this.changed(true)
   }
@@ -1076,7 +1091,8 @@ class Room {
   _passOn () { const now = this.now(); for (const h of Object.values(this.S.inbox)) if (h.no && !(h.no <= now && h.no > now - UNDO / this.fast)) { this._closeInbox(h, 'n'); this.save() } }
   _waits () { return Object.values(this.S.inbox).filter(h => !h.no) }
   _likes (w) { const g = this.S.glances[w]; return !!g && !(g.t < this.now() - 60 * DAY) } // a like counts for 60 days; this is the one place that says so
-  _expireSent () { for (const w in this.S.glances) if (!this._likes(w)) delete this.S.glances[w]
+  _expireSent () { if (!this._due()) return
+    for (const w in this.S.glances) if (!this._likes(w)) delete this.S.glances[w]
     for (const w in this.S.liked) if (this.S.liked[w].t < this.now() - 60 * DAY) delete this.S.liked[w]
     for (const to in this.S.sent) if (this.S.sent[to].t < this.now() - 14 * DAY) { delete this.S.sent[to]; this.S.passed[to] = this.now(); this.note('expired', to); this.save() } }
 
@@ -1141,7 +1157,7 @@ class Room {
     for (const [k, d] of this.meets) if (!want.has(k)) { this.meets.delete(k); d.destroy().catch(() => {}) }
   }
 
-  _announceChats (con) { if (!this.me) return; const mine = c.hex(this.swarm.keyPair.publicKey); const t = Object.keys(this.S.chats).filter(w => !this.S.chats[w].end).slice(-200).flatMap(w => this.keysOf(w).map(k => this._here(k, mine))); if (t.length) this._send(con, { a: 'here', t, g: 1, o: 1 }) } // g: this phone confirms a chat photo when it has it. o: it knows photos that open once
+  _announceChats (con) { if (!this.me) return; const mine = c.hex(this.swarm.keyPair.publicKey); const t = Object.keys(this.S.chats).filter(w => !this.S.chats[w].end).slice(-1500).flatMap(w => this.keysOf(w).map(k => this._here(k, mine))); if (t.length) this._send(con, { a: 'here', t, g: 1, o: 1 }) } // g: this phone confirms a chat photo when it has it. o: it knows photos that open once
   direct (who) { for (const con of this.conns) if (con.chats.has(who)) return con; return null }
 
   async _mailOut (who, body) {

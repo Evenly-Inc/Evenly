@@ -42,6 +42,26 @@ async function diskFaults () {
     const b = new Room({ dir: r.dir, now: () => now, fast: 50, swarm: { bootstrap: [] } }); b._power = () => {}; await b.open(); assert.strictEqual(b.get(R.keyOf(r.S.invites[0].v))?.who, g.id); await b.close(); ok('an invitation that was given is still there when the app stopped right after it') }
 }
 
+// Cheap ways to keep a phone busy, and a clock that is far ahead for a moment.
+async function busyAndClock () {
+  const b4a = require('b4a'); const line = () => ({ stream: { destroy () { this.gone = 1 } }, buf: [], len: 0, bad: 0, budget: 12000, pics: 0, photos: new Set(), chats: new Set(), pk: id('cc'), known: new Set() })
+  const frame = (m) => { const body = b4a.from(JSON.stringify(m)); const head = b4a.alloc(4); new DataView(head.buffer, head.byteOffset, 4).setUint32(0, body.byteLength); return b4a.concat([head, body]) }
+  { const r = make(tmp()); await r.signup(prof('Slow'), 'x1', null); const heard = []; r._message = (con, m) => heard.push(m); const con = line(); const all = b4a.concat([frame({ a: 'x', big: 'y'.repeat(3e4) }), frame({ a: 'z' }), frame({ a: 'end' })]); const concat = b4a.concat; let copied = 0; b4a.concat = (l) => { const out = concat(l); copied += out.byteLength; return out }
+    try { for (let i = 0; i < all.byteLength; i++) r._data(con, all.subarray(i, i + 1)) } finally { b4a.concat = concat } assert.deepStrictEqual(heard.map(m => m.a), ['x', 'z', 'end']); assert.strictEqual(con.len, 0); assert(copied < 40 * all.byteLength, String(copied / all.byteLength)); ok('a message in tiny pieces is put together once')
+    heard.length = 0; r._data(con, all); assert.strictEqual(heard.length, 3); ok('and several at once are read one by one') }
+
+  { const r = make(tmp()); await r.signup(prof('Many'), 'x1', null); r.rm = 'x1'; const names = []; for (let i = 0; i < 300; i++) { const w = c.hex(c.hash('who', String(i))); names.push(w); r.S.chats[w] = chat({ ks: [c.hex(c.hash('ck', String(i)))] }) } const sent = []; r._send = (con, m) => sent.push(m); r.swarm = { keyPair: { publicKey: c.unhex(id('dd')) } }; r._announceChats(line()); assert.strictEqual(sent[0].t.length, 300); ok('every chat gets its direct line, also with more than 200')
+    r._resend = r._photosOut = () => {}; const con = line(); const mine = r.keysOf(names[7])[0]; r._message(con, { a: 'here', t: [r._here(mine, con.pk)] }); assert.deepStrictEqual([...con.chats], [names[7]]); const left = con.budget; r._message(con, { a: 'here', t: Array(160000).fill('00'.repeat(12)) }); assert(left - con.budget > 3000); r.swarm = null; ok('a list without end costs whoever sends it') }
+
+  { const r = make(tmp()); await r.signup(prof('Code'), 'x1', null); r.rm = 'x1'; const g = c.identity(c.random(32)); const i = { s: c.hex(c.random(16)), t: now - DAY, who: id('ee') }; r.S.invites.push(i); const q = { k: 'q', rm: '*', t: now, to: r.me.id, kh: g.kh, by: '', tag: r._claim(i.s, g.kh, '') }; const sent = []; r._send = (con, m) => sent.push(m)
+    const sign = c.sign; let signed = 0; c.sign = (...x) => { signed++; return sign(...x) }; const [a, b] = [line(), line()]; try { for (let n = 0; n < 50; n++) r._tellCode(q, a); r._tellCode(q, b) } finally { c.sign = sign } assert.deepStrictEqual([signed, sent.length, sent[0].m.s], [1, 2, 'used']); ok('the same question about a code is answered once on a line, and signed once') }
+
+  { const r = make(tmp()); await r.signup(prof('Clock'), 'x1', null); r.rm = 'x1'; r._doors = r._meets = r._search = r._ask = r._unsent = () => {}; r.clocks = new Map([['a', 0]]); r._tick(); const w = id('b1'); r.S.sent[w] = { id: null, t: now, text: 'Hi', p: {}, ck: id('aa') }; r.S.glances[w] = { t: now, ck: id('ab') }; r.S.liked[w] = { t: now, ck: id('ac') }; r.S.inbox.x = { id: 'x', a: id('b2'), m: 'Hello', t: now, ck: id('ad'), s: now }; r.S.adds.push({ to: id('b3'), s: 'aa', t: now });
+    const there = () => [r.S.sent[w], r.S.glances[w], r.S.liked[w], r.S.inbox.x, r.S.adds[0]].filter(Boolean).length; now += 365 * DAY; r._tick(); assert.strictEqual(there(), 5); r.clocks = new Map([['a', -365 * DAY]]); r._tick(); assert.strictEqual(there(), 5); now -= 365 * DAY; r._tick(); r.clocks.set('a', 0); r._tick(); assert.strictEqual(there(), 5); ok('a clock that is far ahead for a moment ends nothing')
+    now += 365 * DAY; r.save(true); r.clocks.clear(); const back = make(r.dir); back.rm = 'x1'; back._doors = back._meets = back._search = back._ask = back._unsent = () => {}; back._doubt = now - back.S.last > DAY; back._tick(); assert(back.S.sent[w] && back.S.inbox.x && back.S.liked[w]); back.closed = true; now -= 365 * DAY; r._tick(); r.clocks.set('a', 0); r._tick(); ok('also when the app starts again while the clock is still ahead')
+    now += 15 * DAY; r._tick(); assert.strictEqual(there(), 5); r.clocks.set('a', 0); r._tick(); assert(!r.S.sent[w] && !r.S.inbox.x && r.S.glances[w]); ok('after two weeks of sleep a first message ends, but only once other phones say what day it is'); now -= 15 * DAY }
+}
+
 async function viewOnceFaults () {
   const start = require('../core/api')
   const who = id('dd'); const oi = 'ef'.repeat(12)
@@ -246,7 +266,7 @@ async function main () {
   const s3 = '33'.repeat(32); const s4 = '44'.repeat(32); p2.S.friends[s4] = { ok: 1, n: 'Fay', t: now }; p2.save(); p2.sync.names(); let seen; const scan = p2.sync.scan; p2.sync.scan = function () { const l = this.look; this.look = () => {}; const con = { theirs: 1 }; p2.conns.add(con); const pump = this.pump; this.pump = () => { seen = this.names().has(s3.slice(0, 12)) }; scan.call(this); p2.conns.delete(con); this.look = l; this.pump = pump }
   p2._intro(s4, { k: 'intro', id: s3, n: 'Someone', ok: 1 }); p2.sync.scan = scan; assert(seen); ok('somebody a friend brings along is known before I look for their profile')
 
-  await diskFaults(); await viewOnceFaults()
+  await diskFaults(); await busyAndClock(); await viewOnceFaults()
 
   for (const r of all) r.closed = true; await rest(50); for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); console.log('faults: all passed'); process.exit(0)
 }
