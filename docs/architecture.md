@@ -90,7 +90,7 @@ The core is JavaScript and runs in Bare, a small engine inside both apps, away f
 A screen sends `{ id, cmd, args }` and gets `{ re: id, ok }` or `{ re: id, err }`. The commands are listed in `api.js`. From the core come:
 
 - `state`: everything the screens show, whole, each time something changed;
-- `note`: something for a notification, with a `kind`: `hello`, `answered`, `passed`, `expired`, `glance`, `message`, `photo`, `ended`, `knock`, `noroom`, `in`, `friend`, `intro`, `reach`, `restoring`, `code` (a code I used does not work);
+- `note`: something for a notification, with a `kind`: `hello`, `answered`, `passed`, `expired`, `glance`, `message`, `photo`, `reacted` (an emoji, in `e`, on a message of mine), `ended`, `knock`, `noroom`, `in`, `friend`, `intro`, `reach`, `restoring`, `code` (a code I used does not work);
 - `error`: something went wrong inside.
 
 `init`, `sleep` and `wake` come from the shell, not from a screen. The core answers `asleep` once it has left the network.
@@ -169,6 +169,8 @@ A field that was added later is missing on older phones, so read it with a defau
 **A first message after a backup.** Whoever put a backup back does not know the chats that began after it was made. Their first messages and likes say when they put it back (`back`), and `_forgot` on the other phone then starts such an older chat again, like `again` does for a chat that is in the backup. A letter from before the backup was put back may have been answered already on the lost phone, so `answer` writes a first message of its own.
 
 **A chat message.** `say` → `_mailOut` makes a new key for each message. With a direct line it goes as `mail` and comes back as `got`. Without one it becomes a record `m` that others hold, and `d` clears it up. Both ways end in `_incoming`.
+
+**A reply or a reaction.** Both travel inside a chat message: `{ m, re }` for a reply, `{ k: 'react', re, e, m }` for a reaction (an empty `e` takes it back). `re` says which message is meant: who wrote it, how it starts and when, or the name of the photo. The receiver looks it up in its own copy and shows the words from there. So nobody can put words in a quote that were never written, and it also works for messages from before this existed. A version that does not know them shows `m`: the reply as a normal message, the reaction as a line of text.
 
 **Who is on the cards.** Invitations `v` and cards `f` → `trust.js` works out distances and shares → `sync.js` decides whom to keep → `people()` picks who fits and is near enough → `state()`.
 

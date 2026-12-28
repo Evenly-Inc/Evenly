@@ -70,13 +70,14 @@ class Core private constructor(private val app: Context) {
     screen?.line(line)
     if (line.startsWith("{\"ev\":\"note\"") && !visible) try {
       val d = JSONObject(line).getJSONObject("data"); val n = d.optString("name"); val kind = d.optString("kind")
-      val to = when (kind) { "hello", "answered", "glance" -> "matches"; "message", "photo" -> "people"; else -> "friends" }
+      val to = when (kind) { "hello", "answered", "glance" -> "matches"; "message", "photo", "reacted" -> "people"; else -> "friends" }
       val t = when (kind) {
         "hello" -> "$n wrote to you first"
         "answered" -> "$n answered you"
         "glance" -> "You and $n like each other"
         "message" -> "$n wrote to you"
         "photo" -> "$n sent you a photo"
+        "reacted" -> "$n reacted ${d.optString("e")} to your message"
         "knock" -> "$n used your code. Is it who you think?"
         "intro" -> "$n wants you to meet ${d.optString("other")}"
         "friend" -> "You and $n are friends now"
