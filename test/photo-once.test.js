@@ -110,13 +110,25 @@ test('a chosen photo is shown first, you say how it goes, and only Send sends it
   assert.equal(await page.locator('#dlg img').count(), 0, 'the photo does not stay behind in the page'); assert.deepEqual(errors, [])
 })
 
+test('words go with the photo, and with a photo that opens once they are only shown while it is open', async t => {
+  const { page, errors, sent, reply } = await chat(t, [{ s: 'm', p: '665544332211', c: 'My <b>cat</b>', t: 1 }, { s: 't', p: 'aabbccddeeff', o: 1, c: 'Only for you', t: 2 }])
+  const send = () => page.locator('#pf').getByRole('button', { name: 'Send', exact: true }).click(); const words = page.getByLabel('Words with the photo')
+  await page.getByText('My <b>cat</b>').waitFor(); assert.equal(await page.getByText('Only for you').count(), 0)
+  await choose(page); await words.fill(' Look '); await send()
+  await choose(page); assert.equal(await words.inputValue(), '', 'the next photo starts without words')
+  await page.getByRole('button', { name: 'Once', exact: true }).click(); await words.fill('Hi'); await page.getByText('gone from both phones, with your words').waitFor(); await words.press('Enter')
+  assert.deepEqual((await sent('photo')).map(m => m.args.slice(2)), [[null, 'Look'], [true, 'Hi']]); assert.equal((await sent('say')).length, 0)
+  await page.getByRole('button', { name: 'Photo that opens once. Tap to open it.' }).click(); await reply({ re: (await sent('once'))[0].id, ok: JPG })
+  await page.locator('#once').getByText('Only for you').waitFor(); await page.locator('#once').click(); assert.equal(await page.getByText('Only for you').count(), 0); assert.deepEqual(errors, [])
+})
+
 test('the photo, the choices and Send fit on the screen without scrolling', async t => {
   const { page } = await chat(t, [{ s: 't', m: 'Hi', t: 1 }])
   for (const [width, height] of [[320, 480], [412, 915]]) for (const [w, h] of [[600, 1800], [1800, 600]]) {
     await page.setViewportSize({ width, height })
     const jpg = await page.evaluate(([w, h]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').fillRect(0, 0, w, h); return c.toDataURL('image/jpeg') }, [w, h])
     await page.locator('#file').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpg.split(',')[1], 'base64') }); await page.locator('#pf img').waitFor()
-    await page.getByRole('button', { name: '10 sec' }).click() // the longest text
+    await page.getByRole('button', { name: '10 sec' }).click(); await page.getByLabel('Words with the photo').fill('Hi') // the longest text
     const d = await page.locator('#dlg').evaluate(d => ({ more: d.scrollHeight - d.clientHeight, wide: d.scrollWidth - d.clientWidth, photo: d.querySelector('img').clientHeight, end: d.querySelector('.row').getBoundingClientRect().bottom }))
     assert(d.more <= 0 && d.wide <= 0 && d.photo >= 80 && d.end <= height, JSON.stringify([width, height, w, h, d]))
     await page.evaluate(() => window.goBack())

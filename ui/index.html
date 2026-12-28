@@ -60,7 +60,7 @@ dialog.match{max-width:none;max-height:none;width:100%;height:100%;margin:0;bord
 .fresh{display:flex;gap:14px;overflow-x:auto;margin:0 -18px;padding:2px 18px 6px;scrollbar-width:none}.fresh button{flex:none;width:86px;border:0;background:none;padding:0;display:grid;justify-items:center;gap:6px;font-weight:650}.fresh button>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ring{padding:4px;border-radius:50%;background:var(--duo)}.ring .av{border:3px solid var(--bg);width:78px;height:78px;font-size:30px}
 .on{position:relative;flex:none;display:block}.on::after{content:'';position:absolute;right:1px;bottom:1px;width:15px;height:15px;border-radius:50%;background:#1f9d61;border:3px solid var(--bg)}
 .req{background:var(--tint);border-radius:26px;padding:16px;display:grid;gap:12px}.req .quote{font-size:22px}
-#chat{display:flex;flex-direction:column;padding-bottom:12px}#chat .hd{display:flex;gap:10px;align-items:center;width:100%}#chat .hd .av{width:46px;height:46px;font-size:19px}#log{flex:1;overflow-y:auto;width:100%;display:flex;flex-direction:column;gap:7px;padding:14px 0}#log p{max-width:80%;padding:10px 15px;border-radius:22px 22px 22px 6px;overflow-wrap:anywhere;align-self:flex-start;background:var(--tint)}#log .m{border-radius:22px 22px 6px 22px;align-self:flex-end;background:var(--main);color:var(--on)}#log .n{align-self:center;background:none;color:var(--soft);font-size:14.5px;text-align:center}#log .wait{opacity:.6}#log .n.mine{align-self:flex-end;text-align:end;padding-top:0}#log img{display:block;max-width:100%;height:auto;border-radius:12px}#cf{display:flex;gap:8px;width:100%;align-items:center}#cf .b{padding:12px 18px;flex:none}#cf .rnd{flex:none;margin-left:-8px}
+#chat{display:flex;flex-direction:column;padding-bottom:12px}#chat .hd{display:flex;gap:10px;align-items:center;width:100%}#chat .hd .av{width:46px;height:46px;font-size:19px}#log{flex:1;overflow-y:auto;width:100%;display:flex;flex-direction:column;gap:7px;padding:14px 0}#log p{max-width:80%;padding:10px 15px;border-radius:22px 22px 22px 6px;overflow-wrap:anywhere;align-self:flex-start;background:var(--tint)}#log .m{border-radius:22px 22px 6px 22px;align-self:flex-end;background:var(--main);color:var(--on)}#log .n{align-self:center;background:none;color:var(--soft);font-size:14.5px;text-align:center}#log .cap{display:block;padding-top:8px}#log .wait{opacity:.6}#log .n.mine{align-self:flex-end;text-align:end;padding-top:0}#log img{display:block;max-width:100%;height:auto;border-radius:12px}#cf{display:flex;gap:8px;width:100%;align-items:center}#cf .b{padding:12px 18px;flex:none}#cf .rnd{flex:none;margin-left:-8px}
 /* you, joining */
 .pg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pg>*{aspect-ratio:4/5;border-radius:20px;position:relative;overflow:hidden}.pg .add{border:2px dashed var(--line);background:none;display:grid;place-content:center;justify-items:center;color:var(--soft);font-weight:600}.pg img{width:100%;height:100%;object-fit:cover;display:block}.pg .x{position:absolute;right:8px;top:8px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(42,13,31,.75);color:#fff;font-size:22px}
 .opts{display:flex;flex-wrap:wrap;gap:8px}.opts button{min-height:46px;padding:9px 17px;border-radius:23px;border:2px solid var(--line);background:none;font-weight:600}.opts [aria-pressed=true]{background:var(--main);border-color:var(--main);color:var(--on)}.opts.ico button{width:62px;display:grid;place-content:center}.ico svg{width:24px;height:24px;fill:currentColor}.opts.v{display:grid}.opts.v button{text-align:start;min-height:56px;border-radius:18px}
@@ -80,7 +80,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--main)}
 @supports not (aspect-ratio:1){.pg>*,.ph.more{min-height:140px}}
 #crop{width:min(100%,(90vh - 365px)*.8);min-width:160px;aspect-ratio:4/5;margin:0 auto;border-radius:20px;overflow:hidden;position:relative;touch-action:none;cursor:grab;background:var(--tint) center/cover;user-select:none;-webkit-user-select:none}#crop:active{cursor:grabbing}#crop img{position:absolute;left:0;top:0;max-width:none;height:auto;transform-origin:0 0;pointer-events:none;-webkit-user-drag:none}
 
-#once{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}#once img{max-width:100%;max-height:80%;object-fit:contain}#once p{color:#fff;text-align:center}
+#once{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}#once img{max-width:100%;max-height:80%;object-fit:contain}#once p{color:#fff;text-align:center}#once .cap{font-size:19px;max-height:30%;overflow-y:auto;overflow-wrap:anywhere;flex:none}#once img{min-height:0}
 </style></head><body>
 <main id="find" hidden><div id="top"><b><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path class="l" d="M11.400 20.500C6 16.500 2 13 2 8.600A5.300 5.300 0 0 1 11.400 5.500Z"/><path class="r" d="M12.600 20.500C18 16.500 22 13 22 8.600A5.300 5.300 0 0 0 12.600 5.500Z"/></svg>Evenly</b><span class="row" style="gap:0"><button class="rnd" data-do="undo" id="undo" aria-label="Undo last pass"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a6 6 0 010 12h-3"/></svg></button><button class="rnd" data-do="filters" aria-label="Filters"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg></button></span></div><div id="deck"></div></main>
 <main id="chats" hidden></main><main id="friends" hidden></main><main id="chat" hidden></main><main id="you" hidden></main><main id="join" hidden></main>
@@ -466,7 +466,7 @@ function chat() {
   log._gap = c.gap;
   const first = `[data-message="${c.more}"]`;
   const oldTop = !follow && c.m.length ? (_a = log.querySelector(first)) == null ? void 0 : _a.offsetTop : void 0;
-  put(log, (c.more ? `<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>` : "") + c.m.map((m, i) => `<p data-message="${c.more + i}" class="${m.s}${m.wait ? " wait" : ""}">${m.p ? onceOr(m) : esc(m.m)}</p>${m.wait && m.p && !m.out ? `<p class="n mine">Not sent yet. ${m.old ? `A photo that opens once only goes to the newest Evenly, and ${esc(c.p.n)} has an older one.` : `It goes when ${esc(c.p.n)} is online.`} <button class="link" data-do="unphoto" data-i="${m.p}">Cancel this photo</button></p>` : ""}`).join("") + (c.m.some((m) => m.wait && (!m.p || m.out)) ? '<p class="n">Faded messages are still on their way.</p>' : "") + (c.gap ? '<p class="n">An earlier message from them is still on its way.</p>' : ""));
+  put(log, (c.more ? `<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>` : "") + c.m.map((m, i) => `<p data-message="${c.more + i}" class="${m.s}${m.wait ? " wait" : ""}">${m.p ? onceOr(m) + (m.c && !(m.o && m.s == "t") ? `<span class="cap">${esc(m.c)}</span>` : "") : esc(m.m)}</p>${m.wait && m.p && !m.out ? `<p class="n mine">Not sent yet. ${m.old ? `A photo that opens once only goes to the newest Evenly, and ${esc(c.p.n)} has an older one.` : `It goes when ${esc(c.p.n)} is online.`} <button class="link" data-do="unphoto" data-i="${m.p}">Cancel this photo</button></p>` : ""}`).join("") + (c.m.some((m) => m.wait && (!m.p || m.out)) ? '<p class="n">Faded messages are still on their way.</p>' : "") + (c.gap ? '<p class="n">An earlier message from them is still on its way.</p>' : ""));
   if (follow) log.scrollTop = log.scrollHeight;
   else if (oldTop !== void 0) log.scrollTop = scroll + log.querySelector(first).offsetTop - oldTop;
 }
@@ -475,13 +475,13 @@ function showPic(who, d) {
   const c = S.chats.find((c2) => c2.id == who);
   if (!c || c.end || U.tab != "chat" || U.cur != who) return;
   U.photo = { who, d, n: c.p.n, how: 0 };
-  sheet(`<form class="g" id="pf"><h2>Send this photo to ${esc(c.p.n)}?</h2><img alt="The photo you chose" src="${d}"><div class="opts" role="group" aria-label="How long can they see it?">${HOW.map(([k, t]) => `<button type="button" data-do="howpic" data-i="${k}">${t}</button>`).join("")}</div><p class="s" id="ph" aria-live="polite"></p><div class="row"><button type="button" class="b o" data-do="shut">Don’t send</button><button class="b" style="flex:1">Send</button></div></form>`, "pic");
+  sheet(`<form class="g" id="pf"><h2>Send this photo to ${esc(c.p.n)}?</h2><img alt="The photo you chose" src="${d}"><input type="text" id="pc" maxlength="5000" aria-label="Words with the photo" autocomplete="off" placeholder="Add a few words"><div class="opts" role="group" aria-label="How long can they see it?">${HOW.map(([k, t]) => `<button type="button" data-do="howpic" data-i="${k}">${t}</button>`).join("")}</div><p class="s" id="ph" aria-live="polite"></p><div class="row"><button type="button" class="b o" data-do="shut">Don’t send</button><button class="b" style="flex:1">Send</button></div></form>`, "pic");
   howPic();
 }
 function howPic() {
   const p = U.photo, n = esc(p.n);
   document.querySelectorAll("#pf [data-do=howpic]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.i == p.how));
-  $("ph").innerHTML = p.how ? `${n} can open it one time${p.how > 1 ? `, for ${p.how} seconds` : ""}. Then it is gone from both phones. Someone can still take a picture of their screen with another phone.` : `It stays in the chat, for you and ${n}.`;
+  $("ph").innerHTML = p.how ? `${n} can open it one time${p.how > 1 ? `, for ${p.how} seconds` : ""}. Then it is gone from both phones${$("pc").value.trim() ? ", with your words" : ""}. Someone can still take a picture of their screen with another phone.` : `It stays in the chat, for you and ${n}.`;
 }
 function friends() {
   const C = S.circle, on = S.chats.filter((c) => c.fr && !c.end), wait2 = [.../* @__PURE__ */ new Set([...C.adds, ...C.waiting])], n = S.within, k = S.me.prefs.steps;
@@ -958,15 +958,16 @@ const act = {
   sendpic() {
     const p = U.photo;
     if (!p) return;
+    const w = $("pc").value.trim();
     U.photo = null;
     shut();
     put($("dlg"), "");
     if (!S.chats.some((c) => c.id == p.who && !c.end)) return toast("This chat has ended.");
-    tell("photo", p.who, p.d, ...p.how ? [p.how == 1 ? true : p.how] : []);
+    tell("photo", p.who, p.d, ...w ? [p.how == 1 || p.how || null, w] : p.how ? [p.how == 1 || p.how] : []);
   },
   once(i, d0) {
     if (ONCE) return;
-    const me = ONCE = {}, who = U.cur, sec = +d0.sec || 0, free = () => {
+    const me = ONCE = {}, who = U.cur, sec = +d0.sec || 0, w = (S.chats.find((c) => c.id == who).m.find((m) => m.p == i) || {}).c, free = () => {
       if (ONCE == me) ONCE = null;
     };
     ask("once", who, i).then((d) => {
@@ -979,7 +980,7 @@ const act = {
       const o = document.createElement("div");
       o.id = "once";
       o.setAttribute("role", "dialog");
-      o.innerHTML = `<img alt="" src="${d}"><p>${sec ? `This photo closes after ${sec} seconds. Then it is gone.` : "This photo opens once. Tap to close it. Then it is gone."}</p>`;
+      o.innerHTML = `<img alt="" src="${d}">${w ? `<p class="cap">${esc(w)}</p>` : ""}<p>${sec ? `This photo closes after ${sec} seconds. Then it is gone.` : "This photo opens once. Tap to close it. Then it is gone."}</p>`;
       let t = 0;
       o.onclick = () => {
         if (ONCE != me) return;
@@ -1380,6 +1381,7 @@ document.addEventListener("click", (e) => {
 document.addEventListener("input", (e) => {
   const t = e.target;
   if (t.id == "hi") U.draft["h" + U.top] = t.value;
+  else if (t.id == "pc") return howPic();
   else if (t.id == "ci") U.draft["c" + U.cur] = t.value;
   else if (t.dataset.in) {
     U.ed[t.dataset.in] = t.value;
