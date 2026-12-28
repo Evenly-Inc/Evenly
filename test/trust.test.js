@@ -26,6 +26,8 @@ assert.strictEqual(T.combine({}, { x: { it: [['bad', 't1', 1]] }, y: { it: [['ba
 }
 let h = { it: T.pass({ bad: { tag: 't' } }, {}, 'n') }; const w = [h.it[0][2]]; for (let i = 0; i < 4; i++) { h = { it: T.pass({}, { p: h }, 'n') }; w.push(h.it[0]?.[2] || 0) } assert.deepStrictEqual(w, [1, 0.5, 0.25, 0, 0]); ok('a warning fades and stops after a few people')
 assert.strictEqual(T.pass({ me: { tag: 't' } }, {}, 'me').length, 0); ok('nobody is told that a warning is about them')
+const many = {}; for (let i = 0; i < 20; i++) many['p' + i] = { tag: 't' + i, t: 1000 + i }; const told = T.pass(many, { f: { it: [['echo', 'e', 1]] } }, 'n').map(x => x[0])
+assert.deepStrictEqual(told.slice(0, 2), ['p19', 'p18']); assert.strictEqual(told.length, 21); assert.strictEqual(told[20], 'echo'); ok('the newest warnings go first, before what others told')
 const D = C.distances('a11', new Map([['a11', new Set(['c'])], ['c', new Set(['a11'])], ['b', new Set(['a11'])]]))
 assert.deepStrictEqual([D.get('a1'), D.get('c'), D.get('root'), D.get('b')], [1, 1, 2, 3]); ok('a friendship shortens the way, but only when both agree')
 assert(!C.distances('a', new Map([['a', new Set(['fake'])], ['fake', new Set(['a'])]])).has('nobody')); ok('distances never reach people without any link')

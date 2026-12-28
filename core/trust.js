@@ -126,10 +126,11 @@ function parts (mine, heard) {
 function whole (parts) { const base = new Map(); for (const l of parts.values()) for (const [who, w] of l) base.set(who, (base.get(who) || 0) + w); return base }
 const combine = (mine, heard) => whole(parts(mine, heard))
 
-// What I tell one friend: my own experiences, and fading echoes of what others told me.
+// What I tell one friend: my own experiences, the newest first, and fading echoes of what others told me. A message holds
+// only the first few of these, and whoever I warn about today has to be among them.
 function pass (mine, heard, to) {
   const out = new Map()
-  for (const who in mine) if (who !== to) out.set(who + mine[who].tag, [who, mine[who].tag, 1])
+  for (const who of Object.keys(mine).sort((a, b) => (mine[b].t || 0) - (mine[a].t || 0))) if (who !== to) out.set(who + mine[who].tag, [who, mine[who].tag, 1])
   for (const from in heard) if (from !== to) for (const [who, tag, w] of heard[from].it) { const f = w * HEARD; const k = who + tag; if (f >= 0.25 && who !== to && !(out.get(k)?.[2] >= f)) out.set(k, [who, tag, f]) }
   return [...out.values()].sort((a, b) => b[2] - a[2])
 }
