@@ -87,7 +87,7 @@ T1=$(line); [ -n "$T1" ] || fail "no line that says you are connected"; reopen; 
 # The neutral look, chosen on the real screen: what the phone shows outside the app does not say who or what.
 reach() { for _ in $(seq 1 12); do F=$(look "$1"); Y=$(echo "$F" | cut -d' ' -f2); [ -n "$F" ] && [ "$Y" -gt $((H / 8)) ] && [ "$Y" -lt $((H * 80 / 100)) ] && return; adb shell input swipe 500 $((H * 70 / 100)) 500 $((H * 40 / 100)) 400; sleep 2; done; seen; fail "not reached: $1"; }
 notes() { adb shell dumpsys notification --noredact | tr -d '\r'; }
-note() { adb shell am broadcast -n $P/.TestReceiver --es notice "Mia wrote to you" > /dev/null; sleep 3; }
+note() { adb shell "am broadcast -n $P/.TestReceiver --es notice 'Mia wrote to you'" > /dev/null; sleep 3; } # one string, or the phone cuts it at the spaces
 note; notes | grep -q "Mia wrote to you" || fail "the test notification is not there"
 tap You; reach "Neutral look"; tap "Neutral look"; sleep 3; shot 3a-neutral
 notes | grep -q "So you hear about matches" && fail "with the neutral look the line still says what the app is for"
