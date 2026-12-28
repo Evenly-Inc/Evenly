@@ -3,7 +3,7 @@ const path = require('node:path')
 const { test } = require('node:test')
 const { chromium } = require('playwright-core')
 
-test('quiet colours can be switched on under You, and are remembered', async t => {
+test('the neutral look can be switched on under You, and is remembered', async t => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
   t.after(() => browser.close())
   const page = await browser.newPage()
@@ -24,7 +24,7 @@ test('quiet colours can be switched on under You, and are remembered', async t =
   // the colour of the main button, as red, green, blue
   const main = () => page.evaluate(() => getComputedStyle(document.querySelector('[data-do="edit"]')).backgroundColor.match(/\d+/g).map(Number))
   const pink = ([r, g, b]) => r > 180 && r > b + 60
-  const quiet = page.getByRole('checkbox', { name: 'Quiet colours' })
+  const quiet = page.getByRole('checkbox', { name: 'Neutral look' })
 
   await open()
   assert.ok(pink(await main()), 'the house style is what you get first')
