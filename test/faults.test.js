@@ -8,6 +8,112 @@ const make = (dir, notes = []) => { const r = new Room({ dir, now: () => now, fa
 const prof = (n) => ({ n, age: 30, g: 'w', sk: 'm', want: 0, tags: [], job: '', q: 'Tea?', bio: '', photos: [] })
 const id = (x) => x.repeat(32); const chat = (over) => ({ fr: 1, ks: [id('aa')], m: [], out: 0, in: 0, un: 0, t: now, end: 0, box: {}, p: {}, ...over })
 
+async function viewOnceFaults () {
+  const start = require('../core/api')
+  const who = id('dd'); const oi = 'ef'.repeat(12)
+  const data = 'data:image/jpeg;base64,cGhvdG8='
+  const diskFull = Object.assign(Error('no space left'), { code: 'ENOSPC' })
+  const fixture = async () => {
+    const dir = tmp()
+    const session = () => {
+      const open = Room.prototype.open
+      Room.prototype.open = async () => {} // no sockets or DHT, including on reopen
+      let api; let reply
+      try { api = start({ dir }, x => { if (x.re === 1) reply = x }) } finally { Room.prototype.open = open }
+      const room = api.room; room.open = async () => {}; all.push(room)
+      const once = async (p) => { await api.handle({ id: 1, cmd: 'once', args: [who, p] }); return reply }
+      return { room, once }
+    }
+    const { room, once } = session()
+    await room.signup(prof('Ada'), 'x1', null)
+    const p = room._keepPhoto(data); const regular = room._keepPhoto(data)
+    room._startChat(who, [{ s: 't', p, oi, o: 1, t: now }, { s: 't', p: regular, t: now }], [id('de')], true)
+    room.save(true)
+    const chatFile = 'chats/' + who
+    const saved = () => JSON.parse(fs.readFileSync(path.join(dir, chatFile), 'utf8'))[0]
+    const wire = []
+    const stream = { write: b => wire.push(JSON.parse(b.subarray(4))) }
+    room.conns.add({ chats: new Set([who]), stream })
+    return { room, once: () => once(p), session, p, regular: path.join(dir, 'photos', regular), file: path.join(dir, 'photos', p), chatFile, saved, wire, stream }
+  }
+
+  for (const fail of ['chat file', 'me.json']) {
+    const f = await fixture(); const { room, chatFile, saved, file, wire } = f
+    const write = room._write
+    if (fail === 'me.json') { room.S.chats[who].m.push({ s: 't', m: 'Another message', t: now }); room.save() }
+    room._write = function (name, value) {
+      if (fail === 'me.json' ? name === fail : name === chatFile && value[0].o === 2) throw diskFull
+      write.call(this, name, value)
+    }
+    assert.deepStrictEqual(await f.once(), { re: 1, err: diskFull.message })
+    assert.deepStrictEqual(wire, [], 'nobody should hear seen after a failed ' + fail + ' write')
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), data)
+    assert.strictEqual(saved().o, 1)
+    assert.strictEqual(f.session().room.S.chats[who].m[0].o, 1)
+    if (fail === 'me.json') assert.strictEqual(room._owed, true)
+    room._write = write
+    f.stream.write = b => { assert.strictEqual(saved().o, 2); wire.push(JSON.parse(b.subarray(4))) }
+    assert.deepStrictEqual(await f.once(), { re: 1, ok: data })
+    assert.deepStrictEqual(wire.map(m => m.a), ['seen'])
+    assert.strictEqual(fs.existsSync(file), false)
+    assert.deepStrictEqual(await f.once(), { re: 1, ok: null })
+    const reopened = f.session()
+    assert.strictEqual(reopened.room.S.chats[who].m[0].o, 2)
+    assert.deepStrictEqual(await reopened.once(f.p), { re: 1, ok: null })
+    if (fail === 'me.json') assert.strictEqual(reopened.room.S.chats[who].m.at(-1).m, 'Another message')
+    ok('view-once survives a failed ' + fail + ' write, then opens and reports seen once')
+  }
+
+  const f = await fixture()
+  const unlink = fs.unlinkSync
+  fs.unlinkSync = function (file) {
+    if (file === f.file) throw Object.assign(Error('cannot unlink'), { code: 'EACCES' })
+    return unlink.call(this, file)
+  }
+  try {
+    assert.deepStrictEqual(await f.once(), { re: 1, ok: data })
+    assert.deepStrictEqual(f.wire.map(m => m.a), ['seen'])
+    assert.strictEqual(f.saved().o, 2)
+    assert.strictEqual(fs.existsSync(f.file), true)
+    assert.deepStrictEqual(await f.session().once(f.p), { re: 1, ok: null })
+  } finally { fs.unlinkSync = unlink }
+  assert.deepStrictEqual(await f.session().once(f.p), { re: 1, ok: null })
+  assert.strictEqual(fs.existsSync(f.file), false)
+  assert.strictEqual(fs.existsSync(f.regular), true)
+  ok('a consumed photo cannot reopen while unlink fails, and reopening retries cleanup')
+
+  const g = await fixture()
+  g.stream.write = () => { throw Error('connection closed') }
+  assert.deepStrictEqual(await g.once(), { re: 1, ok: data })
+  const reopened = g.session()
+  assert.strictEqual(reopened.room.S.chats[who].m[0].tell, 1)
+  assert.deepStrictEqual(await reopened.once(g.p), { re: 1, ok: null })
+  reopened.room.conns.add({ chats: new Set([who]), stream: { write: b => g.wire.push(JSON.parse(b.subarray(4))) } })
+  reopened.room._onceOut(who)
+  reopened.room._onceOut(who)
+  assert.deepStrictEqual(g.wire.map(m => m.a), ['seen'])
+  ok('a synchronous send failure keeps the committed seen notice for the next connection')
+
+  const h = await fixture(); const write = h.room._write
+  h.room._write = function (name, value) {
+    if (name === h.chatFile && value[0].o === 2 && !value[0].tell) throw diskFull
+    write.call(this, name, value)
+  }
+  assert.deepStrictEqual(await h.once(), { re: 1, ok: data })
+  assert.strictEqual(h.room._owed, true)
+  assert.deepStrictEqual(h.wire.map(m => m.a), ['seen'])
+  assert.strictEqual(h.saved().tell, 1)
+  assert.strictEqual(fs.existsSync(h.file), false)
+  assert.deepStrictEqual(await h.session().once(h.p), { re: 1, ok: null })
+  ok('failure to clear a sent notice cannot undo or fail the committed open')
+
+  const gone = await fixture(); fs.unlinkSync(gone.file)
+  assert.deepStrictEqual(await gone.once(), { re: 1, ok: null })
+  assert.strictEqual(gone.saved().o, 2)
+  assert.deepStrictEqual(gone.wire, [])
+  ok('a missing photo is retired without reporting it as seen')
+}
+
 async function main () {
   const dir = tmp(); const a = make(dir); await a.signup(prof('Nora'), 'x1', null); const me = a.me.id; a.rm = 'x1'; a.publishCard(); await a.publishProfile(); a.publishSheet()
 
@@ -78,6 +184,8 @@ async function main () {
   // The phone is full, and a friend brings somebody along. A phone nearby has their profile, and that is asked for at once.
   const s3 = '33'.repeat(32); const s4 = '44'.repeat(32); p2.S.friends[s4] = { ok: 1, n: 'Fay', t: now }; p2.save(); p2.sync.names(); let seen; const scan = p2.sync.scan; p2.sync.scan = function () { const l = this.look; this.look = () => {}; const con = { theirs: 1 }; p2.conns.add(con); const pump = this.pump; this.pump = () => { seen = this.names().has(s3.slice(0, 12)) }; scan.call(this); p2.conns.delete(con); this.look = l; this.pump = pump }
   p2._intro(s4, { k: 'intro', id: s3, n: 'Someone', ok: 1 }); p2.sync.scan = scan; assert(seen); ok('somebody a friend brings along is known before I look for their profile')
+
+  await viewOnceFaults()
 
   for (const r of all) r.closed = true; await rest(50); for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); console.log('faults: all passed'); process.exit(0)
 }
