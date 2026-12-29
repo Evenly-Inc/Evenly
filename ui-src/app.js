@@ -114,7 +114,7 @@ D.addEventListener('dragstart',e=>e.preventDefault());D.addEventListener('pointe
 
 /* sheets */
 const sheet=(h,c='')=>{const d=$('dlg');d.className=c;d._h=null;put(d,h);if(!d.open)d.showModal();d.scrollTop=0},shut=()=>$('dlg').close();
-$('dlg').addEventListener('click',e=>{if(e.target==$('dlg'))shut()});$('dlg').addEventListener('close',()=>{U.bk=null;U.bkpw='';if(U.photo&&!$('dlg').open){U.photo=null;put($('dlg'),'')}if(CROP){URL.revokeObjectURL(CROP.u);CROP=null;put($('dlg'),'')}}); // a password that was typed for a backup does not stay around
+$('dlg').addEventListener('click',e=>{if(e.target==$('dlg'))shut()});$('dlg').addEventListener('close',()=>{U.bk=null;U.bkpw='';if(U.photo&&!$('dlg').open){U.photo=null;put($('dlg'),'')}if(CROP){URL.revokeObjectURL(CROP.u);CROP=null;put($('dlg'),'')}if(U.matched&&!$('dlg').open)render()}); // a password that was typed for a backup does not stay around
 function match(id){const p=S.chats.find(c=>c.id==id).p;const half=x=>`<span>${esc((x.n||'?')[0])}${x.ph&&x.ph[0]?im(x.ph[0]):''}</span>`;sheet(`<div class="conf" aria-hidden="true">${calm()?'':Array.from({length:36},()=>`<i style="left:${rnd(0,100)}%;--a:${rnd(-900,900)}deg;animation-delay:${rnd(.35,1.6)}s"></i>`).join('')}</div><div class="g"><div class="duo">${half(S.me)}${half(p)}</div><h1>You like each other</h1><p>Say something to ${esc(p.n)}. They asked: “${esc(p.q||'')}”</p><button class="b w" data-do="chat" data-i="${id}">Write to ${esc(p.n)}</button><button class="link" data-do="shut">Keep looking</button></div>`,'match')}
 
 /* chats */
@@ -161,9 +161,10 @@ function chat(){const c=S.chats.find(c=>c.id==U.cur);if(!c){$('chat')._id=null;r
  else if(oldTop!==undefined)log.scrollTop=scroll+log.querySelector(first).offsetTop-oldTop;
 }
 
-/* a photo for a chat: you see it first, say how it goes, and only then it is sent */
+/* a photo for a chat: you see it first, say how it goes, and only then it is sent.
+   A match that comes in meanwhile waits until this is done, so neither gets lost */
 const HOW=[[0,'Normal'],[1,'Once'],[3,'3 sec'],[10,'10 sec']];
-function showPic(who,d){const c=S.chats.find(c=>c.id==who);if(!c||c.end||U.tab!='chat'||U.cur!=who)return;U.photo={who,d,n:c.p.n,how:0};
+function showPic(who,d){const c=S.chats.find(c=>c.id==who);if(!c||c.end||U.tab!='chat'||U.cur!=who)return;const g=$('dlg');if(g.open&&g.className=='match')U.matched=g.querySelector('[data-do=chat]').dataset.i;U.photo={who,d,n:c.p.n,how:0};
  sheet(`<form class="g" id="pf"><h2>Send this photo to ${esc(c.p.n)}?</h2><img alt="The photo you chose" src="${d}"><div class="opts" role="group" aria-label="How long can they see it?">${HOW.map(([k,t])=>`<button type="button" data-do="howpic" data-i="${k}">${t}</button>`).join('')}</div><p class="s" id="ph" aria-live="polite"></p><div class="row"><button type="button" class="b o" data-do="shut">Don’t send</button><button class="b" style="flex:1">Send</button></div></form>`,'pic');howPic()}
 function howPic(){const p=U.photo,n=esc(p.n);document.querySelectorAll('#pf [data-do=howpic]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.i==p.how));
  $('ph').innerHTML=p.how?`${n} can open it one time${p.how>1?`, for ${p.how} seconds`:''}. Then it is gone from both phones. Someone can still take a picture of their screen with another phone.`:`It stays in the chat, for you and ${n}.`}
@@ -243,7 +244,7 @@ function you(){const f=S.facts,R=S.ranks,m=S.me;
 
 /* frame */
 const V={find,chats,friends,chat,you,join},TABS=['find','chats','friends','you'];
-function render(){if(!S)return;if(U.shared){const t=U.shared;U.shared=null;return window.shared(t)}if(U.matched&&S.chats.some(c=>c.id==U.matched)){const m=U.matched;U.matched=null;match(m)}V[S.me?U.tab:'join']();if(S.me)$('badge').textContent=ans()+S.chats.filter(c=>c.un&&!c.end&&(!c.fr||wrote(c))).length||'',$('fb').textContent=S.circle.knocks.filter(k=>!k.yes).length+S.chats.filter(c=>c.un&&!c.end&&c.fr&&!wrote(c)).length||''}
+function render(){if(!S)return;if(U.shared){const t=U.shared;U.shared=null;return window.shared(t)}if(U.matched&&!U.photo&&S.chats.some(c=>c.id==U.matched)){const m=U.matched;U.matched=null;match(m)}V[S.me?U.tab:'join']();if(S.me)$('badge').textContent=ans()+S.chats.filter(c=>c.un&&!c.end&&(!c.fr||wrote(c))).length||'',$('fb').textContent=S.circle.knocks.filter(k=>!k.yes).length+S.chats.filter(c=>c.un&&!c.end&&c.fr&&!wrote(c)).length||''}
 function route(){const h=location.hash.slice(1);U.tab=V[h]&&h!='join'?h:S&&S.me&&S.me.sk!='x'?'find':'friends';if(U.tab=='chat'&&!U.cur)U.tab='chats';if(U.tab!='you')U.page=null;if(!S)return;const t=S.me?U.tab:'join';document.body.classList.toggle('new',!S.me);for(const x in V)$(x).hidden=x!=t;for(const x of TABS)x==t||t=='chat'&&x==home()?$('n-'+x).setAttribute('aria-current','page'):$('n-'+x).removeAttribute('aria-current');render();if(t!='chat')$(t).scrollTop=0}
 const home=()=>{const c=S&&S.chats&&S.chats.find(c=>c.id==U.cur);return U.from||(c&&c.fr&&!c.end?'friends':'chats')};addEventListener('hashchange',route);
 const go=t=>{if(location.hash=='#'+t)route();else location.hash=t},toChat=i=>{$('toast').textContent='';U.from=U.tab=='chats'||U.tab=='friends'?U.tab:U.tab=='chat'?U.from:null;U.cur=i;U.seen=null;if($('dlg').open)shut();go('chat')};

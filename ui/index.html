@@ -438,6 +438,7 @@ $("dlg").addEventListener("close", () => {
     CROP = null;
     put($("dlg"), "");
   }
+  if (U.matched && !$("dlg").open) render();
 });
 function match(id) {
   const p = S.chats.find((c) => c.id == id).p;
@@ -619,6 +620,8 @@ const HOW = [[0, "Normal"], [1, "Once"], [3, "3 sec"], [10, "10 sec"]];
 function showPic(who, d) {
   const c = S.chats.find((c2) => c2.id == who);
   if (!c || c.end || U.tab != "chat" || U.cur != who) return;
+  const g = $("dlg");
+  if (g.open && g.className == "match") U.matched = g.querySelector("[data-do=chat]").dataset.i;
   U.photo = { who, d, n: c.p.n, how: 0 };
   sheet(`<form class="g" id="pf"><h2>Send this photo to ${esc(c.p.n)}?</h2><img alt="The photo you chose" src="${d}"><div class="opts" role="group" aria-label="How long can they see it?">${HOW.map(([k, t]) => `<button type="button" data-do="howpic" data-i="${k}">${t}</button>`).join("")}</div><p class="s" id="ph" aria-live="polite"></p><div class="row"><button type="button" class="b o" data-do="shut">Don’t send</button><button class="b" style="flex:1">Send</button></div></form>`, "pic");
   howPic();
@@ -785,7 +788,7 @@ function render() {
     U.shared = null;
     return window.shared(t);
   }
-  if (U.matched && S.chats.some((c) => c.id == U.matched)) {
+  if (U.matched && !U.photo && S.chats.some((c) => c.id == U.matched)) {
     const m = U.matched;
     U.matched = null;
     match(m);
