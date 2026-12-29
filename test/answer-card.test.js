@@ -54,3 +54,27 @@ test('an answer whose card does not come is not announced', async t => {
   await page.getByRole('heading', { name: 'Your chats' }).waitFor()
   assert.equal(await page.getByText('answered your question').count(), 0); assert.equal(await page.locator('#badge').textContent(), ''); assert.deepEqual(errors, [])
 })
+
+const chatWith = (more, chat) => { const p = person({ job: 'Teacher', bio: 'I bake too much bread.', want: 1, tags: [0, 1], ph: ['p1', 'p2', 'p3', 'p4'], ...more }); const s = state([], []); s.me.tags = [0]; return { ...s, chats: [{ id: p.id, p, m: [{ s: 't', m: 'Hi!', t: 1 }], more: 0, ...chat }] } }
+async function openCard (t, data) {
+  const o = await open(t, 'chats', data); await o.page.locator('#c-' + data.chats[0].id).click(); await o.page.locator('#chat [data-do="who"]').click()
+  return { ...o, dlg: o.page.locator('#dlg') }
+}
+
+test('after a match the whole card opens from the chat', async t => {
+  const { page, errors, sent, dlg } = await openCard(t, chatWith())
+  await dlg.getByRole('heading', { name: 'Mila, 31' }).waitFor()
+  for (const s of ['Teacher', '1 in common', 'I bake too much bread.', 'Sea or mountains?', 'A date', 'cooking', 'live music']) await dlg.getByText(s, { exact: true }).waitFor()
+  assert.equal(await dlg.locator('img').count(), 4, 'all the photos'); assert.equal(await dlg.getByText(/How busy|waiting/).count(), 0)
+  if (process.env.SHOT) {
+    await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 80; c.height = 100; const x = c.getContext('2d'); for (const m of window.sent.filter(m => m.cmd === 'img')) { x.fillStyle = 'hsl(' + m.id * 70 + ',50%,60%)'; x.fillRect(0, 0, 80, 100); window.fromCore({ re: m.id, ok: c.toDataURL('image/jpeg') }) } }); await page.waitForTimeout(300)
+    await page.screenshot({ path: process.env.SHOT }); await dlg.evaluate(d => { d.scrollTop = 560 }); await page.waitForTimeout(200); await page.screenshot({ path: process.env.SHOT.replace('.png', '-2.png') })
+  }
+  await dlg.evaluate(d => { d.scrollTop = d.scrollHeight }); await dlg.getByRole('button', { name: 'Close' }).click(); assert.equal(await dlg.isVisible(), false, 'the way out stays in view')
+  assert.equal((await sent('skip')).length + (await sent('glance')).length, 0); assert.deepEqual(errors, [])
+})
+
+test('a friend keeps the short sheet, without the question from the cards', async t => {
+  const { errors, dlg } = await openCard(t, chatWith({}, { fr: 1 }))
+  await dlg.getByRole('heading', { name: 'Mila, 31' }).waitFor(); assert.equal(await dlg.getByText('Sea or mountains?').count(), 0); assert.deepEqual(errors, [])
+})
