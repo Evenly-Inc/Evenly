@@ -123,6 +123,20 @@ test('the photo, the choices and Send fit on the screen without scrolling', asyn
   }
 })
 
+test('a match that comes in while you look at a photo waits, and neither gets lost', async t => {
+  const { page, errors, sent } = await chat(t, [{ s: 't', m: 'Hi', t: 1 }])
+  const s = state([{ s: 't', m: 'Hi', t: 1 }]); s.chats.push({ id: 'match', p: { id: 'match', n: 'Casey', age: 30, job: '', q: 'Tea?', tags: [], ph: [] }, live: true, m: [], more: 0 })
+  const comes = () => page.evaluate(s => { window.fromCore({ ev: 'state', data: s }); window.fromCore({ ev: 'note', data: { kind: 'glance', name: 'Casey', who: 'match' } }) }, s)
+  const like = page.getByRole('heading', { name: 'You like each other' }); const photo = page.getByAltText('The photo you chose'); const later = page.getByRole('button', { name: 'Keep looking' })
+  await choose(page); await page.getByRole('button', { name: '10 sec' }).click(); await comes()
+  assert.equal(await like.count(), 0); assert.equal(await photo.count(), 1); assert.equal(await page.getByRole('button', { name: '10 sec' }).getAttribute('aria-pressed'), 'true')
+  await page.locator('#pf').getByRole('button', { name: 'Send', exact: true }).click(); await like.waitFor(); assert.equal((await sent('photo'))[0].args[2], 10); await later.click()
+  await choose(page); await comes(); await page.getByRole('button', { name: 'Don’t send' }).click(); await like.waitFor()
+  // The gallery was open when the match came in: the photo goes first, and the match comes back after it.
+  await choose(page); assert.equal(await like.count(), 0); await page.evaluate(() => window.goBack()); await like.waitFor(); await later.click()
+  assert.equal(await page.locator('#dlg').evaluate(d => d.open), false); assert.equal((await sent('photo')).length, 1); assert.deepEqual(errors, [])
+})
+
 test('a photo is not sent into a chat that ended meanwhile', async t => {
   const { page, sent } = await chat(t, [{ s: 't', m: 'Hi', t: 1 }]); await choose(page)
   const s = state([{ s: 't', m: 'Hi', t: 1 }]); s.chats[0].end = 1; await page.evaluate(s => window.fromCore({ ev: 'state', data: s }), s)
