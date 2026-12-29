@@ -57,7 +57,8 @@ function restore (dir, text, password, now = Date.now()) {
   // What the phone found out after an earlier backup does not count for this one: it asks around again.
   for (const f of ['read', 'answered', 'answeredAt', 'found', 'mine', 'mineT']) delete S[f]
   // Friends find my phone with this key. Someone who was a friend when the backup was made may not be one any more.
-  S.nk = c.hex(c.random(16)); for (const f of Object.values(S.friends || {})) { delete f.g; delete f.pre; delete f.done }
+  S.nk = c.hex(c.random(16)); for (const f of Object.values(S.friends || {})) { delete f.g; delete f.pre; delete f.done; delete f.see }
+  for (const g of Object.values(S.glances || {})) if (g.fr) delete g.said
   delete S.since // this phone starts collecting people again, a part each day
   // Every chat goes on with a fresh key and counts from the start. The numbers in the backup are from an earlier moment,
   // so with the old key messages would get lost, or a number would be used twice. The other side hears it in a letter.

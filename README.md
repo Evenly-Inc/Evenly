@@ -7,8 +7,8 @@ A dating app for Android and iPhone, to meet people through people you know. The
 - You join through a friend's invitation. Your friend sees who used the code and decides.
 - Friends can chat and introduce friends to each other.
 - Anyone you chat with, friend or date, can compare numbers with you, to be sure nobody sits in between.
-- Dating is the default, and a choice: "Not dating now" is always there. Only people who date see each other on the cards. Friends never see each other there, but someone with a modified app could find out that a friend dates, so we do not promise that they can't.
-- You choose how far to look, counted in handshakes from you: friends of friends, up to 3, 4, 5 or 6 away, or your whole circle. Every new friendship changes the distances by itself.
+- Dating is the default, and a choice: "Not dating now" is always there. Only people who date see each other on the cards. Friends only get each other's card when both include their friends. Someone with a modified app could find out that a friend dates, so we do not promise that they can't.
+- You choose how close and how far to look, counted in handshakes from you: from your friends, or only from friends of friends or further, up to your whole circle. It decides whom you see. People closer to you can still get your card. Every new friendship changes the distances by itself.
 - Photo profiles you swipe through. Likes stay secret until they are returned, and then it is a match.
 - On every profile: how many people are waiting for an answer, open chats, chats started this week, and how often the person answers.
 - On your own page, privately: who looked, who wrote, and where you rank for popularity, starting chats and answering.

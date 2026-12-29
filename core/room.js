@@ -418,7 +418,7 @@ class Room {
       const p = this._last('p:')
       if (!p || p.t < now - 3 * DAY) this.publishProfile()
       // One that goes wrong does not keep the others from their turn.
-      for (const job of ['newDay', 'publishSheet', 'publishCard', '_ask', '_knocks', '_doors', '_letters', '_friendLetters', '_unsent', '_meets', '_grown', 'publishWarnings', '_readInbox', '_resend', '_expireSent']) this._try(() => this[job]())
+      for (const job of ['newDay', 'publishSheet', 'publishCard', '_ask', '_knocks', '_doors', '_letters', '_friendLetters', '_tellFriends', '_unsent', '_meets', '_grown', 'publishWarnings', '_readInbox', '_resend', '_expireSent']) this._try(() => this[job]())
     }
     if (now - (this._savedAt || 0) > 3e5 / this.fast) { this._savedAt = now; this.saveRoom() }
     this.changed(true); this._carryPhotos(); this._search()
@@ -716,6 +716,27 @@ class Room {
     this._friendLetters()
   }
 
+  // Friends only see each other on the cards when both want that. What I chose goes to my friends alone, in our chat, and not on
+  // the card everyone can read. A like for a friend goes the same way, and their phone keeps it to itself until it is returned.
+  _tellFriends () {
+    const want = this.S.prefs.near === 1 && this.S.profile.sk !== 'x' ? 1 : 0
+    for (const [id, f] of Object.entries(this.S.friends)) {
+      const ch = this._talking(id); if (!f.ok || !ch?.fr) continue
+      if (ch.again && f.re !== ch.re) { f.re = ch.re; f.said = -1 } // I put back a backup, and may have said something else since
+      if ((f.said || 0) !== want) { f.said = want; this._mailOut(id, { k: 'cards', on: want }) }
+      const g = this.S.glances[id]; if (g?.fr && !g.said) { g.said = 1; this._mailOut(id, { k: 'like' }) }
+    }
+  }
+  _fromFriend (who, b) {
+    const f = this.S.friends[who]; if (!f || !this.S.chats[who].fr) return
+    if (b.k === 'cards') f.see = b.on === 1 ? 1 : 0; else {
+      const ch = this.S.chats[who]; if (ch.dt && ch.re > ch.dt) { ch.dt = this.now(); this._mailOut(who, { k: 'like' }) } else if (!ch.dt) { this.S.liked[who] = { t: this.now() }; this._checkGlance(who) } // we liked each other already, but their backup is from before. Say it again, once
+    }
+    this.save(); this.changed()
+  }
+  // May this friend come by on the cards? Not any more once we like each other: then it is in our chat.
+  _friendCard (who) { const f = this.S.friends[who]; const ch = this._talking(who); return !!(f?.ok && f.see && ch?.fr && !ch.dt && this.S.prefs.near === 1) }
+
   // A new friend brings other people closer. Tell how many came within reach, once it has settled.
   _within () { return this.inside() ? this.people().within : Array(7).fill(0) }
   _grown () {
@@ -983,7 +1004,8 @@ class Room {
 
   // A like is a signed letter that only the other phone can open. That phone keeps it to itself until it is returned.
   async glance (who) {
-    const p = this.get('p:' + who); if (this.S.chats[who] || !p || !this.sure(who)) return
+    const p = this.get('p:' + who); const friend = this._friendCard(who); if ((this.S.chats[who] && !friend) || !p || !this.sure(who)) return
+    if (friend) { if (!this.S.glances[who]) { this.S.glances[who] = { t: this.now(), fr: 1, done: 1 }; this.save(); this._tellFriends(); this._checkGlance(who); this.changed() } return }
     const waiting = Object.values(this.S.inbox).find(h => h.a === who); if (waiting) { if (this.answer(waiting.id) !== 'wait') this.note('glance', who); return } // they answered your question and you like them: that is a match, and you see it like every other one
     if (this.S.glances[who]) return // tapped twice: a second key would leave each phone sending with another one
     delete this.S.no[who]; this.S.glances[who] = { t: this.now(), ck: c.hex(c.random(32)), todo: 1 }; this.save(); this.changed()
@@ -1006,7 +1028,12 @@ class Room {
 
   _checkGlance (who) {
     const a = this.S.glances[who]; const b = this.S.liked[who]
-    if (!a || a.todo || !b || this.S.chats[who] || !this.shown(who)) return
+    if (!a || a.todo || !b || !this.shown(who)) return
+    const ch = this.S.chats[who]; if (ch?.fr && !ch.end) { // friends go on in the chat they have
+      ch.dt = this.now(); ch.m.push({ s: 'n', m: 'You like each other.', t: this.now() }); ch.un = (ch.un || 0) + 1; this._newer(who); delete this.S.glances[who]; delete this.S.liked[who]
+      this.save(); this.changed(); this.note('glance', who); return
+    }
+    if (ch || a.fr) return
     this._startChat(who, [{ s: 'n', m: 'You like each other.' }], [a.ck, b.ck]); this.note('glance', who)
   }
 
@@ -1123,6 +1150,8 @@ class Room {
     for (const [t, w] of this.tagWanted) if (w.who === who) this.tagWanted.delete(t)
     this._upto = null // make them again, see _expect
     delete this._saved[who]; delete this.S.told?.[who] // a phone with a backup from before my warning does not know it
+    const f = this.S.friends[who]; if (f) { f.said = -1; delete f.see } // and may have an old answer about the cards. So we both tell it again
+    if (this.S.glances[who]?.fr) delete this.S.glances[who].said
   }
 
   // Both people may have opened the chat at the same moment, each with a key of their own. Either key works.
@@ -1219,6 +1248,7 @@ class Room {
     const ch = this.S.chats[who]
     if (b.k === 'warn') return this._heard(who, b)
     if (b.k === 'intro') return this._intro(who, b)
+    if (b.k === 'cards' || b.k === 'like') return this._fromFriend(who, b)
     if (b.k === 'react') { this._reacted(who, b); return this.changed() }
     if (b.k === 'end') { if (!ch.end) { ch.end = 1; if (this.S.friends[who]) { delete this.S.friends[who]; this._newKey(); this._shade = null; this.publishCard() } ch.m.push({ s: 'n', m: this.name(who) + ' ended this chat.' }); this.publishSheet(); this.note('ended', who) } } else if (typeof b.m === 'string') {
       if (ch.end) return
@@ -1416,7 +1446,7 @@ class Room {
     this.save(); this.changed()
   }
 
-  setPrefs (p) { const was = this.S.prefs.steps; this.S.prefs = { min: Math.max(18, p.min | 0), max: Math.min(120, p.max | 0), steps: Math.max(1, Math.min(7, (p.steps | 0) || was)) }; this.save(); this.changed(); if (was !== this.S.prefs.steps) return this.publishProfile() }
+  setPrefs (p) { const was = this.S.prefs.steps; this.S.prefs = { min: Math.max(18, p.min | 0), max: Math.min(120, p.max | 0), steps: Math.max(1, Math.min(7, (p.steps | 0) || was)), near: Math.max(1, Math.min(7, (p.near | 0) || this.S.prefs.near || 2)) }; if (this.S.prefs.near > this.S.prefs.steps) this.S.prefs.near = this.S.prefs.steps; this.save(); this._tellFriends(); this.changed(); if (was !== this.S.prefs.steps) return this.publishProfile() }
 
   // Leaves the room and wipes the phone. Copies elsewhere expire within 14 days.
   erase (keepPics) { return (this._erasing = this._erasing || this._erase(keepPics)) }
@@ -1491,18 +1521,18 @@ class Room {
     const me = this.S.profile; const night = nightOf(this.now()); const out = []
     const wrote = new Map(this._waits().map(h => [h.a, h])) // they answered your question: their card comes first, with the answer on it
     if (!this.inside()) return { eligible: 0, tonight: [], within: [] }
-    const far = this.S.prefs.steps || 6; const within = Array(7).fill(0) // how many people each distance would show
+    const far = this.S.prefs.steps || 6; const near = this.S.prefs.near || 2; const within = Array(7).fill(0) // how many people each distance would show
     const shade = this.shade(); const part = this.shares().s
     if (this._draws?.n !== night) this._draws = { n: night, m: new Map() }
     for (const k of this.of('p')) {
       const r = this.get(k); if (r.pk === this.me.id) continue
-      if (!this.shown(r.pk) || this.S.hidden[r.pk] || this.S.chats[r.pk] || this.S.sent[r.pk] || this.S.friends[r.pk] || this.S.glances[r.pk] || this.S.chats[r.pk]?.end) continue
+      if (!this.shown(r.pk) || this.S.hidden[r.pk] || this.S.sent[r.pk] || this.S.glances[r.pk] || ((this.S.chats[r.pk] || this.S.friends[r.pk]) && !this._friendCard(r.pk))) continue
       const ans = wrote.get(r.pk); if (!ans && (this.S.skipped?.[r.pk] || (this.S.passed[r.pk] || 0) > this.now() - 14 * DAY)) continue // an answer is something new, so it brings a card you passed back once
       // someone who answered you is shown, also outside the ages and the distance you chose: you decide on the card
       if (!wants(me.sk, r.g) || !wants(r.sk, me.g) || (!ans && (r.age < this.S.prefs.min || r.age > this.S.prefs.max))) continue
       const steps = this.steps(r.pk); if (!ans && steps > r.rd && r.rd < 7) continue // they are looking closer to home
       for (let i = Math.min(steps, 7); i <= 7; i++) within[i - 1]++
-      if (!ans && steps > far && far < 7) continue
+      if (!ans && ((steps > far && far < 7) || Math.min(steps, 7) < near)) continue
       const f = this.facts(r.pk); const both = r.tags.filter(t => me.tags.includes(t)).length
       const share = both / Math.sqrt(Math.max(1, r.tags.length) * Math.max(1, me.tags.length)) // ticking every interest does not help
       const fit = Math.min(1, 0.3 + share * 0.6 + (r.want === me.want ? 0.2 : 0))
@@ -1557,8 +1587,8 @@ class Room {
       net,
       me: { id: this.me.id, ...this.S.profile, prefs: this.S.prefs },
       back: this.S.restored ? { lost: (this.S.lost || []).map(id => ({ id, n: this.name(id), ph: this.get('p:' + id)?.ph || [] })), wait: this.unsure() ? 1 : 0 } : null, // after a backup: friends to add again, and whether letting new people in still has to wait
-      passed: Object.keys(this.S.skipped || {}).filter(id => this.get('p:' + id) && this.shown(id) && !this.S.chats[id]).sort((a, b) => this.S.skipped[b] - this.S.skipped[a]).slice(0, 200).map(id => { const p = this.get('p:' + id); return { id, n: p.n, age: p.age, ph: p.ph } }),
-      night: nightOf(this.now()), blocked: this.S.blocked.map(id => ({ id, n: this.S.names?.[id] || this.name(id), warned: this.S.warn[id] ? 1 : 0 })), people: P.tonight, eligible: P.eligible, within: P.within, others: [...this.of('p')].filter(k => k.slice(2) !== this.me.id && this.linked(k.slice(2))).length, circle: this.circleState(),
+      passed: Object.keys(this.S.skipped || {}).filter(id => this.get('p:' + id) && this.shown(id) && (!this.S.chats[id] || this._friendCard(id))).sort((a, b) => this.S.skipped[b] - this.S.skipped[a]).slice(0, 200).map(id => { const p = this.get('p:' + id); return { id, n: p.n, age: p.age, ph: p.ph } }),
+      night: nightOf(this.now()), blocked: this.S.blocked.map(id => ({ id, n: this.S.names?.[id] || this.name(id), warned: this.S.warn[id] ? 1 : 0 })), people: P.tonight, eligible: P.eligible, within: P.within, others: [...this.of('p')].filter(k => k.slice(2) !== this.me.id && this.linked(k.slice(2))).length, mates: Object.keys(this.S.friends).filter(id => this.get('p:' + id) && this.linked(id)).length, circle: this.circleState(),
       inbox: this._waits().map(h => ({ ...h, p: card(h.a), card: P.tonight.some(p => p.id === h.a) })), // card: their card really comes
       sent: Object.keys(this.S.sent).map(id => ({ id, p: this.S.sent[id].p })),
       chats: Object.entries(this.S.chats).map(([id, x]) => ({ id, p: card(id), more: Math.max(0, x.m.length - (this._pages?.[id] || PAGE)), m: x.m.slice(-(this._pages?.[id] || PAGE)).map(m => (m.i !== undefined && x.box[m.i]) || m.w ? { ...m, wait: 1 } : m), un: x.un, rn: x.rn, end: x.end, fr: x.fr, sure: this.S.friends[id]?.sure || x.sure ? 1 : 0, via: this.S.friends[id]?.via && this.name(this.S.friends[id].via), mut: x.fr && !x.end ? this.knownBy(id) : 0, gap: x.gap && !x.end && this.now() - x.gap > GAP ? 1 : 0, live: !!this.direct(id), t: x.m.at(-1)?.t || x.t })).sort((a, b) => b.t - a.t),
