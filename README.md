@@ -6,6 +6,7 @@ A dating app for Android and iPhone, to meet people through people you know. The
 
 - You join through a friend's invitation. Your friend sees who used the code and decides.
 - Friends can chat and introduce friends to each other.
+- A date can become a friend, during the chat or after it ended, when both choose it.
 - Anyone you chat with, friend or date, can compare numbers with you, to be sure nobody sits in between.
 - Dating is the default, and a choice: "Not dating now" is always there. Only people who date see each other on the cards. Friends only get each other's card when both include their friends. Someone with a modified app could find out that a friend dates, so we do not promise that they can't.
 - You choose how close and how far to look, counted in handshakes from you: from your friends, or only from friends of friends or further, up to your whole circle. It decides whom you see. People closer to you can still get your card. Every new friendship changes the distances by itself.

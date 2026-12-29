@@ -64,7 +64,9 @@ function restore (dir, text, password, now = Date.now()) {
   delete S.since // this phone starts collecting people again, a part each day
   // Every chat goes on with a fresh key and counts from the start. The numbers in the backup are from an earlier moment,
   // so with the old key messages would get lost, or a number would be used twice. The other side hears it in a letter.
-  for (const ch of Object.values(S.chats || {})) if (!ch.end) {
+  for (const [who, ch] of Object.entries(S.chats || {})) if (!ch.end) {
+    if (S.friends?.[who]?.date && !S.friends[who].ok) delete S.friends[who] // becoming friends was only half done: both choose again
+    delete ch.stay; delete ch.stayed; for (const i in ch.box) if (ch.box[i].body?.k === 'stay') delete ch.box[i]
     ch.old = [...(ch.old || []), ...(ch.ks || [])]; ch.ks = [c.hex(c.random(32))]; ch.in = 0; ch.re = now; ch.rs = 1; ch.again = {}; delete ch.gap
     if (Object.keys(ch.got || {}).length) ch.held = ch.got // came before its turn and was confirmed: read when the phone starts
     delete ch.got
