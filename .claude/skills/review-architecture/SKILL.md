@@ -32,15 +32,22 @@ Read the files that score high from start to end. For the rest the map and a few
 5. If this part were deleted, would the difficulty disappear, or come back in five places? Only the second kind earns its keep.
 6. Does one word mean two things?
 7. Which errors disappear without a trace?
+8. What happens in everyday use when someone does a thing twice, takes it back, or when the app stops right after it?
+
+Do not only read question 2, try it. Send contents of the wrong shape through everything that comes in from outside, also inside a letter or file that is valid by itself, and then **start the app again**. What was stored before it failed can stop every next start.
 
 ## 4. Prove it
 
-Show each serious finding with a short script or test, or call it a suspicion. Report a fault that hurts users at once, without waiting for the plan. When the project rules let you repair faults, do that in a pull request of its own, after the review of that part.
+Show each serious finding with a short script or test, or call it a suspicion. Say how bad it is with the situation: how often it happens, to whom, and whether there is a way back. Report a fault that hurts users at once, without waiting for the plan. When the project rules let you repair faults, do that in a pull request of its own, after the review of that part.
 
 ## 5. Write it down
 
-Two readers, so two layers. First, for someone who does not read code: what is good and must stay, what is wrong and what that does to users or to the work, and what to do when. Then every finding in full, worst first: file and line, how to see it happen, what causes it, and whether it is only taste. Leave no finding out to keep it short.
+Two readers, so two layers. First, for someone who does not read code: what is good and must stay, what is wrong and what that does to users or to the work, and what to do when. Then every finding in full, worst first: file and line, how to see it happen, how bad it is, what causes it, and whether it is only taste. Leave no finding out to keep it short.
 
 The plan is a list of steps. Each fits in one pull request and is worth doing even if the next one never comes. For each step: what moves, how to see that nothing changed, what it makes possible, and whether it comes before the next big change or can wait. End with what not to do, and why.
 
 The owner decides on the plan. Nobody starts on it before that.
+
+## An important review
+
+One review misses a lot, whichever way it is done. Before a release or a big change, ask the owner for three fresh sessions: one that reviews with this skill, one that reviews without it, and one that tries to disprove what they found.
