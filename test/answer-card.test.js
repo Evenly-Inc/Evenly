@@ -29,7 +29,7 @@ test('the answer to your question is on their card, with your question above it'
   const p = person({ ans: 'We go bowling.', aid: 'h1' })
   const { page, errors } = await open(t, 'find', state([p], [{ id: 'h1', a: p.id, m: 'We go bowling.', p, card: true }]))
   await page.getByText('Mila answered your question').waitFor()
-  await page.getByText('You plan our second date. What do we do?').waitFor(); await page.getByText('We go bowling.').waitFor()
+  const all = page.locator('.info.ans'); await all.getByText('You plan our second date. What do we do?').waitFor(); await all.getByText('We go bowling.').waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -62,7 +62,18 @@ test('the question is on the first screen of the card, right above the button to
     await page.setViewportSize({ width, height })
     const ask = page.getByText(q); await ask.waitFor()
     const box = await ask.boundingBox(); const button = await page.getByRole('button', { name: 'Answer', exact: true }).boundingBox(); const name = await page.getByRole('heading', { name: 'Mila, 31' }).boundingBox()
-    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${width}.png` })
     assert.ok(name.y > 0 && box.y > name.y && box.y + box.height <= button.y, 'the question is between the name and the button'); assert.deepEqual(errors, [])
+  }
+})
+
+test('an answer is on the first screen too, under your question, and a long one leaves the name in view', async t => {
+  for (const [ans, width, height] of [['We go bowling.', 390, 780], ['We take the first train and see where it stops. '.repeat(20), 360, 640]]) {
+    const p = person({ ans, aid: 'h1', job: 'Teacher' })
+    const { page, errors } = await open(t, 'find', state([p], [{ id: 'h1', a: p.id, m: ans, p, card: true }]))
+    await page.setViewportSize({ width, height })
+    const said = page.locator('.said'); await said.waitFor(); assert.match(await said.innerText(), /You plan our second date[^]*(bowling|first train)/)
+    const box = await said.boundingBox(); const button = await page.getByRole('button', { name: 'Answer back' }).boundingBox(); const name = await page.getByRole('heading', { name: 'Mila, 31' }).boundingBox()
+    assert.ok(name.y > 0 && box.y > name.y && box.y + box.height <= button.y, 'the answer is between the name and the button')
+    assert.equal(await page.locator('.info.ans .quote').textContent(), ans); assert.equal(await page.getByText('Sea or mountains?').count(), 1); assert.deepEqual(errors, [])
   }
 })
