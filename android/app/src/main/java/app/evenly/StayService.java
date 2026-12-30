@@ -2,6 +2,7 @@ package app.evenly;
 
 import android.app.*;
 import android.content.*;
+import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.os.IBinder;
 
@@ -45,7 +46,7 @@ public class StayService extends Service {
   /** The phone restarted or the app was updated: connect again if that was switched on. */
   public static class Restart extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
-      if (Intent.ACTION_BOOT_COMPLETED.equals(i.getAction()) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction())) again(c);
+      if (Intent.ACTION_BOOT_COMPLETED.equals(i.getAction()) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction())) { face(c); again(c); } // the icon too: a version without a second one may have been in between
     }
   }
 
@@ -90,6 +91,19 @@ public class StayService extends Service {
     if (on == plain(c)) return; // the page says it every time it opens, and that is no reason to touch the line
     c.getSharedPreferences("notice", Context.MODE_PRIVATE).edit().putBoolean("plain", on).apply();
     again(c, c.getSystemService(NotificationManager.class));
+  }
+
+  // The icon of the app follows the neutral look. Called when someone leaves the app: a start screen may move or drop an icon
+  // that changes, and that should not happen while someone is busy here. First the new one on, so there is always one.
+  static void face(Context c) {
+    boolean plain = plain(c);
+    face(c, plain ? ".Neutral" : ".Usual", true); face(c, plain ? ".Usual" : ".Neutral", false);
+  }
+  private static void face(Context c, String name, boolean on) {
+    PackageManager p = c.getPackageManager(); ComponentName n = new ComponentName(c, "app.evenly" + name);
+    int now = p.getComponentEnabledSetting(n); // the default is what the manifest says
+    if (on == (now == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT ? name.equals(".Usual") : now == PackageManager.COMPONENT_ENABLED_STATE_ENABLED)) return;
+    p.setComponentEnabledSetting(n, on ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
   }
 
   static void notice(Context c, String channel, String text) {

@@ -86,6 +86,11 @@ line() { adb shell dumpsys notification --noredact | tr -d '\r' | awk -v p="pkg=
 reopen() { adb shell input keyevent 3; sleep 4; adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 6; }
 T1=$(line); [ -n "$T1" ] || fail "no line that says you are connected"; reopen; T2=$(line); [ "$T1" = "$T2" ] && echo "ok  opening the app leaves the line alone" || fail "opening the app puts the line up again: $T1, then $T2"
 
+# Which icon people see: exactly one, and a change does not stop the app.
+face() { adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER | tr -d '\r' | grep -oE "$P/[A-Za-z.]+" | sort -u | paste -sd' ' -; }
+face_is() { for _ in $(seq 1 10); do G=$(face); case "$G" in "$P/$1"|"$P/$P$1") return;; esac; sleep 1; done; fail "the icon should be $1, but it is: $G"; }
+face_is .Usual; PID=$(adb shell pidof $P)
+
 # The neutral look, chosen on the real screen: what the phone shows outside the app does not say who or what.
 # Scrolls until it is in the middle part of the screen. One swipe goes further on one phone than on another, so also back when it went too far.
 reach() {
@@ -108,9 +113,12 @@ notes | grep -q "So you hear what is new" || fail "the line did not follow the n
 note; N=$(notes); echo "$N" | grep -q "Mia wrote to you" && fail "a name in a notification with the neutral look"; echo "$N" | grep -q "New message" || fail "no neutral notification"
 reopen; notes | grep -q "So you hear what is new" || fail "the neutral line is gone after opening the app again"
 adb shell input keyevent 3; sleep 2; note; N=$(notes); echo "$N" | grep -q "Mia wrote to you" && fail "a name in a notification after opening again"; echo "$N" | grep -q "New message" || fail "no neutral notification after opening again"
+face_is .Neutral; [ "$(adb shell pidof $P)" = "$PID" ] || fail "changing the icon stopped the app"
+adb shell am start -W -n $P/.Neutral > /dev/null; sleep 5; find_ You; shot 3a-neutral-icon; echo "ok  the icon follows the neutral look, opens the app, and the app keeps running"
 echo "ok  with the neutral look, the line and the notifications do not say who or what, also after opening again"
 adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 6; reach "Neutral look*"; tap "Neutral look*"; sleep 3
 notes | grep -q "So you hear about matches" && echo "ok  and the house style brings the usual line back" || fail "the usual line did not come back"
+reopen; face_is .Usual; [ "$(adb shell pidof $P)" = "$PID" ] || fail "changing the icon back stopped the app"; echo "ok  and the usual icon"
 if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 34 ]; then # older ones do not let anyone swipe it away
   adb shell input keyevent 3; sleep 2; adb shell cmd statusbar expand-notifications; sleep 3; find_ "Staying connected"; shot 3b-line
   # A slow test phone sometimes misses a quick swipe, or the list moves just then. So look where the line is and swipe again, as anyone would.
