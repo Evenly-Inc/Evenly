@@ -12,7 +12,11 @@
     <!-- Android starts the screen again for every change not named here, and then the page is back at the beginning.
          assetsPaths: the colours of the system, which follow the wallpaper. -->
     <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
-      android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|keyboard|navigation|fontScale|fontWeightAdjustment|assetsPaths" android:windowSoftInputMode="adjustResize">
+      android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|keyboard|navigation|fontScale|fontWeightAdjustment|assetsPaths" android:windowSoftInputMode="adjustResize"/>
+    <!-- What people tap: one icon, or the other with the neutral look. Only one is on at a time, see StayService.face.
+         The screen itself is never switched off. Android remembers that also for another version of the app, and one
+         that has no second icon could then not be opened any more. -->
+    <activity-alias android:name=".Usual" android:targetActivity=".MainActivity" android:exported="true" android:enabled="true" android:icon="@mipmap/ic_launcher">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
@@ -22,7 +26,18 @@
         <category android:name="android.intent.category.DEFAULT"/>
         <data android:mimeType="text/plain"/>
       </intent-filter>
-    </activity>
+    </activity-alias>
+    <activity-alias android:name=".Neutral" android:targetActivity=".MainActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_neutral">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+      <intent-filter android:label="Evenly">
+        <action android:name="android.intent.action.SEND"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <data android:mimeType="text/plain"/>
+      </intent-filter>
+    </activity-alias>
     <!-- The camera app writes its photo here. It may only do so when Evenly asks it to. -->
     <provider android:name=".CameraFile" android:authorities="${applicationId}.camera" android:exported="false" android:grantUriPermissions="true"/>
     <service android:name=".StayService" android:exported="false" android:foregroundServiceType="specialUse">

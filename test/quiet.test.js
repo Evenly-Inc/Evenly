@@ -33,7 +33,7 @@ test('the neutral look can be switched on under You, and is remembered', async t
   await quiet.check()
   assert.ok(!pink(await main()))
   assert.deepEqual(await page.evaluate(() => window.told), [false, true])
-  await page.getByText('Notifications don’t say who or what.').waitFor()
+  await page.getByText('Notifications don’t say who or what. The app’s icon changes too').waitFor()
 
   await open()
   assert.ok(await quiet.isChecked())
