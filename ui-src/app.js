@@ -257,7 +257,7 @@ function you(){const f=S.facts,R=S.ranks,m=S.me;
  ${S.passed.length?`<section id="passed"><h2>People you passed</h2>${passed()}</section>`:''}
  ${S.blocked.length?`<section><h2>Blocked</h2>${S.blocked.map(b=>`<div class="it"><div style="flex:1"><h3>${esc(b.n)}</h3>${b.warned?'<p class="s" style="white-space:normal">Your friends were warned. Unblocking takes that back.</p>':''}</div><button class="link" data-do="unblock" data-i="${b.id}" style="color:var(--main)">Unblock</button></div>`).join('')}<p class="s">Chats that ended stay ended. To be friends again, unblock them and use a code.</p></section>`:''}
  ${canBk()?'<section><h2>Backup</h2><p class="s">A file with your profile, friends and chats, locked with a password. With it you come back as yourself on a new phone. The photos in your chats are not in it.</p><button class="b o" data-do="bk">Make a backup</button></section>':''}
- <section><h2>Leave</h2><p class="s">Wipes your identity, chats and photos from this phone. Copies of your profile on other phones expire within 14 days, your name and your list of friends within a year.</p>${U.sure?`<div class="row"><button class="b" data-do="erase" style="background:#b3122b;color:#fff">Erase everything</button><button class="link" data-do="unsure">Keep it</button></div>`:'<button class="b o" data-do="sure">Delete my profile</button>'}</section>`)}
+ <section><h2>Leave</h2><p class="s">Wipes your identity, chats and photos from this phone. Copies of your profile on other phones expire within 14 days, your name and your list of friends within a year.</p>${U.sure?`<div class="row"><button class="b" data-do="erase" style="background:#b3122b;color:#fff">Erase everything</button><button class="link" data-do="unsure">Keep it</button></div>`:'<button class="b o" data-do="sure">Delete my profile</button>'}</section>${version()?`<p class="s" style="text-align:center;margin-top:24px">Version ${esc(version())}</p>`:''}`)}
 
 /* frame */
 const V={find,chats,friends,chat,you,join},TABS=['find','chats','friends','you'];
@@ -278,6 +278,8 @@ const invitation=c=>`Join me on Evenly, an app for meeting people through people
 // Android 17 asks before an app may reach phones on the same Wi-Fi. Say why first, once, also to someone who still waits to get in: the friend who has to say yes is often on the same Wi-Fi.
 const noWifi=()=>!!(window.EvenlyNative&&EvenlyNative.near&&!EvenlyNative.near());
 const askNear=()=>{if(U.near||!S.me||$('dlg').open||!noWifi())return;U.near=1;keep();sheet(`<div class="g"><h2>Phones on the same Wi-Fi</h2><p>Evenly connects phones directly. To reach someone on the same Wi-Fi as you, it needs your permission. Android calls this “nearby devices”.</p><p class="s">Without it you can still reach people over the internet. You can change this under You.</p><button class="b w" data-do="near">Continue</button><button class="link" data-do="shut">Not now</button></div>`)};
+// Which build this is. Only the app knows, so in a browser there is nothing to show.
+const version=()=>window.EvenlyNative&&EvenlyNative.version?EvenlyNative.version():window.appVersion||'';
 // A backup is offered where the file can be saved: in a browser, and in an app that says it can.
 const nat=n=>(window.EvenlyNative&&EvenlyNative[n])||(window.webkit&&webkit.messageHandlers&&webkit.messageHandlers[n]),canBk=()=>!nat('share')||!!nat('save');
 // The app asks where to keep the file and says with saved() whether it is there. A browser just downloads it.

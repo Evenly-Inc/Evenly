@@ -37,6 +37,10 @@ final class Screen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
     config.userContentController.add(self, name: "share")
     config.userContentController.add(self, name: "paste")
     config.userContentController.add(self, name: "save")
+    // Shown under You. The same two numbers as in TestFlight and the settings of the iPhone.
+    let info = Bundle.main.infoDictionary ?? [:]
+    let number = info["CFBundleShortVersionString"] as? String ?? "", build = info["CFBundleVersion"] as? String ?? ""
+    config.userContentController.addUserScript(WKUserScript(source: "window.appVersion='\(number) (\(build))'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
     web = WKWebView(frame: view.bounds, configuration: config)
     web.isOpaque = false
     web.backgroundColor = .clear

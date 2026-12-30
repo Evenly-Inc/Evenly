@@ -138,3 +138,8 @@ node -e '
 const fs=require("fs"),os=require("os"),path=require("path"),B=require("./core/backup");const d=fs.mkdtempSync(path.join(os.tmpdir(),"evenly-"))
 B.restore(d,fs.readFileSync("backup.txt","utf8"),"correct-horse");const me=JSON.parse(fs.readFileSync(path.join(d,"me.json"),"utf8"));if(me.profile.n!=="Anna"||!Object.keys(me.chats).length)throw Error("something is missing")' && echo "ok  a backup is saved, and opens again" || fail "the backup does not open"
 rm -f backup.txt
+
+# Which version this is, at the bottom of You.
+adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 12; tap You
+F=; for _ in $(seq 1 12); do F=$(look "Version 0*"); Y=$(echo "$F" | cut -d' ' -f2); [ -n "$F" ] && [ "$Y" -gt 0 ] && break; F=; adb shell input swipe 500 $((H * 70 / 100)) 500 $((H * 40 / 100)) 400; sleep 2; done
+[ -n "$F" ] && echo "ok  the app says which version it is" || fail "no version under You"; shot 6-version

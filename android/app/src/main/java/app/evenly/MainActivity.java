@@ -155,6 +155,7 @@ public class MainActivity extends Activity {
       runOnUiThread(() -> { if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); });
     }
     @JavascriptInterface public void share(String t) { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), null)); }
+    @JavascriptInterface public String version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { return ""; } }
     // From Android 17, reaching phones on the same Wi-Fi needs permission. True when there is nothing to ask.
     @JavascriptInterface public boolean near() { return Build.VERSION.SDK_INT < 37 || checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED; }
     @JavascriptInterface public void askNear() { runOnUiThread(() -> requestPermissions(new String[] { Manifest.permission.ACCESS_LOCAL_NETWORK }, 0)); }

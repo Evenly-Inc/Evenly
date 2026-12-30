@@ -9,7 +9,9 @@ android {
     minSdk = 29
     targetSdk = 37
     versionCode = 3
-    versionName = "0.2.0"
+    // People see this under You. GitHub adds which build it is, see apps.yml. versionCode stays the same for now:
+    // Android refuses to go back to a lower one, and testers switch between trial builds and main.
+    versionName = "0.2.0 (${System.getenv("EVENLY_BUILD") ?: "own build"})"
     // Phones only by default. For an emulator: -Pabi=x86_64
     ndk { abiFilters(*(project.findProperty("abi") ?: "arm64-v8a").toString().split(",")) }
   }
