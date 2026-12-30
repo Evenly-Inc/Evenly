@@ -24,12 +24,14 @@ fail() { echo "FAILED  $1"; shot failed; seen; why; adb logcat -d -b crash | tai
 
 # What is on the screen, and where: tap a text, or print the bottom of it. An old answer is thrown away first,
 # so that a look that fails is not taken for the screen before.
+# With a * at the end: what begins with it. Android 10 reads a switch and the explanation below it as one text.
 look() { adb shell "rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml" > /dev/null 2>&1 || true; adb exec-out "cat /sdcard/u.xml 2>/dev/null" | python3 -c '
 import re,sys
 want=sys.argv[1]
 for n in re.findall(r"<node[^>]*>",sys.stdin.read()):
   a=dict(re.findall(r"([\w-]+)=\"([^\"]*)\"",n)); b=list(map(int,re.findall(r"\d+",a.get("bounds","0 0 0 0"))))
-  if want in (a.get("text"),a.get("content-desc")) or a.get("class","").endswith(want): print((b[0]+b[2])//2,(b[1]+b[3])//2,b[3]); break' "$1"; }
+  names=(a.get("text",""),a.get("content-desc",""))
+  if want in names or want[-1]=="*" and any(x.startswith(want[:-1]) for x in names) or a.get("class","").endswith(want): print((b[0]+b[2])//2,(b[1]+b[3])//2,b[3]); break' "$1"; }
 # The test phone is slow, and sometimes says that its own start screen does not respond. Then tap Wait.
 find_() { for _ in $(seq 1 15); do F=$(look "$1"); [ -n "$F" ] && return; W_=$(look Wait); [ -z "$W_" ] || adb shell input tap $(echo "$W_" | cut -d" " -f1,2); sleep 1; done; fail "not on the screen: $1"; }
 tap() { find_ "$1"; adb shell input tap $(echo "$F" | cut -d' ' -f1,2); sleep 2; }
@@ -99,14 +101,14 @@ reach() {
 notes() { adb shell dumpsys notification --noredact | tr -d '\r'; }
 note() { adb shell "am broadcast -n $P/.TestReceiver --es notice 'Mia wrote to you'" > /dev/null; sleep 3; } # one string, or the phone cuts it at the spaces
 note; notes | grep -q "Mia wrote to you" || fail "the test notification is not there"
-tap You; reach "Neutral look"; tap "Neutral look"; sleep 3; shot 3a-neutral
+tap You; reach "Neutral look*"; tap "Neutral look*"; sleep 3; shot 3a-neutral
 notes | grep -q "So you hear about matches" && fail "with the neutral look the line still says what the app is for"
 notes | grep -q "So you hear what is new" || fail "the line did not follow the neutral look at once"
 note; N=$(notes); echo "$N" | grep -q "Mia wrote to you" && fail "a name in a notification with the neutral look"; echo "$N" | grep -q "New message" || fail "no neutral notification"
 reopen; notes | grep -q "So you hear what is new" || fail "the neutral line is gone after opening the app again"
 adb shell input keyevent 3; sleep 2; note; N=$(notes); echo "$N" | grep -q "Mia wrote to you" && fail "a name in a notification after opening again"; echo "$N" | grep -q "New message" || fail "no neutral notification after opening again"
 echo "ok  with the neutral look, the line and the notifications do not say who or what, also after opening again"
-adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 6; reach "Neutral look"; tap "Neutral look"; sleep 3
+adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 6; reach "Neutral look*"; tap "Neutral look*"; sleep 3
 notes | grep -q "So you hear about matches" && echo "ok  and the house style brings the usual line back" || fail "the usual line did not come back"
 if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 34 ]; then # older ones do not let anyone swipe it away
   adb shell input keyevent 3; sleep 2; adb shell cmd statusbar expand-notifications; sleep 3; find_ "Staying connected"; shot 3b-line
