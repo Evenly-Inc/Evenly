@@ -123,8 +123,12 @@ async function main () {
   const bot = async (id, i) => c.sign(await c.work({ k: 'p', rm: 'test-city', t: Finn.now(), pk: id.id, n: 'Bot' + i, age: 25, g: 'w', sk: 'a', want: 0, tags: [1, 2, 3], job: '', q: 'Hey you?', bio: '', ph: [], rd: 7 }, R.BITS.p), id)
   const card = (id, fr) => c.sign({ k: 'f', rm: '*', t: Finn.now(), pk: id.id, keys: id.keys, by: id.by, n: 'Bot', fr }, id); const isBot = p => String(p.n).startsWith('Bot')
   for (let i = 0; i < 40; i++) { Gus.put(card(farm[i], [Gus.me.id, Finn.me.id].sort())); Gus.put(await bot(farm[i], i)) } await until('flood arrives', () => [...Dov.store.values()].filter(e => e.r.k === 'p' && isBot(e.r)).length > 30)
-  Gus.put(c.sign({ k: 'f', rm: '*', t: Gus.now() + 9, pk: Gus.me.id, keys: Gus.me.keys, by: Gus.me.by, n: 'Gus', fr: farm.slice(0, 35).map(x => x.id).sort() }, Gus.me)); await rest(1500)
-  assert(!Dov.state().people.some(isBot) && !Eli.state().people.some(isBot)); ok('forty fake accounts, even befriended by a member, stay invisible')
+  await rest(1500); assert(!Dov.state().people.some(isBot) && !Eli.state().people.some(isBot)); ok('forty fake accounts stay invisible, also when they say they are friends of a member')
+  // A member who says yes to them does link their circles. They then share one part of the attention, and are gone when that ends.
+  const befriend = (fr, t) => Gus.put(c.sign({ k: 'f', rm: '*', t: Gus.now() + t, pk: Gus.me.id, keys: Gus.me.keys, by: Gus.me.by, n: 'Gus', fr: [...(Gus.get('f:' + Gus.me.id)?.fr || []).filter(x => !farm.some(y => y.id === x)), ...fr].sort() }, Gus.me))
+  const own = farm.slice(0, 20).map(x => x.id); const says = farm.slice(20).map(x => x.id); befriend(farm.slice(0, 35).map(x => x.id), 9); await until('linked', () => own.every(x => Dov.linked(x)))
+  assert(!says.some(x => Dov.linked(x) || Eli.linked(x))); assert.strictEqual(new Set(own.map(x => Dov.branch(x))).size, 1); const parts = Dov.shares().s; assert(own.reduce((n, x) => n + parts.get(x), 0) <= parts.get(Gus.me.id)); ok('befriended by a member, those with a circle of their own are one branch with one part, and whoever lies about an invitation stays out')
+  befriend([], 20); await until('gone', () => [Dov, Eli].every(r => !farm.some(x => r.linked(x.id)))); assert(!Dov.state().people.some(isBot) && !Eli.state().people.some(isBot)); ok('they are gone when that friendship ends')
   for (let n = 0; n < 6; n++) { const id = c.identity(c.random(), Finn.me.id); if (n > 2) Finn.put(c.sign({ k: 'v', rm: '*', t: Finn.now(), pk: Finn.me.id, keys: Finn.me.keys, by: Finn.me.by, who: id.id, kh: id.kh, n }, Finn.me)); Finn.put(card(id, [Finn.me.id])); Finn.put(await bot(id, 'x' + n)) }
   await rest(1500); assert(!Dov.state().people.some(isBot)); ok('a member with a modified app cannot hand out extra invitations')
 
