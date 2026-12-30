@@ -115,6 +115,14 @@ reopen; notes | grep -q "So you hear what is new" || fail "the neutral line is g
 adb shell input keyevent 3; sleep 2; note; N=$(notes); echo "$N" | grep -q "Mia wrote to you" && fail "a name in a notification after opening again"; echo "$N" | grep -q "New message" || fail "no neutral notification after opening again"
 face_is .Neutral; [ "$(adb shell pidof $P)" = "$PID" ] || fail "changing the icon stopped the app"
 adb shell am start -W -n $P/.Neutral > /dev/null; sleep 5; find_ You; shot 3a-neutral-icon; echo "ok  the icon follows the neutral look, opens the app, and the app keeps running"
+# What an earlier trial build left behind: the screen is switched off, and no icon is on. Installing this build over it has to repair that.
+adb shell input keyevent 3; sleep 4; adb root; sleep 5; adb wait-for-device
+for C in .Neutral .Usual .MainActivity; do adb shell pm disable $P/$C; done; sleep 3
+G=$(face); [ -z "$G" ] || fail "the broken state was not made: $G"
+adb shell am start -n $P/.MainActivity 2>&1 | grep -qiE "error|does not exist" && echo "ok  the app can not be opened now, like on the broken phone" || fail "the app still opens, so this proves nothing"
+adb install -r -g -t android/app/build/outputs/apk/debug/app-debug.apk; face_is .Neutral
+adb shell am start -W -n $P/.Neutral > /dev/null; sleep 12; tap You; shot 3a-repaired; PID=$(adb shell pidof $P); echo "ok  installing over it brings the icon back, and the app opens with the same profile"
+adb unroot; sleep 5; adb wait-for-device
 echo "ok  with the neutral look, the line and the notifications do not say who or what, also after opening again"
 adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 6; reach "Neutral look*"; tap "Neutral look*"; sleep 3
 notes | grep -q "So you hear about matches" && echo "ok  and the house style brings the usual line back" || fail "the usual line did not come back"

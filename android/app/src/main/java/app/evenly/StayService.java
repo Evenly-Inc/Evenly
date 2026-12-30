@@ -97,6 +97,8 @@ public class StayService extends Service {
   // that changes, and that should not happen while someone is busy here. First the new one on, so there is always one.
   static void face(Context c) {
     boolean plain = plain(c);
+    // Only in this trial build: an earlier trial switched the screen itself off, and Android still remembers that.
+    c.getPackageManager().setComponentEnabledSetting(new ComponentName(c, MainActivity.class), PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP);
     face(c, plain ? ".Neutral" : ".Usual", true); face(c, plain ? ".Usual" : ".Neutral", false);
   }
   private static void face(Context c, String name, boolean on) {
