@@ -8,11 +8,13 @@ test('staying friends after a date that ended', async t => {
   await page.goto('http://evenly.test/#chats')
   const chat = (id, n, more) => ({ id, fr: 0, end: 0, stay: 0, un: 0, t: Date.now(), sure: 0, m: [{ s: 't', m: 'Hi', t: Date.now() }], p: { id, n, age: 30, job: '', tags: [], ph: [] }, ...more })
   const show = (...chats) => page.evaluate(state => window.fromCore({ ev: 'state', data: state }), { net: { peers: 1 }, me: { id: 'me', n: 'Test', age: 30, sk: 'a', ph: [], prefs: { steps: 4 } }, within: [], inbox: [], people: [], passed: [], blocked: [], sent: [], chats, circle: { knocks: [], intros: [], codes: [] } })
-  const sent = () => page.evaluate(() => window.sent.filter(m => m.cmd === 'wrap' || m.cmd === 'stay').map(m => [m.cmd, ...m.args])); const shot = async (n) => { if (process.env.SHOT) { await page.waitForTimeout(600); await page.screenshot({ path: process.env.SHOT + n + '.png' }) } }
+  const sent = () => page.evaluate(() => window.sent.filter(m => ['wrap', 'stay', 'endSoon', 'goOn'].includes(m.cmd)).map(m => [m.cmd, ...m.args])); const shot = async (n) => { if (process.env.SHOT) { await page.waitForTimeout(600); await page.screenshot({ path: process.env.SHOT + n + '.png' }) } }
   const dlg = page.locator('#dlg'); const open = async (id) => { await page.evaluate(() => { location.hash = 'chats' }); await page.locator('#c-' + id).click() }; const end = async (id) => { await open(id); await page.locator('[data-do="more"]').click(); await dlg.getByRole('button', { name: 'End this chat' }).click(); await dlg.getByText('Shall we move to the friendzone?').waitFor() }
 
   await show(chat('b', 'Ben')); await end('b'); await shot('1'); await dlg.getByRole('button', { name: 'Cancel' }).click(); assert.deepEqual(await sent(), [])
-  await end('b'); await dlg.getByRole('button', { name: 'Just end this chat' }).click(); assert.deepEqual(await sent(), [['wrap', 'b']])
+  await end('b'); await dlg.getByRole('button', { name: 'Just end this chat' }).click(); assert.deepEqual(await sent(), [['endSoon', 'b']])
+  await show(chat('b', 'Ben', { end: 1, undo: 1, stay: 1 })); await open('b'); await shot('6'); assert.equal(await page.locator('#cf').count(), 0); await page.getByRole('button', { name: 'Undo' }).click(); assert.deepEqual((await sent()).slice(1), [['goOn', 'b']])
+  await show(chat('b', 'Ben', { end: 1, stay: 1 })); assert.equal(await page.getByRole('button', { name: 'Undo' }).count(), 0); await page.evaluate(() => { window.sent = window.sent.filter(m => m.cmd !== 'goOn') }); await show(chat('b', 'Ben'))
   await end('b'); await dlg.getByRole('button', { name: 'End, and stay friends if Ben wants to' }).click(); assert.deepEqual((await sent()).slice(1), [['wrap', 'b'], ['stay', 'b']])
 
   // While the chat goes on, under More.

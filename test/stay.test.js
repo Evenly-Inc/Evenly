@@ -73,6 +73,24 @@ async function main () {
     y._restarted({ pk: X, ck: c.hex(c.random(32)), t: now + 1 }); assert(!y.S.friends[X] && !y.S.chats[X].stay && !y.S.chats[X].stayed); assert(!Object.values(y.S.chats[X].box).some(o => o.body.k === 'stay')); assert.strictEqual(row(y, x).stay, 1)
     const d = fs.mkdtempSync(path.join(os.tmpdir(), 'stay-')); dirs.push(d); await send(x, () => x.stay(Y, false)); await send(x, () => x.stay(Y)); x.save(true); Backup.restore(d, Backup.make(x, 'a long password'), 'a long password', now + 1000); const z = make(d).S.chats[Y]; assert(!z.stay && !Object.values(z.box).some(o => o.body.k === 'stay')); ok('after a backup was put back, both choose again')
   }
+
+  // Ending a chat can be undone for a minute. The other phone hears of it after that.
+  {
+    const [x, y] = await pair(); const X = x.me.id; const Y = y.me.id; const quiet = (r) => assert.strictEqual(r.sent.filter(m => m.a === 'mail').length, 0); x.fast = 1; const same = JSON.stringify(row(y, x))
+    x.sent = []; x.endSoon(Y); quiet(x); let w = row(x, y); assert(w.end && w.undo && w.m.at(-1).m === 'You ended this chat.'); assert.strictEqual(JSON.stringify(row(y, x)), same)
+    delete x.note; x.emit = (e, d) => { if (e === 'note') x.notes.push(d.kind) }; const n = x.notes.length; await pass(y, x, () => y.say(X, 'One more thing')); assert.strictEqual(x.notes.length, n); assert.strictEqual(row(x, y).un, 1)
+    now += 50e3; x._ends(); x.goOn(Y); w = row(x, y); assert(!w.end && !w.undo); assert.deepStrictEqual(w.m.map(m => m.m), ['Tea?', 'One more thing']); now += 60e3; x.sent = []; x._ends(); quiet(x); assert(!x.S.chats[Y].end); ok('ending a chat can be undone for a minute: they never knew, and what they wrote meanwhile is there')
+    await pass(x, y, () => x.say(Y, 'Here I am')); assert.strictEqual(row(y, x).m.at(-1).m, 'Here I am')
+    x.endSoon(Y); now += 50e3; x._ends(); assert(!x.S.chats[Y].end); await pass(x, y, async () => { now += 11e3; await Promise.all(x._ends()) }); assert(x.S.chats[Y].end && y.S.chats[X].end && !row(x, y).undo); assert.strictEqual(row(x, y).m.filter(m => m.m === 'You ended this chat.').length, 1); assert.match(row(y, x).m.at(-1).m, / ended this chat/); x.goOn(Y); assert(x.S.chats[Y].end); ok('after a minute it has ended for both')
+  }
+  {
+    const [x, y] = await pair(); const X = x.me.id; const Y = y.me.id; x.endSoon(Y); x.save(true); const z = make(x.dir); assert(z.S.chats[Y].ends); await pass(x, y, () => x.suspend()); assert(x.S.chats[Y].end && y.S.chats[X].end); ok('it ends at once when the app goes to sleep, so nobody waits for that')
+  }
+  {
+    const [x, y] = await pair(); const X = x.me.id; const Y = y.me.id; x.endSoon(Y); await pass(x, y, () => x.stay(Y)); assert(x.S.chats[Y].end && y.S.chats[X].end && y.S.chats[X].stayed); await pass(y, x, () => y.stay(X)); await letters(x, y); assert(row(x, y).fr && !row(x, y).end); ok('choosing to stay friends in that minute ends it first')
+    const [u, v] = await pair(); const U = u.me.id; const V = v.me.id; u.endSoon(V); await pass(u, v, () => u.block(V)); assert(v.S.chats[U].end); u.endSoon(V); u.goOn(V); assert(u.S.chats[V].end); ok('and so does blocking')
+    const [p, q] = await pair(); p.endSoon(q.me.id); p.S.chats[q.me.id].fr = 1; now += 61e3; p._ends(); assert(!p.S.chats[q.me.id].end && !row(p, q).end); ok('someone who became a friend in that minute stays one')
+  }
   for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); console.log('stay: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })

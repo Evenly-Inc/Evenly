@@ -14,6 +14,7 @@ const { search } = require('./chat-search')
 const { DAY, PHOTOS, FRIENDS, nightOf } = R
 const WINDOW = 30  // cards handed to the screen at a time, more follow while you swipe
 const UNDO = 30e3 // how long passing someone who answered can be undone
+const END = 60e3 // and how long ending a chat can
 const PAGE = 200   // chat messages handed to the screen at a time
 const MEETS = 16 // friends and matches I actively look for, the most recent first
 const NEAR = 8   // friends whose friends I also look for
@@ -193,7 +194,8 @@ class Room {
     this._soon = this.later(soft ? 1500 : 150, () => { this._soon = null; this._soonHard = false; const s = this.state(); const j = JSON.stringify(s); if (j === this._shownState) return; this._shownState = j; this.emit('state', s) })
   }
 
-  note (kind, who, extra) { this.emit('note', { kind, who, name: this.name(who), ...extra }) }
+  note (kind, who, extra) { if (this.S?.chats?.[who]?.ends && ['message', 'photo', 'reacted'].includes(kind)) return // I just ended this chat, see endSoon
+    this.emit('note', { kind, who, name: this.name(who), ...extra }) }
   name (id) { return (this.get('p:' + id) || this.get('f:' + id))?.n || this.S?.friends?.[id]?.n || this.S?.adds?.find(a => a.to === id)?.name || this.S?.chats[id]?.p?.n || 'Someone' }
   get (key) { return this.store.get(key)?.r }
   of (kind) { let s = this.kinds.get(kind); if (!s) this.kinds.set(kind, s = new Set()); return s }
@@ -270,8 +272,13 @@ class Room {
 
   // Going to sleep takes a while and the phone may freeze us halfway. Sleep and wake therefore
   // run strictly one after the other, and the last request always wins.
-  suspend () { if (this._erasing) return this._erasing; this.saveRoom(); this._try(() => this.save(true)); return this._power(true) }
-  async resume () { await this._power(false); if (!this.closed) this._tick() }
+  suspend () {
+    if (this._erasing) return this._erasing
+    const nap = this._nap = {}; const ends = this.me ? this._ends(true) : [] // a chat I ended really ends now, or they would wait until I open the app again
+    this.saveRoom(); this._try(() => this.save(true)); if (!ends.length) return this._power(true)
+    return Promise.race([Promise.all(ends).then(() => new Promise(resolve => setTimeout(resolve, 300))), new Promise(resolve => setTimeout(resolve, 3000))]).then(() => this._nap === nap && !this.closed ? this._power(true) : undefined)
+  }
+  async resume () { this._nap = null; await this._power(false); if (!this.closed) this._tick() }
   _power (asleep) {
     this.asleep = asleep
     if (!this._switching) {
@@ -409,7 +416,7 @@ class Room {
   _tick () {
     const now = this.now(); this._timeSet()
     if (this.me) this._redo()
-    if (this.me) this._settle()
+    if (this.me) { this._settle(); this._ends() }
     con: for (const con of this.conns) { con.budget = Math.min(12000, con.budget + 1500); con.pics = Math.max(0, con.pics - 20); if (con.budget < 0) continue con }
     for (const [key, { r }] of this.store) if (r.t < now - R.TTL[r.k]) this._drop(key)
     this.sync.tidy()
@@ -1320,12 +1327,24 @@ class Room {
   _newer (who) { const ch = this.S.chats[who]; delete ch.rn; for (const x of ch.m) if (x.nr) { x.nr = 1; delete this._saved[who] } } // something came after the reactions, so the list shows that
   wrap (who) { const ch = this.S.chats[who]; if (!ch || ch.end) return; this._unstay(who); this.stay(who, false); if (this.S.friends[who]) return this.unfriend(who); ch.end = 1; ch.m.push({ s: 'n', m: 'You ended this chat.' }); this.publishSheet(); this.changed(); this.save(); for (const w in this.S.glances) this._checkGlance(w); return this._mailOut(who, { k: 'end' }) }
 
+  // The end of a chat with a date waits for a minute, so a slip of the finger can be undone and they never knew. For me it looks
+  // ended at once. Underneath it goes on, so nothing they send in that minute is lost.
+  endSoon (who) { const ch = this._talking(who); if (!ch || ch.fr || ch.ends) return; ch.ends = this.now(); this.later(END, () => this._ends()); this.save(); this.changed() }
+  _soonOver (ch) { return ch.ends && !ch.fr && !ch.end ? 1 : 0 }
+  goOn (who) { const ch = this.S.chats[who]; if (!ch?.ends) return; delete ch.ends; this.save(); this.changed() }
+  _ends (now) {
+    const out = []; const t = this.now()
+    for (const [who, ch] of Object.entries(this.S.chats)) if (ch.ends && (now || ch.ends > t || ch.ends <= t - END / this.fast)) { delete ch.ends; this.save(); if (!ch.end && !ch.fr) out.push(this.wrap(who)) }
+    return out
+  }
+
   /* From date to friend, while the chat goes on or after it ended, when both choose it. Each choice goes to the other phone in
      that chat, and that phone keeps it to itself until its own person chose the same. An older version leaves it out. */
   // A chat that had ended before a backup was made counts from an earlier moment, and what I send there would not arrive.
   _mayStay (who) { const ch = this.S.chats[who]; return !!ch && !ch.fr && !this.S.friends[who] && !this.S.blocked.includes(who) && !(ch.end && this.S.restored > (ch.re || ch.t)) }
   stay (who, on = true) {
     const ch = this.S.chats[who]; if (!this._mayStay(who) || !!ch.stay === !!on) return
+    if (ch.ends) { delete ch.ends; this.wrap(who) } // staying friends comes after the end, also on their phone
     if (on) ch.stay = 1; else delete ch.stay
     const out = this._mailOut(who, { k: 'stay', on: on ? 1 : 0 }); this._stayed(who); this.changed(); return out
   }
@@ -1637,7 +1656,7 @@ class Room {
       night: nightOf(this.now()), blocked: this.S.blocked.map(id => ({ id, n: this.S.names?.[id] || this.name(id), warned: this.S.warn[id] ? 1 : 0 })), people: P.tonight, eligible: P.eligible, within: P.within, others: [...this.of('p')].filter(k => k.slice(2) !== this.me.id && this.linked(k.slice(2))).length, mates: Object.keys(this.S.friends).filter(id => this.get('p:' + id) && this.linked(id)).length, circle: this.circleState(),
       inbox: this._waits().map(h => ({ ...h, p: card(h.a), card: P.tonight.some(p => p.id === h.a) })), // card: their card really comes
       sent: Object.keys(this.S.sent).map(id => ({ id, p: this.S.sent[id].p })),
-      chats: Object.entries(this.S.chats).map(([id, x]) => ({ id, p: card(id), more: Math.max(0, x.m.length - (this._pages?.[id] || PAGE)), m: x.m.slice(-(this._pages?.[id] || PAGE)).map(m => (m.i !== undefined && x.box[m.i]) || m.w ? { ...m, wait: 1 } : m), un: x.un, rn: x.rn, end: x.end, fr: x.fr, stay: this._mayStay(id) ? (x.stay ? 2 : 1) : 0, sure: this.S.friends[id]?.sure || x.sure ? 1 : 0, via: this.S.friends[id]?.via && this.name(this.S.friends[id].via), mut: x.fr && !x.end ? this.knownBy(id) : 0, gap: x.gap && !x.end && this.now() - x.gap > GAP ? 1 : 0, live: !!this.direct(id), t: x.m.at(-1)?.t || x.t })).sort((a, b) => b.t - a.t),
+      chats: Object.entries(this.S.chats).map(([id, x]) => ({ id, p: card(id), more: Math.max(0, x.m.length - (this._pages?.[id] || PAGE)), m: x.m.slice(-(this._pages?.[id] || PAGE)).map(m => (m.i !== undefined && x.box[m.i]) || m.w ? { ...m, wait: 1 } : m).concat(this._soonOver(x) ? [{ s: 'n', m: 'You ended this chat.' }] : []), un: x.un, rn: x.rn, end: x.end || this._soonOver(x), undo: this._soonOver(x), fr: x.fr, stay: this._mayStay(id) ? (x.stay ? 2 : 1) : 0, sure: this.S.friends[id]?.sure || x.sure ? 1 : 0, via: this.S.friends[id]?.via && this.name(this.S.friends[id].via), mut: x.fr && !x.end ? this.knownBy(id) : 0, gap: x.gap && !x.end && this.now() - x.gap > GAP ? 1 : 0, live: !!this.direct(id), t: x.m.at(-1)?.t || x.t })).sort((a, b) => b.t - a.t),
       facts: { ...f, w: this._waits().length, o: this.openChats(), st: this.startedWeek() }, looks: this.S.looks.filter(x => x[0] > this.now() - 7 * DAY).length, ranks: this.ranks()
     }
   }
