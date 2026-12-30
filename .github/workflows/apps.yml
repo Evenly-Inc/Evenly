@@ -22,6 +22,7 @@ jobs:
     environment: ${{ github.ref == 'refs/heads/main' && 'release' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 } # to count the commits
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -34,6 +35,14 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: npm ci
+      - name: Which build this is
+        # The number of commits on main that are in it. People see it in the app, under You.
+        # A build of a branch also says that it is a trial, of which pull request, and from which commit.
+        env: { PR: "${{ github.event.pull_request.number }}", HEAD: "${{ github.event.pull_request.head.sha || github.sha }}" }
+        run: |
+          BUILD=$(git rev-list --count "$(git merge-base HEAD origin/main)")
+          [ "$GITHUB_REF" = refs/heads/main ] || BUILD="$BUILD, trial ${PR:+$PR }${HEAD:0:7}"
+          echo "EVENLY_BUILD=$BUILD" >> "$GITHUB_ENV"; echo "::notice::Build $BUILD"
       - run: |
           # The permanent key if there is one, else the development key. Without either, every build gets another key.
           if [ -n "$KEY" ]; then echo "$KEY" | base64 -d > /tmp/key.jks; export EVENLY_KEYSTORE=/tmp/key.jks; echo "::notice::Signed with the permanent key"
