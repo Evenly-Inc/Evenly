@@ -136,7 +136,7 @@ public class MainActivity extends Activity {
   }
   @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) { core.send("{\"id\":0,\"cmd\":\"state\"}"); }
   @Override protected void onStart() { super.onStart(); core.visible(true); StayService.seen(this); StayService.again(this); }
-  @Override protected void onStop() { super.onStop(); core.visible(false); }
+  @Override protected void onStop() { super.onStop(); core.visible(false); StayService.face(this); }
   @Override protected void onDestroy() { core.screen(null); frame.removeAllViews(); web.destroy(); super.onDestroy(); }
 
   private final class Bridge {
