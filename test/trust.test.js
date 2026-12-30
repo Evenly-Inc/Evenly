@@ -31,4 +31,12 @@ assert.deepStrictEqual(told.slice(0, 2), ['p19', 'p18']); assert.strictEqual(tol
 const D = C.distances('a11', new Map([['a11', new Set(['c'])], ['c', new Set(['a11'])], ['b', new Set(['a11'])]]))
 assert.deepStrictEqual([D.get('a1'), D.get('c'), D.get('root'), D.get('b')], [1, 1, 2, 3]); ok('a friendship shortens the way, but only when both agree')
 assert(!C.distances('a', new Map([['a', new Set(['fake'])], ['fake', new Set(['a'])]])).has('nobody')); ok('distances never reach people without any link')
+// b becomes friends with the start of a circle of 1,000 fakes.
+{
+  const names = [...Array(1000)].map((_, i) => 'x' + i); const G = new T.Circle([v('root', 'a', '', 0, 1), v('root', 'b', '', 1, 1), v('a', 'a1', 'root', 0, 5), ...names.map((x, i) => v('bad', x, '', i, 1 + 90 * i))])
+  const cards = new Map([['b', new Set(['bad'])], ['bad', new Set(['b'])]]); const d = G.distances('a', cards); const got = names.filter(x => d.has(x)); assert(got.length > 900); assert.strictEqual(d.get('x0'), 4)
+  assert.deepStrictEqual(G.way('x0', cards, d), ['x0', 'bad', 'b', 'root', 'a']); const { s } = G.shares('a', cards, d); const chance = T.chance([...s.values()])
+  assert(got.reduce((n, x) => n + s.get(x), 0) <= s.get('b')); assert(chance(s.get('x0')) < 0.1 && chance(s.get('a1')) === 1); ok('a whole circle of fakes behind one friendship shares one small part of the attention')
+  assert(!G.distances('a', new Map()).has('x0')); ok('and is out of reach when that friendship ends')
+}
 console.log('trust: all passed')

@@ -498,6 +498,7 @@ class Room {
     const end = Date.now() + ms; const l = this.chainOf(id); if (!l) return false
     const keys = ['f:' + id, 'p:' + id]; if (this.store.has('s:' + id)) keys.push('s:' + id)
     const top = this.chainOf(this.me.id) || []; for (const x of l) { if (top.includes(x)) break; const v = this.circle().g.cert(x); if (v) keys.push(R.keyOf(v)) }
+    if (this.me && !this._home(id) && this.dist().has(id)) for (const x of this._way(id)) keys.push('f:' + x) // the friendships that link our circles
     for (const k of keys) { if (this.store.get(k)?.deep) continue; if (Date.now() > end) return null; if (!this._deep(k)) return false }
     return true
   }
@@ -518,7 +519,11 @@ class Room {
   }
 
   inside () { return !!this.chainOf(this.me.id) }
-  linked (id) { const a = this.chainOf(this.me.id); const b = this.chainOf(id); return !!a && !!b && a[a.length - 1] === b[b.length - 1] }
+  // Can we reach each other? Everyone needs their own chain of invitations. Then we are in the same circle, or friendships link our
+  // circles. When the last friendship between them ends, they are apart again.
+  linked (id) { return !!this.chainOf(id) && (this._home(id) || (this.inside() && this.dist().has(id))) }
+  _home (id) { const a = this.chainOf(this.me.id); const b = this.chainOf(id); return !!a && !!b && a[a.length - 1] === b[b.length - 1] }
+  _way (id) { const C = this.circle(); return C.g.way(id, this._cards(C), this.dist()) }
   keysFor (id) { return this.get('f:' + id)?.keys }
   // Handshakes between me and everyone else. Worked out again whenever a friendship or an invitation is added or ends.
   dist () { const C = this.circle(); if (!C.dist) C.dist = C.g.distances(this.me.id, this._cards(C)); return C.dist }
@@ -528,7 +533,11 @@ class Room {
   steps (id) { return this.dist().get(id) ?? Infinity }
 
   // The branch someone hangs under, seen from me. Used so that one branch cannot fill my day.
-  branch (id) { const a = this.chainOf(this.me.id); const b = this.chainOf(id); const i = b.findIndex(x => a.includes(x)); return b[Math.max(0, i - 1)] }
+  // Everyone in another circle hangs under the friendship that links it to mine.
+  branch (id) {
+    if (!this._home(id)) { const w = this._way(id); const i = w.findIndex(x => this._home(x)); if (i < 0) return id; if (w[i] === this.me.id) return w[i - 1]; id = w[i] }
+    const a = this.chainOf(this.me.id); const b = this.chainOf(id); const i = b.findIndex(x => a.includes(x)); return b[Math.max(0, i - 1)]
+  }
   alone () { return !this.S.by && !this.S.invites.some(i => i.v) }
   neighbours () { return Object.keys(this.S.friends).filter(x => !this.S.blocked.includes(x)) }
 
