@@ -18,6 +18,7 @@ async function main () {
   await set(Anna, 1); await until('Max heard', () => flag(Max, Anna)); assert(!see(Anna, Max) && !see(Max, Anna)); assert.strictEqual(Anna.state().within[0], 0); assert(!texts(Max, Anna).some(m => m === undefined)); ok('one of the two is not enough, and nobody is told')
   assert(!JSON.stringify([...Anna.store.values()].filter(e => e.r.pk === Anna.me.id).map(e => e.r)).includes('near')); ok('the choice is not on the card that everyone can read')
   await set(Max, 1); await until('both', () => see(Anna, Max) && see(Max, Anna)); assert.strictEqual(see(Anna, Max).steps, 1); assert.strictEqual(Anna.state().within[0], 1); ok('two friends who both want it get each other’s card')
+  Anna.steps = () => 4; await set(Anna, 1, 2); assert.strictEqual(see(Anna, Max).steps, 1); delete Anna.steps; await set(Anna, 1); ok('a friend is close by, also when their own list of friends is not here yet')
   await set(Max, 2); assert(!see(Max, Anna)); await until('gone', () => !see(Anna, Max)); ok('it stops for both when one of them changes it')
 
   await set(Anna, 3); assert(!see(Anna, Gus)); assert.strictEqual(Anna.S.prefs.near, 3); await set(Anna, 2, 2); assert(see(Anna, Gus)); await set(Anna, 5, 3); assert.deepStrictEqual([Anna.S.prefs.near, Anna.S.prefs.steps], [3, 3]); await Anna.setPrefs({ min: 18, max: 99, steps: 6 }); assert.strictEqual(Anna.S.prefs.near, 3); ok('who is closer than you want stays away, and an older screen changes nothing about it')
