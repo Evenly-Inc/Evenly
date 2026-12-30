@@ -86,3 +86,14 @@ test('“Not today” puts a card away, and undo brings it back', async t => {
   // The app can stay open until tomorrow. Then the card comes by again by itself.
   await page.getByRole('button', { name: 'Not today' }).click(); await page.waitForFunction(() => document.querySelector('#card h2').innerText.startsWith('Sanne')); await now(state([b], [])); await now(state([b, a], [])); await page.locator('[data-do=pass]').click(); await page.waitForFunction(() => document.querySelector('#card h2').innerText.startsWith('Mila')); assert.deepEqual(errors, [])
 })
+
+test('the question is on the first screen of the card, right above the button to answer it', async t => {
+  const long = 'If we could leave tomorrow morning with one small bag and no plan at all, where would you take me first, and why there??'
+  for (const [q, width, height] of [['Sea or mountains?', 390, 780], [long, 360, 640]]) {
+    const { page, errors } = await open(t, 'find', state([person({ q, job: 'Teacher' })], []))
+    await page.setViewportSize({ width, height })
+    const ask = page.getByText(q); await ask.waitFor()
+    const box = await ask.boundingBox(); const button = await page.getByRole('button', { name: 'Answer', exact: true }).boundingBox(); const name = await page.getByRole('heading', { name: 'Mila, 31' }).boundingBox()
+    assert.ok(name.y > 0 && box.y > name.y && box.y + box.height <= button.y, 'the question is between the name and the button'); assert.deepEqual(errors, [])
+  }
+})
