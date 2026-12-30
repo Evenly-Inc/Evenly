@@ -85,7 +85,17 @@ reopen() { adb shell input keyevent 3; sleep 4; adb shell am start -W -n $P/.Mai
 T1=$(line); [ -n "$T1" ] || fail "no line that says you are connected"; reopen; T2=$(line); [ "$T1" = "$T2" ] && echo "ok  opening the app leaves the line alone" || fail "opening the app puts the line up again: $T1, then $T2"
 
 # The neutral look, chosen on the real screen: what the phone shows outside the app does not say who or what.
-reach() { for _ in $(seq 1 12); do F=$(look "$1"); Y=$(echo "$F" | cut -d' ' -f2); [ -n "$F" ] && [ "$Y" -gt $((H / 8)) ] && [ "$Y" -lt $((H * 80 / 100)) ] && return; adb shell input swipe 500 $((H * 70 / 100)) 500 $((H * 40 / 100)) 400; sleep 2; done; seen; fail "not reached: $1"; }
+# Scrolls until it is in the middle part of the screen. One swipe goes further on one phone than on another, so also back when it went too far.
+reach() {
+  for _ in $(seq 1 12); do
+    F=$(look "$1"); Y=$(echo "$F" | cut -d' ' -f2)
+    if [ -n "$F" ] && [ "$Y" -le $((H / 8)) ]; then adb shell input swipe 500 $((H * 40 / 100)) 500 $((H * 60 / 100)) 1000
+    elif [ -n "$F" ] && [ "$Y" -lt $((H * 80 / 100)) ]; then return
+    else adb shell input swipe 500 $((H * 70 / 100)) 500 $((H * 40 / 100)) 400; fi
+    sleep 2
+  done
+  seen; echo "FAILED  not reached: $1"; exit 1
+}
 notes() { adb shell dumpsys notification --noredact | tr -d '\r'; }
 note() { adb shell "am broadcast -n $P/.TestReceiver --es notice 'Mia wrote to you'" > /dev/null; sleep 3; } # one string, or the phone cuts it at the spaces
 note; notes | grep -q "Mia wrote to you" || fail "the test notification is not there"
