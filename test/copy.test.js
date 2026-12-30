@@ -48,6 +48,13 @@ async function main () {
   const Jan = await join('Jan', 'm', 'w'); const J = Jan.me.id; const sees = (id) => Anna.state().people.some(p => p.id === id); await until('Anna sees Jan', () => sees(J)); Anna.skip(J); assert(!sees(J)); const list = () => Anna.state().passed.map(p => p.id); assert(list().includes(J))
   Anna.S.skipped[J] -= 40 * 864e5; assert(!Anna.people().tonight.some(p => p.id === J), 'came back by itself')
   assert(Jan.state().people.some(p => p.id === A)); Anna.unskip(J); assert(sees(J)); assert(!list().includes(J)); ok('someone you passed stays away until you choose to see them again, and never hears of it')
+
+  /* not today: away until the next day's cards, and back at once with an answer */
+  const day = (h) => { const t = (R.nightOf(Date.now()) + 1.5) * R.DAY + h * 36e5; Anna.now = () => t }; const real = Anna.now; const waits = () => Object.values(Jan.S.inbox).length
+  day(5); Anna.hide(J); assert(!sees(J) && !list().includes(J)); day(23); assert(!sees(J)); day(24.1); assert(sees(J)); day(23.9); Anna.hide(J); day(24.1); assert(!sees(J)); day(35.8); assert(!sees(J)); day(36); assert(sees(J)); ok('“Not today” brings a card back with the cards of the next day, and never within 12 hours')
+  day(30); Anna.hide(J); day(1); assert(sees(J)); day(5); Anna.hide(J); Anna.unhide(J); assert(sees(J)); ok('it can be undone, and a clock that was wrong keeps nobody away')
+  Anna.now = real; assert.strictEqual(waits(), 0); assert(Jan.state().people.some(p => p.id === A)); Anna.hide(J); Jan.hello(A, 'Tea it is'); await until('the answer', () => sees(J)?.valueOf() && Anna.state().people.find(p => p.id === J).ans === 'Tea it is'); ok('an answer to my question brings the card back')
+  Anna.hide(J); assert(!sees(J)); const letter = Object.values(Anna.S.inbox).find(h => h.a === J); assert(!letter.no && Jan.S.sent[A]); ok('put away again, their answer keeps waiting, and they hear nothing of it')
   for (const r of all) await r.close(); await net.destroy(); console.log('copy: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })

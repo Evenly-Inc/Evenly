@@ -154,7 +154,7 @@ What is in `S`:
 | Chats | `chats` |
 | First messages | `sent`, `inbox`, `closes` (how they ended), `started`, `passed`, `no` |
 | Likes and looks | `glances` (mine), `liked` (theirs), `looked` (mine), `looks` (theirs) |
-| Put aside | `skipped`, `hidden` (today), `day`, `blocked`, `names` (of the blocked) |
+| Put aside | `skipped`, `hidden` (not today), `day`, `blocked`, `names` (of the blocked) |
 | Warnings | `warn` (mine), `heard`, `told` |
 | Letters between friends | `nk`, `nt` |
 | After a backup | `restored`, `read`, `answered`, `answeredAt`, `mine`, `mineT`, `lost`, `lostNo`, `found` |

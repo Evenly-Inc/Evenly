@@ -944,7 +944,8 @@ class Room {
 
   newDay () { // whoever I hid for today comes back
     const night = nightOf(this.now()); if (this.S.day === night) return
-    this.S.day = night; this.S.hidden = {}; this.save()
+    this.S.day = night; for (const w in this.S.hidden) if (!this._away(w)) delete this.S.hidden[w]
+    this.save()
   }
 
   startedWeek () { const w = this.now() - 7 * DAY; this.S.started = this.S.started.filter(t => t > w); return Math.min(this.S.started.length, 1e4) }
@@ -1430,8 +1431,11 @@ class Room {
   // Only the already-retained history of the requested chat is searched.
   searchMessages (who, query, before, limit) { return search(this.S, who, query, before, limit) }
   more (who) { this._pages = this._pages || {}; this._pages[who] = (this._pages[who] || PAGE) + PAGE; this.changed() } // older messages
-  hide (who) { this.S.hidden[who] = 1; this.save(); this.changed() }
+  // Not today: the card is away until the cards of the next day, and at least 12 hours. Nobody else hears of it. If they answer my
+  // question after this, the card comes back with it: that is something new.
+  hide (who) { const now = this.now(); this.S.hidden[who] = { to: Math.max((nightOf(now) + 1.5) * DAY, now + DAY / 2), a: this._waits().find(h => h.a === who)?.id }; this.save(); this.changed() }
   unhide (who) { delete this.S.hidden[who]; this.save(); this.changed() }
+  _away (who, ans) { const h = this.S.hidden[who]; const left = h?.to - this.now(); return left > 0 && left <= DAY && (!ans || ans.id === h.a) } // more than a day left: the clock was wrong
   // Their name is kept with it, because their profile disappears from this phone after a while.
   // What was still open with them ends too: an answer that comes later opens no chat.
   _shut (who) {
@@ -1535,7 +1539,7 @@ class Room {
     if (this._draws?.n !== night) this._draws = { n: night, m: new Map() }
     for (const k of this.of('p')) {
       const r = this.get(k); if (r.pk === this.me.id) continue
-      if (!this.shown(r.pk) || this.S.hidden[r.pk] || this.S.sent[r.pk] || this.S.glances[r.pk] || ((this.S.chats[r.pk] || this.S.friends[r.pk]) && !this._friendCard(r.pk))) continue
+      if (!this.shown(r.pk) || this._away(r.pk, wrote.get(r.pk)) || this.S.sent[r.pk] || this.S.glances[r.pk] || ((this.S.chats[r.pk] || this.S.friends[r.pk]) && !this._friendCard(r.pk))) continue
       const ans = wrote.get(r.pk); if (!ans && (this.S.skipped?.[r.pk] || (this.S.passed[r.pk] || 0) > this.now() - 14 * DAY)) continue // an answer is something new, so it brings a card you passed back once
       // someone who answered you is shown, also outside the ages and the distance you chose: you decide on the card
       if (!wants(me.sk, r.g) || !wants(r.sk, me.g) || (!ans && (r.age < this.S.prefs.min || r.age > this.S.prefs.max))) continue
