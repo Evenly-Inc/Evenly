@@ -1530,7 +1530,8 @@ class Room {
       const ans = wrote.get(r.pk); if (!ans && (this.S.skipped?.[r.pk] || (this.S.passed[r.pk] || 0) > this.now() - 14 * DAY)) continue // an answer is something new, so it brings a card you passed back once
       // someone who answered you is shown, also outside the ages and the distance you chose: you decide on the card
       if (!wants(me.sk, r.g) || !wants(r.sk, me.g) || (!ans && (r.age < this.S.prefs.min || r.age > this.S.prefs.max))) continue
-      const steps = this.steps(r.pk); if (!ans && steps > r.rd && r.rd < 7) continue // they are looking closer to home
+      const steps = this._friendCard(r.pk) ? 1 : this.steps(r.pk) // a friend is a friend, also while their card with friends is still on its way
+      if (!ans && steps > r.rd && r.rd < 7) continue // they are looking closer to home
       for (let i = Math.min(steps, 7); i <= 7; i++) within[i - 1]++
       if (!ans && ((steps > far && far < 7) || Math.min(steps, 7) < near)) continue
       const f = this.facts(r.pk); const both = r.tags.filter(t => me.tags.includes(t)).length
