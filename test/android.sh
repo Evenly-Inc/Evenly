@@ -91,8 +91,9 @@ T1=$(line); [ -n "$T1" ] || fail "no line that says you are connected"; reopen; 
 reach() {
   for _ in $(seq 1 12); do
     F=$(look "$1"); Y=$(echo "$F" | cut -d' ' -f2)
-    if [ -n "$F" ] && [ "$Y" -le $((H / 8)) ]; then adb shell input swipe 500 $((H * 40 / 100)) 500 $((H * 60 / 100)) 1000
-    elif [ -n "$F" ] && [ "$Y" -lt $((H * 80 / 100)) ]; then return
+    # 0 is how a newer phone says "not on the screen yet". Android 10 gives the upper edge for what is above it.
+    if [ -n "$F" ] && [ "$Y" -gt 0 ] && [ "$Y" -le $((H / 8)) ]; then adb shell input swipe 500 $((H * 40 / 100)) 500 $((H * 60 / 100)) 1000
+    elif [ -n "$F" ] && [ "$Y" -gt 0 ] && [ "$Y" -lt $((H * 80 / 100)) ]; then return
     else adb shell input swipe 500 $((H * 70 / 100)) 500 $((H * 40 / 100)) 400; fi
     sleep 2
   done
