@@ -78,3 +78,11 @@ test('a friend keeps the short sheet, without the question from the cards', asyn
   const { errors, dlg } = await openCard(t, chatWith({}, { fr: 1 }))
   await dlg.getByRole('heading', { name: 'Mila, 31' }).waitFor(); assert.equal(await dlg.getByText('Sea or mountains?').count(), 0); assert.deepEqual(errors, [])
 })
+
+test('“Not today” puts a card away, and undo brings it back', async t => {
+  const a = person(); const b = person({ id: 'bb'.repeat(32), n: 'Sanne' }); const { page, errors, sent } = await open(t, 'find', state([a, b], [])); const top = () => page.locator('#card h2').first().innerText(); const now = (s) => page.evaluate(s => window.fromCore({ ev: 'state', data: s }), s)
+  await page.getByRole('button', { name: 'Not today' }).click(); await page.waitForFunction(() => document.querySelector('#card h2').innerText.startsWith('Sanne')); assert.deepEqual((await sent('hide')).map(m => m.args), [[a.id]]); assert.equal((await sent('skip')).length, 0)
+  await now(state([b], [])); await page.locator('#undo').click(); await now(state([a, b], [])); assert.match(await top(), /^Mila/); assert.deepEqual((await sent('unhide')).map(m => m.args), [[a.id]])
+  // The app can stay open until tomorrow. Then the card comes by again by itself.
+  await page.getByRole('button', { name: 'Not today' }).click(); await page.waitForFunction(() => document.querySelector('#card h2').innerText.startsWith('Sanne')); await now(state([b], [])); await now(state([b, a], [])); await page.locator('[data-do=pass]').click(); await page.waitForFunction(() => document.querySelector('#card h2').innerText.startsWith('Mila')); assert.deepEqual(errors, [])
+})
