@@ -58,7 +58,7 @@ The core is JavaScript and runs in Bare, a small engine inside both apps, away f
 | network | Finding phones, lines in and out, `_message`, sleep and wake |
 | the time | Noticing a wrong clock, and making again what got a wrong date. `_tick`, every half minute |
 | shared storage | `put`: check a record, keep it, tell others, and react to it. `_drop` |
-| circles | Who came in through whom, distances, codes, knocks, introductions, comparing numbers |
+| circles | Who came in through whom, who can reach each other (`linked`: the same circle, or circles linked by friendships), distances, codes, knocks, introductions, comparing numbers |
 | friends | Friendships, the card with your friends, letters between friends, and whether friends may get each other's card (told in the chat, `see` and `said` in `friends`) |
 | after a backup | Finding out what happened since the backup was made |
 | bad experiences | Warnings, and passing them on to friends |

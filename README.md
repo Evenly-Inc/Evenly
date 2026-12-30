@@ -139,9 +139,9 @@ Records only exist while some phone holds them. Anyone can leave a spare compute
 - **App stores** ask for a named publisher, moderation and a contact for dating apps.
 - **Internet addresses are visible** to the phones you connect to.
 - **Chats have no forward secrecy.** Someone who copies the identity off a phone could read old captured messages.
-- **Fake identities** need a real person who invites them. Someone can also start a separate circle full of fakes, but it stays invisible to yours.
+- **Fake identities** need a real person who invites them. Someone can also start a circle of their own full of fakes. It stays invisible to yours until someone in your circle becomes friends with one of them. Then all of them together share the small part of the attention that comes through that one friendship, and they are gone again when it ends.
 - **Friendships can be looked up.** The app shows only the number of handshakes, but phones near someone store the links, so a modified app could list them.
-- **Circles cannot merge.** Someone who started alone can join another circle, two grown circles cannot become one.
+- **Circles are linked by friendships.** Two people from different circles who become friends bring the people around them within reach of each other. When the last friendship between the circles ends, they are apart again. Chats and friendships that people already have stay.
 - **Messages to someone offline** are carried by other phones. In a very busy area the space for that can run out, and then both phones have to be online at the same moment.
 - Self-reported numbers (chats started, open chats) can be falsified by a modified app, within fixed limits.
 - The cryptography uses libsodium but the protocol has not been independently reviewed.

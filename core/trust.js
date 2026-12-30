@@ -49,13 +49,17 @@ class Circle {
   }
 
   // Handshakes from one person to everyone else, over invitations and friendships.
-  // Friendships only shorten the way between people who were let in; they let nobody in.
+  // Friendships let nobody in, but they do link circles: a friend from another circle brings theirs within reach, for as long
+  // as the friendship lasts.
+  near (id, cards) { const f = cards.get(id); const l = [...(this.down.get(id) || [])]; if (this.up.has(id)) l.push(this.up.get(id)); if (f) for (const x of f) if (cards.get(x)?.has(id)) l.push(x); return l }
   distances (from, cards) {
-    const near = (id) => { const f = cards.get(id); const l = [...(this.down.get(id) || [])]; if (this.up.has(id)) l.push(this.up.get(id)); if (f) for (const x of f) if (cards.get(x)?.has(id)) l.push(x); return l }
     const d = new Map([[from, 0]]); let layer = [from]
-    while (layer.length) { const next = []; for (const id of layer) for (const x of near(id)) if (!d.has(x)) { d.set(x, d.get(id) + 1); next.push(x) } layer = next }
+    while (layer.length) { const next = []; for (const id of layer) for (const x of this.near(id, cards)) if (!d.has(x)) { d.set(x, d.get(id) + 1); next.push(x) } layer = next }
     return d
   }
+
+  // The shortest way from someone back to where the distances were counted from, both ends included.
+  way (id, cards, d) { const out = [id]; for (let n = d.get(id); n > 0; n--) { id = this.near(id, cards).find(x => d.get(x) === n - 1); out.push(id) } return out }
 
   // Which part of the attention everyone gets, seen from one person. Each passes on half of their part, divided equally over
   // the people one step further. So someone who lets in thousands of fakes divides one part over all of them, and the
