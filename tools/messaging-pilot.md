@@ -16,7 +16,7 @@ node tools/preview.js 2
 2. A selects **Create your profile** and **I don’t have one, start a new circle**.
    Create a fictional adult profile, choose **Not dating now**, and select a
    town from the list. **Amsterdam, NL** is one example.
-3. In **Friends**, A selects **Invite or add** and shares the copied invitation
+3. In **Friends**, A selects **Add a friend** and shares the copied invitation
    privately with B. B selects **Create your profile**, pastes the invitation
    at the first step and creates a different fictional adult profile in the
    same town. A checks that the expected name appears under the invitation
