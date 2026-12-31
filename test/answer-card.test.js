@@ -43,7 +43,7 @@ test('an answer is counted at Discover, where the card is, and Dates says so whi
   const p = person({ ans: 'We go bowling.', aid: 'h1' })
   const { page, errors } = await open(t, 'chats', state([p], [{ id: 'h1', a: p.id, m: 'We go bowling.', p, card: true }]))
   await page.getByText('Someone answered your question. Look at their card in Discover.').waitFor(); assert.equal(await page.locator('#db').textContent(), '1'); assert.equal(await page.locator('#badge').textContent(), '')
-  assert.equal(await page.getByText('We go bowling.').count(), 0); assert.equal(await page.getByRole('button', { name: 'Answer', exact: true }).count(), 0)
+  assert.equal(await page.getByText('We go bowling.').count(), 0); assert.equal(await page.getByRole('button', { name: 'Write your answer' }).count(), 0)
   await page.locator('#n-find').click(); await page.getByText('Mila answered your question').waitFor()
   assert.deepEqual(errors, [])
 })
@@ -87,14 +87,14 @@ test('“Not today” puts a card away, and undo brings it back', async t => {
   await page.getByRole('button', { name: 'Not today' }).click(); await page.waitForFunction(() => document.querySelector('#card h2').innerText.startsWith('Sanne')); await now(state([b], [])); await now(state([b, a], [])); await page.locator('[data-do=pass]').click(); await page.waitForFunction(() => document.querySelector('#card h2').innerText.startsWith('Mila')); assert.deepEqual(errors, [])
 })
 
-test('the question is on the first screen of the card, right above the button to answer it', async t => {
+test('the question is on the first screen of the card, right above the box to answer it', async t => {
   const long = 'If we could leave tomorrow morning with one small bag and no plan at all, where would you take me first, and why there??'
   for (const [q, width, height] of [['Sea or mountains?', 390, 780], [long, 360, 640]]) {
     const { page, errors } = await open(t, 'find', state([person({ q, job: 'Teacher' })], []))
     await page.setViewportSize({ width, height })
     const ask = page.getByText(q); await ask.waitFor()
-    const box = await ask.boundingBox(); const button = await page.getByRole('button', { name: 'Answer', exact: true }).boundingBox(); const name = await page.getByRole('heading', { name: 'Mila, 31' }).boundingBox()
-    assert.ok(name.y > 0 && box.y > name.y && box.y + box.height <= button.y, 'the question is between the name and the button'); assert.deepEqual(errors, [])
+    const box = await ask.boundingBox(); const button = await page.getByRole('button', { name: 'Write your answer' }).boundingBox(); const name = await page.getByRole('heading', { name: 'Mila, 31' }).boundingBox()
+    assert.ok(name.y > 0 && box.y > name.y && box.y + box.height <= button.y, 'the question is between the name and the box'); assert.deepEqual(errors, [])
   }
 })
 
@@ -116,4 +116,22 @@ test('an answer to your question is on the photo too: above their question, the 
 test('a plain like is never on a card, and neither is an answer without its text', async t => {
   const { page, errors } = await open(t, 'find', state([person({ aid: 'h1', at: 1 })], [])); await page.getByText('Sea or mountains?').waitFor()
   assert.equal(await page.locator('#card .got').count(), 0); assert.equal(await page.locator('#card .chips').count(), 1); assert.deepEqual(errors, [])
+})
+
+test('the box under the question opens the sheet, keeps what you started, and “Not today” stands between pass and like', async t => {
+  const p = person({ job: 'Teacher' }); const { page, errors, sent } = await open(t, 'find', state([p], []))
+  await page.getByRole('button', { name: 'Write your answer' }).click(); await page.locator('#hi').fill('Mountains, always'); await page.keyboard.press('Escape'); await page.getByRole('button', { name: 'Mountains, always' }).click()
+  assert.equal(await page.locator('#hi').inputValue(), 'Mountains, always'); await page.getByRole('button', { name: 'Send', exact: true }).click()
+  assert.deepEqual((await sent('hello')).map(m => m.args), [[p.id, 'Mountains, always']]); assert.deepEqual(errors, [])
+})
+
+test('pass, “Not today” and like stand next to each other, under the box, on a small phone too', async t => {
+  const { page, errors } = await open(t, 'find', state([person()], [])); await page.setViewportSize({ width: 320, height: 568 })
+  const at = n => page.getByRole('button', { name: n, exact: true }).boundingBox(); const [box, no, later, yes] = [await at('Write your answer'), await at('Pass'), await at('Not today'), await at('Like')]
+  assert.ok(box.y + box.height <= yes.y && no.x + no.width <= later.x && later.x + later.width <= yes.x && yes.x + yes.width <= 320, JSON.stringify({ box, no, later, yes })); assert.ok(later.height >= 44); assert.deepEqual(errors, [])
+})
+
+test('a friend’s card has no box: they only hear it when you like each other', async t => {
+  const { page, errors } = await open(t, 'find', state([person({ steps: 1 })], [])); await page.getByText('Sea or mountains?').waitFor()
+  assert.equal(await page.locator('#card .box').count(), 0); assert.deepEqual(errors, [])
 })
