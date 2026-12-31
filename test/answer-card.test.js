@@ -135,3 +135,27 @@ test('a friend’s card has no box: they only hear it when you like each other',
   const { page, errors } = await open(t, 'find', state([person({ steps: 1 })], [])); await page.getByText('Sea or mountains?').waitFor()
   assert.equal(await page.locator('#card .box').count(), 0); assert.deepEqual(errors, [])
 })
+
+test('a tap on the photo hides the text and the buttons, and another tap brings them back', async t => {
+  const a = person({ ph: ['ab'.repeat(32)] }); const b = person({ id: 'bb'.repeat(32), n: 'Sanne', ph: ['cd'.repeat(32)] })
+  const { page, errors, sent } = await open(t, 'find', state([a, b], [])); const seen = async () => { await page.waitForTimeout(250); return page.evaluate(() => ['#card .cap', '#acts'].map(q => getComputedStyle(document.querySelector(q)).opacity).join()) }
+  const tip = page.getByText('Tap the photo to see it'); await tip.waitFor(); assert.equal(await seen(), '1,1')
+  await page.mouse.click(195, 200); assert.equal(await seen(), '0,0'); assert.equal(await tip.count(), 0)
+  const like = await page.locator('[data-do=like]').boundingBox(); await page.mouse.click(like.x + 38, like.y + 38); assert.equal(await seen(), '1,1', 'a tap where a hidden button is only brings it back'); assert.deepEqual(await sent('glance'), [])
+  await page.mouse.click(195, 200); await page.evaluate(s => window.fromCore({ ev: 'state', data: s }), state([{ ...a, w: 3 }, b], [])); assert.equal(await seen(), '0,0', 'news from the core does not bring the text back')
+  await page.mouse.move(195, 200); await page.mouse.down(); await page.mouse.move(260, 200, { steps: 4 }); await page.mouse.move(340, 200, { steps: 4 }); await page.mouse.up()
+  await page.waitForFunction(() => document.querySelector('#card h2').innerText.startsWith('Sanne')); assert.equal((await sent('glance')).length, 1); assert.equal(await seen(), '1,1', 'the next card starts with its text'); assert.equal(await tip.count(), 0)
+  await page.mouse.click(195, 200); await page.locator('#card').evaluate(c => { c.scrollTop = 300 }); assert.equal(await seen(), '1,1', 'who scrolls on gets the buttons back'); assert.deepEqual(errors, [])
+})
+
+test('the photo alone also works with a keyboard, and a screen reader keeps everything', async t => {
+  const { page, errors } = await open(t, 'find', state([person({ ph: ['ab'.repeat(32)] })], [])); const peek = page.getByRole('button', { name: 'Show only the photo' })
+  await peek.focus(); await page.keyboard.press('Enter'); assert.equal(await peek.getAttribute('aria-pressed'), 'true'); assert.equal(await page.locator('#deck.bare').count(), 1)
+  const read = await page.locator('#find').ariaSnapshot(); for (const s of ['Mila, 31', 'Sea or mountains?', 'Write your answer', 'Not today', 'Like']) assert.ok(read.includes(s), s)
+  await page.keyboard.press('Tab'); assert.equal(await page.locator('#deck.bare').count(), 0); assert.equal(await peek.getAttribute('aria-pressed'), 'false'); assert.deepEqual(errors, [])
+})
+
+test('a card without a photo has nothing to hide', async t => {
+  const { page, errors } = await open(t, 'find', state([person()], [])); await page.getByText('Sea or mountains?').waitFor(); await page.mouse.click(195, 200)
+  assert.equal(await page.locator('#deck.bare').count(), 0); assert.equal(await page.locator('.tip').count(), 0); assert.deepEqual(errors, [])
+})
