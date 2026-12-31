@@ -7,8 +7,8 @@ test('comparing numbers with a friend and with a date', async t => {
   await page.addInitScript(() => { window.sent = []; window.EvenlyNative = { post: v => { const m = JSON.parse(v); window.sent.push(m); if (m.cmd === 'digits') setTimeout(() => window.fromCore({ re: m.id, ok: '123456789012345678901234' })) } } })
   await page.goto('http://evenly.test/#chats')
   const chat = (id, n, fr, end) => ({ id, fr, end, un: 0, t: Date.now(), sure: 0, m: [{ s: 't', m: 'Hi', t: Date.now() }], p: { id, n, age: 30, job: '', tags: [], ph: [] } })
-  await page.evaluate(state => window.fromCore({ ev: 'state', data: state }), { net: { peers: 1 }, me: { id: 'me', n: 'Test', age: 30, sk: 'a', ph: [], prefs: { steps: 4 } }, within: [], inbox: [], people: [], passed: [], blocked: [], sent: [], chats: [chat('a', 'Max', 1, 0), chat('b', 'Ben', 0, 0), chat('c', 'Tom', 0, 1)], circle: { knocks: [], intros: [], codes: [] } })
-  const open = async (id) => { await page.evaluate(() => { location.hash = 'chats' }); await page.locator('#c-' + id).click(); await page.locator('[data-do="more"]').click() }
+  await page.evaluate(state => window.fromCore({ ev: 'state', data: state }), { net: { peers: 1 }, me: { id: 'me', n: 'Test', age: 30, sk: 'a', ph: [], prefs: { steps: 4 } }, within: [], inbox: [], people: [], passed: [], blocked: [], sent: [], chats: [chat('a', 'Max', 1, 0), chat('b', 'Ben', 0, 0), chat('c', 'Tom', 0, 1)], circle: { knocks: [], intros: [], codes: [], adds: [], waiting: [] } })
+  const open = async (id) => { await page.evaluate(h => { location.hash = h }, id === 'a' ? 'friends' : 'chats'); await page.locator('#c-' + id).click(); await page.locator('[data-do="more"]').click() }
   const check = page.locator('[data-do="check"]'); const text = () => page.locator('#dlg').innerText()
 
   await open('b'); assert.equal(await check.innerText(), 'Check that nobody is in between'); await check.click(); await page.getByText('Is anybody between you and Ben?').waitFor()

@@ -61,9 +61,8 @@ dialog.match{max-width:none;max-height:none;width:100%;height:100%;margin:0;bord
 #toast{position:fixed;z-index:9;left:50%;top:calc(12px + var(--sat));transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);background:var(--ink);color:var(--bg);font-weight:600;border:0;border-radius:18px;padding:13px 18px;text-align:start}#toast:empty{display:none}
 /* chats */
 .av{flex:none;width:60px;height:60px;border-radius:50%;overflow:hidden;display:grid;place-content:center;color:#fff;font-size:25px;font-weight:800;position:relative}.av img{position:absolute;width:100%;height:100%;object-fit:cover}
-.it{display:flex;gap:13px;align-items:center;width:100%;border:0;background:none;text-align:start;padding:10px 0}.it>div:last-of-type{flex:1}.it p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dot{width:14px;height:14px;border-radius:50%;background:var(--main);flex:none}
+.it{display:flex;gap:13px;align-items:center;width:100%;border:0;background:none;text-align:start;padding:10px 0}.it>div:last-of-type{flex:1}.it p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.it .new{color:var(--ink);font-weight:700}.cnt{flex:none;min-width:24px;padding:0 7px;border-radius:12px;background:var(--main);color:var(--on);font:700 14px/24px Figtree,sans-serif;text-align:center}
 .fresh{display:flex;gap:14px;overflow-x:auto;margin:0 -18px;padding:2px 18px 6px;scrollbar-width:none}.fresh button{flex:none;width:86px;border:0;background:none;padding:0;display:grid;justify-items:center;gap:6px;font-weight:650}.fresh button>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ring{padding:4px;border-radius:50%;background:var(--duo)}.ring .av{border:3px solid var(--bg);width:78px;height:78px;font-size:30px}
-.on{position:relative;flex:none;display:block}.on::after{content:'';position:absolute;right:1px;bottom:1px;width:15px;height:15px;border-radius:50%;background:#1f9d61;border:3px solid var(--bg)}
 .req{background:var(--tint);border-radius:26px;padding:16px;display:grid;gap:12px}.req .quote{font-size:22px}
 #chat{display:flex;flex-direction:column;padding-bottom:12px}#chat .hd{display:flex;gap:10px;align-items:center;width:100%}#chat .hd .av{width:46px;height:46px;font-size:19px}#log{flex:1;overflow-y:auto;width:100%;display:flex;flex-direction:column;gap:7px;padding:14px 0}#log p{max-width:80%;padding:10px 15px;border-radius:22px 22px 22px 6px;overflow-wrap:anywhere;align-self:flex-start;background:var(--tint)}#log .m{border-radius:22px 22px 6px 22px;align-self:flex-end;background:var(--main);color:var(--on)}#log .n{align-self:center;background:none;color:var(--soft);font-size:14.5px;text-align:center}#log .with{display:block;padding-top:8px}#log .wait{opacity:.6}#log .n.mine{align-self:flex-end;text-align:end;padding-top:0}#log img{display:block;max-width:100%;height:auto;border-radius:12px}#cf{display:flex;gap:8px;width:100%;align-items:center}#cf .b{padding:12px 18px;flex:none}#cf>.rnd{flex:none;width:40px;margin-left:-6px}
 /* you, joining */
@@ -104,7 +103,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--main)}
 </style></head><body>
 <main id="find" hidden><div id="top"><b><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path class="l" d="M11.400 20.500C6 16.500 2 13 2 8.600A5.300 5.300 0 0 1 11.400 5.500Z"/><path class="r" d="M12.600 20.500C18 16.500 22 13 22 8.600A5.300 5.300 0 0 0 12.600 5.500Z"/></svg>Evenly</b><span class="row" style="gap:0"><button class="rnd" data-do="undo" id="undo" aria-label="Undo last pass"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a6 6 0 010 12h-3"/></svg></button><button class="rnd" data-do="filters" aria-label="Filters"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg></button></span></div><div id="deck"></div></main>
 <main id="chats" hidden></main><main id="friends" hidden></main><main id="chat" hidden></main><main id="you" hidden></main><main id="join" hidden></main>
-<nav aria-label="Main"><a href="#friends" id="n-friends"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 20c.7-4 3-5.500 6.500-5.500s5.800 1.500 6.500 5.500z"/><path d="M15.500 5.300a3.500 3.500 0 010 6.400M18 14.800c2 .7 3.100 2.300 3.500 5.200"/></svg>Friends<i id="fb"></i></a><a href="#find" id="n-find"><svg viewBox="0 0 24 24"><path d="M11.400 20.500C6 16.500 2 13 2 8.600A5.300 5.300 0 0 1 11.400 5.500Z"/><path class="r" d="M12.600 20.500C18 16.500 22 13 22 8.600A5.300 5.300 0 0 0 12.600 5.500Z"/></svg>Dating</a><a href="#chats" id="n-chats"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg>Chats<i id="badge"></i></a><a href="#you" id="n-you"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7z"/></svg>You</a></nav>
+<nav aria-label="Main"><a href="#friends" id="n-friends"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 20c.7-4 3-5.500 6.500-5.500s5.800 1.500 6.500 5.500z"/><path d="M15.500 5.300a3.500 3.500 0 010 6.400M18 14.800c2 .7 3.100 2.300 3.500 5.200"/></svg>Friends<i id="fb"></i></a><a href="#find" id="n-find"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="15" rx="2.500"/><path class="lh" d="M8 3h10a3 3 0 0 1 3 3v11"/></svg>Discover<i id="db"></i></a><a href="#chats" id="n-chats"><svg viewBox="0 0 24 24"><path d="M11.400 20.500C6 16.500 2 13 2 8.600A5.300 5.300 0 0 1 11.400 5.500Z"/><path class="r" d="M12.600 20.500C18 16.500 22 13 22 8.600A5.300 5.300 0 0 0 12.600 5.500Z"/></svg>Dates<i id="badge"></i></a><a href="#you" id="n-you"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7z"/></svg>You</a></nav>
 <dialog id="dlg"></dialog><button id="toast" aria-live="polite"></button><input type="file" id="file" accept="image/*" hidden><input type="file" id="cam" accept="image/*" capture="environment" hidden><input type="file" id="bkfile" hidden>
 <script>
 {
@@ -511,17 +510,21 @@ function type(t, del) {
   keep();
 }
 const wrote = (c) => c.m.some((m) => m.s != "n");
+const ended = (fr) => {
+  const l = S.chats.filter((c) => c.end && !c.fr == !fr);
+  return l.length ? `<section><h2>Ended</h2>${l.map(li).join("")}</section>` : "";
+};
 function chats() {
-  const on = S.chats.filter((c) => !c.end && !c.fr), old = S.chats.filter((c) => c.end), fresh = on.filter((c) => !wrote(c)), talk = S.chats.filter((c) => !c.end && wrote(c)), n = talk.length;
-  put($("chats"), `<h1>Chats</h1>${clock()}${fresh.length ? `<section><h2>New matches</h2><div class="fresh">${fresh.map((c) => `<button id="c-${c.id}" data-do="chat" data-i="${c.id}"><span class="ring">${av(c.p)}</span><span>${esc(c.p.n)}</span></button>`).join("")}</div></section>` : ""}${ans() ? `<section><h2>Answers to your question</h2><p>${ans() == 1 ? "One person" : ans() + " people"} answered your question. Their card${ans() == 1 ? " comes" : "s come"} first in Dating, with the answer on it. Like them or write back, and you can chat.</p><button class="b" data-do="tofind">Look at ${ans() == 1 ? "the card" : "the cards"}</button></section>` : ""}
- <section><h2>Your chats</h2>${n ? talk.map(li).join("") : `<p class="s">${fresh.length ? "Pick a new match and say something." : ans() ? "Someone answered your question. Look at their card in Dating." : S.me.sk == "x" ? "When you or a friend writes, the chat appears here." : "When you or a friend writes, or you and someone like each other, the chat appears here."}</p>`}</section>
- ${S.sent.length ? `<section><h2>You answered their question</h2>${S.sent.map((s) => `<div class="it">${av({ ...s.p, id: s.id })}<div><h3>${esc(s.p.n)}, ${s.p.age}</h3><p class="s" style="white-space:normal">Your answer is on your card for them</p></div><button class="link" data-do="rep" data-i="${s.id}" aria-label="Block ${esc(s.p.n)}">Block</button></div>`).join("")}</section>` : ""}${old.length ? `<section><h2>Ended</h2>${old.map(li).join("")}</section>` : ""}`);
+  const on = S.chats.filter((c) => !c.end && !c.fr), fresh = on.filter((c) => !wrote(c)), talk = on.filter(wrote);
+  put($("chats"), `<h1>Dates</h1>${clock()}${fresh.length ? `<section><h2>New matches</h2><div class="fresh">${fresh.map((c) => `<button id="c-${c.id}" data-do="chat" data-i="${c.id}"><span class="ring">${av(c.p)}</span><span>${esc(c.p.n)}</span></button>`).join("")}</div></section>` : ""}
+ <section><h2>Your chats</h2>${talk.length ? talk.map(li).join("") : `<p class="s">${fresh.length ? "Pick a new match and say something." : ans() ? "Someone answered your question. Look at their card in Discover." : S.me.sk == "x" ? "Dating is off. You can turn it on in Discover." : "When you and someone like each other, the chat appears here."}</p>`}</section>
+ ${S.sent.length ? `<section><h2>You answered their question</h2>${S.sent.map((s) => `<div class="it">${av({ ...s.p, id: s.id })}<div><h3>${esc(s.p.n)}, ${s.p.age}</h3><p class="s" style="white-space:normal">Your answer is on your card for them</p></div><button class="link" data-do="rep" data-i="${s.id}" aria-label="Block ${esc(s.p.n)}">Block</button></div>`).join("")}</section>` : ""}${ended(0)}`);
 }
 const OKAY = ' <svg class="ck" viewBox="0 0 24 24" role="img" aria-label="Checked"><circle cx="12" cy="12" r="11"/><path d="M7 12.500l3.500 3.500L17 9"/></svg>';
 const li = (c, x) => {
   const m = last(c.m) || {};
   x = typeof x == "string" ? x : "";
-  return `<button class="it" id="c-${c.id}" data-do="chat" data-i="${c.id}">${c.live && !c.end ? `<span class="on">${av(c.p)}</span>` : av(c.p)}<div><h3>${nm(c.p)}${c.sure ? OKAY : ""}</h3><p class="s">${c.un && c.rn ? `Reacted ${esc(c.rn)} to your message` : x && !(c.un && m.s == "t") ? x : esc(words(m))}</p></div>${c.un && !c.end ? '<span class="dot" role="img" aria-label="New"></span>' : ""}</button>`;
+  return `<button class="it" id="c-${c.id}" data-do="chat" data-i="${c.id}">${av(c.p)}<div><h3>${nm(c.p)}${c.sure ? OKAY : ""}</h3><p class="s${c.un && !c.end ? " new" : ""}">${c.un && c.rn ? `Reacted ${esc(c.rn)} to your message` : x && !(c.un && m.s == "t") ? x : esc(words(m))}</p></div>${c.un && !c.end ? `<span class="cnt" role="img" aria-label="${c.un} new">${c.un > 99 ? "99+" : c.un}</span>` : ""}</button>`;
 };
 const only = (m) => m.p || m.s == "n" ? "" : sticker(m.m) ? " only" : BIG.test(m.m || "") ? " only big" : "";
 const words = (m) => m.p ? "Photo" : sticker(m.m) ? "Sticker: " + sticker(m.m).n : m.m || "";
@@ -647,9 +650,9 @@ function friends() {
  ${S.back && S.back.lost.length ? `<section><h2>Friends from after your backup</h2>${S.back.lost.map((k2) => `<div class="req"><div class="it" style="padding:0">${av(k2)}<div><h3>${esc(k2.n)}</h3><p class="s">Became your friend after the backup was made</p></div></div><div class="row"><button class="b" data-do="refriend" data-i="${k2.id}">Friends again</button><button class="b o" data-do="notfriend" data-i="${k2.id}">No</button></div></div>`).join("")}<p class="s">The chat with them starts again.</p></section>` : ""}
  ${C.knocks.length ? `<section><h2>${C.knocks.length > 1 ? "These people" : "This person"} used your code</h2>${C.knocks.map((k2) => `<div class="req"><div class="it" style="padding:0">${av(k2)}<div><h3>${nm(k2)}</h3><p class="s">${k2.yes ? `Gets in ${C.wait == 1 ? "tomorrow" : C.wait ? `in ${C.wait} days` : "when you have a new invitation"}` : k2.nw ? "New on Evenly" : "Already on Evenly"}</p></div></div>${k2.more ? '<p class="warn">Someone else tried this code too. Only let in the one you gave it to.</p>' : ""}${k2.yes ? "" : `<div class="row"><button class="b" data-do="yes" data-i="${k2.id}">Yes, I know them</button><button class="b o" data-do="nope" data-i="${k2.id}">No</button></div>`}</div>`).join("")}<p class="s">Not sure? Call them first. Anyone can pick a name and a photo.</p></section>` : ""}
  ${C.intros.length ? `<section><h2>Introductions</h2>${C.intros.map((k2) => `<div class="req"><div class="it" style="padding:0">${av(k2)}<div><h3>${nm(k2)}</h3><p class="s">${esc(k2.by)} brings you together${k2.ok ? " and checked them" : ""}</p></div></div><div class="row"><button class="b" data-do="meet" data-i="${k2.id}">Become friends</button><button class="b o" data-do="nomeet" data-i="${k2.id}">No, thanks</button></div></div>`).join("")}</section>` : ""}
- <section>${on.length ? on.map((c) => li(c, c.mut ? `Knows ${c.mut} of your friends` : c.via ? `Met through ${esc(c.via)}` : "").replace('id="c-', 'id="f-')).join("") + (on.length > 1 ? `<button class="b o" data-do="intro">Introduce two friends</button><p class="s">Friends who also know each other make your group stronger: someone known by several of you is hard to fake.</p>` : "") : '<p class="s">No friends here yet.</p>'}${wait2.map((w) => `<div class="it"><span class="av" style="background:var(--soft)">${esc(w[0] || "?")}</span><div><h3>${esc(w)}</h3><p class="s">Waiting until your phones meet</p></div></div>`).join("")}</section>
- ${C.inside && S.me.sk != "x" ? `<section><h2>Your reach</h2><p>${inReach(near(), k) ? `${inReach(near(), k)} ${inReach(near(), k) == 1 ? "person" : "people"} you could meet` : "Nobody you could meet yet"}. You look at: ${span(near(), k)}.</p>${reach(k)}<p class="s">A friend is 1 handshake away, their friends are 2. Every new friendship, yours or theirs, changes this by itself.</p><button class="b o" data-do="filters">Change who you see</button></section>` : ""}
- ${C.codes.length ? `<section><h2>Codes nobody used yet</h2>${C.codes.map((c) => `<div class="it"><div><h3>Made ${ago(c.t)}</h3><p class="s">Works for one person, until ${new Date(c.t + 864e5).toLocaleString(void 0, { weekday: "long", hour: "numeric", minute: "2-digit" })}</p></div><button class="link" data-do="reshare" data-i="${c.k}" style="color:var(--main)">Send</button><button class="link" data-do="uncode" data-i="${c.k}">Cancel</button></div>`).join("")}</section>` : ""}`);
+ <section><h2>Your friends</h2>${on.length ? on.map((c) => li(c, wrote(c) ? "" : c.mut ? `Knows ${c.mut} of your friends` : c.via ? `Met through ${esc(c.via)}` : "")).join("") + (on.length > 1 ? `<button class="b o" data-do="intro">Introduce two friends</button><p class="s">Friends who also know each other make your group stronger: someone known by several of you is hard to fake.</p>` : "") : '<p class="s">No friends here yet.</p>'}${wait2.map((w) => `<div class="it"><span class="av" style="background:var(--soft)">${esc(w[0] || "?")}</span><div><h3>${esc(w)}</h3><p class="s">Waiting until your phones meet</p></div></div>`).join("")}</section>
+ ${C.codes.length ? `<section><h2>Codes nobody used yet</h2>${C.codes.map((c) => `<div class="it"><div><h3>Made ${ago(c.t)}</h3><p class="s">Works for one person, until ${new Date(c.t + 864e5).toLocaleString(void 0, { weekday: "long", hour: "numeric", minute: "2-digit" })}</p></div><button class="link" data-do="reshare" data-i="${c.k}" style="color:var(--main)">Send</button><button class="link" data-do="uncode" data-i="${c.k}">Cancel</button></div>`).join("")}</section>` : ""}
+ ${ended(1)}`);
 }
 const ago = (t) => {
   const d = Math.floor((Date.now() - t) / 864e5);
@@ -657,9 +660,9 @@ const ago = (t) => {
 };
 const near = () => S.me.prefs.near || 2, inReach = (a, b) => Math.max(0, S.within[b - 1] - (a > 1 ? S.within[a - 2] : 0));
 const span = (a, b) => a == b ? a == 1 ? "only your friends" : a == 2 ? "friends of friends" : a == 7 ? "people more than 6 handshakes away" : `people ${a} handshakes away` : a == 1 ? b == 2 ? "your friends and their friends" : b > 6 ? "everyone in your circle, your friends too" : `your friends, and people up to ${b} handshakes away` : a == 2 ? b > 6 ? "everyone in your circle, but not your friends" : `friends of friends, up to ${b} handshakes away` : b > 6 ? `people ${a} handshakes away and further` : `people ${a} to ${b} handshakes away`;
-const reach = (k) => {
+const reach = (a, b) => {
   const n = S.within, m = Math.max(1, n[6]);
-  return `<div class="rc" role="img" aria-label="People within reach at each distance">${[2, 3, 4, 5, 6, 7].map((i) => `<div class="${i <= k && i >= near() ? "y" : ""}"><b>${n[i - 1]}</b><i style="height:${Math.round(6 + 64 * n[i - 1] / m)}px"></i><span>${i > 6 ? "All" : i}</span></div>`).join("")}</div>`;
+  return `<div class="rc" role="img" aria-label="People within reach at each distance">${[2, 3, 4, 5, 6, 7].map((i) => `<div class="${i <= b && i >= a ? "y" : ""}"><b>${n[i - 1]}</b><i style="height:${Math.round(6 + 64 * n[i - 1] / m)}px"></i><span>${i > 6 ? "All" : i}</span></div>`).join("")}</div>`;
 };
 const MIN_QUESTION_LENGTH = 3;
 const blank = () => ({ n: "", age: "", g: null, sk: null, want: null, tags: [], job: "", q: "", bio: "", photos: [] });
@@ -802,7 +805,15 @@ function render() {
     match(m);
   }
   V[S.me ? U.tab : "join"]();
-  if (S.me) $("badge").textContent = ans() + S.chats.filter((c) => c.un && !c.end && (!c.fr || wrote(c))).length || "", $("fb").textContent = S.circle.knocks.filter((k) => !k.yes).length + S.chats.filter((c) => c.un && !c.end && c.fr && !wrote(c)).length || "";
+  if (!S.me) return;
+  const n = (fr) => S.chats.filter((c) => c.un && !c.end && !c.fr == !fr).length;
+  $("fb").textContent = S.circle.knocks.filter((k) => !k.yes).length + n(1) || "";
+  $("db").textContent = ans() || "";
+  $("badge").textContent = n(0) || "";
+  mark();
+}
+function mark() {
+  for (const x of TABS) x == U.tab || U.tab == "chat" && x == home() ? $("n-" + x).setAttribute("aria-current", "page") : $("n-" + x).removeAttribute("aria-current");
 }
 function route() {
   const h = location.hash.slice(1);
@@ -813,13 +824,12 @@ function route() {
   const t = S.me ? U.tab : "join";
   document.body.classList.toggle("new", !S.me);
   for (const x in V) $(x).hidden = x != t;
-  for (const x of TABS) x == t || t == "chat" && x == home() ? $("n-" + x).setAttribute("aria-current", "page") : $("n-" + x).removeAttribute("aria-current");
   render();
   if (t != "chat") $(t).scrollTop = 0;
 }
 const home = () => {
   const c = S && S.chats && S.chats.find((c2) => c2.id == U.cur);
-  return U.from || (c && c.fr && !c.end ? "friends" : "chats");
+  return c && c.fr ? "friends" : "chats";
 };
 addEventListener("hashchange", route);
 const go = (t) => {
@@ -827,7 +837,6 @@ const go = (t) => {
   else location.hash = t;
 }, toChat = (i) => {
   $("toast").textContent = "";
-  U.from = U.tab == "chats" || U.tab == "friends" ? U.tab : U.tab == "chat" ? U.from : null;
   U.cur = i;
   U.seen = null;
   if ($("dlg").open) shut();
@@ -1049,14 +1058,14 @@ const act = {
     shut();
     U.gone[i] = 1;
     U.top = null;
-    if (U.tab == "chat") go("chats");
+    if (U.tab == "chat") go(home());
     tell(d.w, i);
     toast(d.w == "warn" ? "Blocked. Your friends will be warned." : "Blocked.");
     render();
   },
   filters() {
     const p = S.me.prefs;
-    sheet(`<div class="g"><h2>Show me</h2>${seg("fsk", S.me.sk, [["w", "Women"], ["m", "Men"], ["a", "Everyone"], ["x", "Nobody, turn dating off"]])}<h2>Aged</h2><div class="two"><label for="mn">From<input type="number" id="mn" min="18" max="120" inputmode="numeric" value="${p.min}"></label><label for="mx">To<input type="number" id="mx" min="18" max="120" inputmode="numeric" value="${p.max}"></label></div><p class="s">Only for whom you see. Someone of another age can still see you and write to you.</p><h2>How close, how far</h2><div class="dual" id="du"><div class="tr"><i></i></div><input type="range" id="nr" min="1" max="7" value="${near()}" aria-label="From how close"><input type="range" id="st" min="1" max="7" value="${p.steps}" aria-label="Up to how far"></div><div class="ticks" aria-hidden="true"><span>Friends</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>All</span></div><p id="fl" aria-live="polite"></p><p class="s" id="fn"></p><p class="s">Counted in handshakes from you: the friends of your friends are 2 away. People who look closer to home than you do won’t see you either.</p><button class="b w" data-do="setf">Show</button></div>`);
+    sheet(`<div class="g"><h2>Show me</h2>${seg("fsk", S.me.sk, [["w", "Women"], ["m", "Men"], ["a", "Everyone"], ["x", "Nobody, turn dating off"]])}<h2>Aged</h2><div class="two"><label for="mn">From<input type="number" id="mn" min="18" max="120" inputmode="numeric" value="${p.min}"></label><label for="mx">To<input type="number" id="mx" min="18" max="120" inputmode="numeric" value="${p.max}"></label></div><p class="s">Only for whom you see. Someone of another age can still see you and write to you.</p><h2>How close, how far</h2><div class="dual" id="du"><div class="tr"><i></i></div><input type="range" id="nr" min="1" max="7" value="${near()}" aria-label="From how close"><input type="range" id="st" min="1" max="7" value="${p.steps}" aria-label="Up to how far"></div><div class="ticks" aria-hidden="true"><span>Friends</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>All</span></div><p id="fl" aria-live="polite"></p><p class="s" id="fn"></p><div id="rg"></div><p class="s">Counted in handshakes from you: the friends of your friends are 2 away. People who look closer to home than you do won’t see you either.</p><button class="b w" data-do="setf">Show</button></div>`);
     U.fsk = S.me.sk;
     reachText();
   },
@@ -1201,9 +1210,6 @@ const act = {
     e.classList.remove("hit");
     void e.offsetWidth;
     e.classList.add("hit");
-  },
-  tofind() {
-    go("find");
   },
   pick() {
     U.pick = "chat";
@@ -1611,7 +1617,9 @@ const slide = (t) => {
   reachText();
 };
 const reachText = () => {
-  const a = +$("nr").value, b = +$("st").value, n = inReach(a, b), t = span(a, b), d = $("du");
+  const a = +$("nr").value, b = +$("st").value;
+  $("rg").innerHTML = S.circle.inside ? reach(a, b) : "";
+  const n = inReach(a, b), t = span(a, b), d = $("du");
   d.style.setProperty("--a", (a - 1) / 6);
   d.style.setProperty("--b", (b - 1) / 6);
   d.classList.toggle("low", a > 4);

@@ -39,25 +39,25 @@ test('a card without an answer has no such part', async t => {
   assert.equal(await page.getByText('answered your question').count(), 0); assert.deepEqual(errors, [])
 })
 
-test('chats no longer show the answer as a message, and point to the card', async t => {
+test('an answer is counted at Discover, where the card is, and Dates says so while it is empty', async t => {
   const p = person({ ans: 'We go bowling.', aid: 'h1' })
   const { page, errors } = await open(t, 'chats', state([p], [{ id: 'h1', a: p.id, m: 'We go bowling.', p, card: true }]))
-  await page.getByText('One person answered your question.').waitFor()
+  await page.getByText('Someone answered your question. Look at their card in Discover.').waitFor(); assert.equal(await page.locator('#db').textContent(), '1'); assert.equal(await page.locator('#badge').textContent(), '')
   assert.equal(await page.getByText('We go bowling.').count(), 0); assert.equal(await page.getByRole('button', { name: 'Answer', exact: true }).count(), 0)
-  await page.getByRole('button', { name: 'Look at the card' }).click(); await page.getByText('Mila answered your question').waitFor()
+  await page.locator('#n-find').click(); await page.getByText('Mila answered your question').waitFor()
   assert.deepEqual(errors, [])
 })
 
 test('an answer whose card does not come is not announced', async t => {
   const p = person()
   const { page, errors } = await open(t, 'chats', state([], [{ id: 'h1', a: p.id, m: 'We go bowling.', p, card: false }]))
-  await page.getByRole('heading', { name: 'Your chats' }).waitFor()
+  await page.getByRole('heading', { name: 'Your chats' }).waitFor(); assert.equal(await page.locator('#db').textContent(), '')
   assert.equal(await page.getByText('answered your question').count(), 0); assert.equal(await page.locator('#badge').textContent(), ''); assert.deepEqual(errors, [])
 })
 
 const chatWith = (more, chat) => { const p = person({ job: 'Teacher', bio: 'I bake too much bread.', want: 1, tags: [0, 1], ph: ['p1', 'p2', 'p3', 'p4'], ...more }); const s = state([], []); s.me.tags = [0]; return { ...s, chats: [{ id: p.id, p, m: [{ s: 't', m: 'Hi!', t: 1 }], more: 0, ...chat }] } }
 async function openCard (t, data) {
-  const o = await open(t, 'chats', data); await o.page.locator('#c-' + data.chats[0].id).click(); await o.page.locator('#chat [data-do="who"]').click()
+  const o = await open(t, data.chats[0].fr ? 'friends' : 'chats', data); await o.page.locator('#c-' + data.chats[0].id).click(); await o.page.locator('#chat [data-do="who"]').click()
   return { ...o, dlg: o.page.locator('#dlg') }
 }
 
