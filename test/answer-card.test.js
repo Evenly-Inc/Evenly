@@ -29,7 +29,7 @@ test('the answer to your question is on their card, with your question above it'
   const p = person({ ans: 'We go bowling.', aid: 'h1' })
   const { page, errors } = await open(t, 'find', state([p], [{ id: 'h1', a: p.id, m: 'We go bowling.', p, card: true }]))
   await page.getByText('Mila answered your question').waitFor()
-  await page.getByText('You plan our second date. What do we do?').waitFor(); await page.getByText('We go bowling.').waitFor()
+  const all = page.locator('.info.ans'); await all.getByText('You plan our second date. What do we do?').waitFor(); await all.getByText('We go bowling.').waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -96,4 +96,24 @@ test('the question is on the first screen of the card, right above the button to
     const box = await ask.boundingBox(); const button = await page.getByRole('button', { name: 'Answer', exact: true }).boundingBox(); const name = await page.getByRole('heading', { name: 'Mila, 31' }).boundingBox()
     assert.ok(name.y > 0 && box.y > name.y && box.y + box.height <= button.y, 'the question is between the name and the button'); assert.deepEqual(errors, [])
   }
+})
+
+test('an answer to your question is on the photo too: above their question, the name stays in view, and it is read out once', async t => {
+  const long = 'We take the first train and see where it stops. '.repeat(20).trim(); const ask = 'If we could leave tomorrow morning with one small bag and no plan at all, where would you take me first, and why there??'
+  for (const [ans, q, warned, width, height] of [['We go bowling.', 'Sea or mountains?', false, 390, 780], [long, ask, true, 360, 640]]) {
+    const p = person({ ans, q, warned, aid: 'h1', job: 'Teacher' })
+    const { page, errors } = await open(t, 'find', state([p], [{ id: 'h1', a: p.id, m: ans, p, card: true }]))
+    await page.setViewportSize({ width, height })
+    const got = page.locator('#card .got'); await got.waitFor(); assert.match(await got.innerText(), /You plan our second date[^]*(bowling|first train)/)
+    const at = async l => { const b = await l.boundingBox(); return [b.y, b.y + b.height] }
+    const top = await at(page.locator('#deck')); const name = await at(page.getByRole('heading', { name: 'Mila, 31' })); const mine = await at(got); const theirs = await at(page.locator('#card .ask')); const button = await at(page.getByRole('button', { name: 'Answer back' }))
+    assert.ok(top[0] < name[0] && name[1] <= mine[0] && mine[1] <= theirs[0] && theirs[1] <= button[0], JSON.stringify({ top, name, mine, theirs, button }))
+    if (warned) { const w = await at(page.locator('#card .cap .warn')); assert.ok(name[1] <= w[0] && w[1] <= mine[0], 'a warning comes before the answer') } else assert.equal(await page.locator('#card .warn').count(), 0)
+    const read = await page.locator('#card').ariaSnapshot(); assert.equal(read.split(ans).length, 2, 'the whole answer, once'); assert.equal(read.split('bad experience').length, warned ? 2 : 1); assert.deepEqual(errors, [])
+  }
+})
+
+test('a plain like is never on a card, and neither is an answer without its text', async t => {
+  const { page, errors } = await open(t, 'find', state([person({ aid: 'h1', at: 1 })], [])); await page.getByText('Sea or mountains?').waitFor()
+  assert.equal(await page.locator('#card .got').count(), 0); assert.equal(await page.locator('#card .chips').count(), 1); assert.deepEqual(errors, [])
 })
