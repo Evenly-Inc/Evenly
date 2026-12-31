@@ -22,7 +22,7 @@ async function chat (t, m) {
     window.sent = []; window.secured = []
     window.EvenlyNative = { post: value => window.sent.push(JSON.parse(value)), secure: on => window.secured.push(on) }
   })
-  await page.goto('http://evenly.test/#chats')
+  await page.goto('http://evenly.test/#friends')
   await page.evaluate(s => window.fromCore({ ev: 'state', data: s }), state(m))
   await page.getByText('Bowen').first().click(); await page.locator('#log').waitFor()
   return { page, errors, sent: cmd => page.evaluate(c => window.sent.filter(m => m.cmd === c), cmd), reply: r => page.evaluate(v => window.fromCore(v), r) }

@@ -111,7 +111,7 @@ async function main () {
     })
     await c.getByRole('button', { name: 'Back', exact: true }).click()
     await visible(friendRow(c, B))
-    await friendRow(c, B).locator('[aria-label="New"]').waitFor({ state: 'detached', timeout })
+    await friendRow(c, B).locator('[aria-label$=" new"]').waitFor({ state: 'detached', timeout })
     await openChat(b, C, 'Cedar QA')
     const message = 'Hello from the introduced friend'
     await b.getByRole('textbox', { name: 'Message' }).fill(message)
@@ -120,7 +120,7 @@ async function main () {
       const ch = chat(cedar, B)
       return ch?.un && ch.m.some(m => m.s === 't' && m.m === message)
     })
-    await visible(friendRow(c, B).locator('[aria-label="New"]'))
+    await visible(friendRow(c, B).locator('[aria-label$=" new"]'))
     await openChat(c, B, 'Birch QA')
     const received = c.locator('#log p.t').filter({ hasText: message })
     await visible(received)
@@ -131,7 +131,7 @@ async function main () {
     })
     await c.getByRole('button', { name: 'Back', exact: true }).click()
     await visible(friendRow(c, B))
-    await friendRow(c, B).locator('[aria-label="New"]').waitFor({ state: 'detached', timeout })
+    await friendRow(c, B).locator('[aria-label$=" new"]').waitFor({ state: 'detached', timeout })
     console.log('peer journey: introduction, reload, two-party consent, delivered text and read marker passed')
   } finally {
     try {

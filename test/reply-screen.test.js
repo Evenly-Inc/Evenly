@@ -19,9 +19,9 @@ async function chat (t, m, more) {
   const errors = []; page.on('pageerror', e => errors.push(e.message))
   await page.route('http://evenly.test/', route => route.fulfill({ path: path.join(__dirname, '../ui/index.html') }))
   await page.addInitScript(() => { window.sent = []; window.EvenlyNative = { post: value => window.sent.push(JSON.parse(value)) } })
-  await page.goto('http://evenly.test/#chats')
+  await page.goto('http://evenly.test/#friends')
   const show = (m, more) => page.evaluate(s => window.fromCore({ ev: 'state', data: s }), state(m, more)); await show(m, more)
-  const list = await page.locator('#chats').innerText()
+  const list = await page.locator('#friends').innerText()
   await page.getByText('Bowen').first().click(); await page.locator('#log').waitFor()
   const hold = async (n, ms = 600) => { const b = await page.locator(`[data-message="${n}"]`).boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(ms); await page.mouse.up() }
   return { page, errors, show, hold, list, sent: async cmd => (await page.evaluate(c => window.sent.filter(m => m.cmd === c), cmd)).map(m => m.args) }
