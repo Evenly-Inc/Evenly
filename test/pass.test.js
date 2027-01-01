@@ -46,6 +46,12 @@ async function main () {
     x.unskip(y.me.id); await rest(30); await x.hello(y.me.id, 'Hi'); for (const k of x.of('h')) y.put(x.get(k), from); y._readInbox(); assert(sees(y, x)); ok('if I write to them later, they see my card with it')
   }
   {
+    // My clock was four days ahead when I took a pass back. Nobody takes that letter. When the clock is right, a new one goes.
+    const [x, y] = await pair(); const X = x.me.id; const Y = y.me.id; x.skip(Y); now += 5 * DAY; await tell(x); post(x, y); await back(x, y); assert(!sees(y, x)); const right = x.now
+    x.now = () => now + 4 * DAY; x.unskip(Y); await rest(30); assert(x.S.off[Y].t > now + 3 * DAY); y._heardOff(c.unseal(letters(x).sort((a, b) => b.t - a.t)[0].box, y.me)); assert(!sees(y, x))
+    x.now = right; x.offTime = () => 0; now += 1000; x._redo(); await tell(x); assert(x.S.off[Y].t <= now); post(x, y); assert(sees(y, x)); ok('a clock that was ahead keeps no card away')
+  }
+  {
     const [x, y] = await pair(); const X = x.me.id; const Y = y.me.id; x.skip(Y); now += 5 * DAY; await tell(x); const [l] = letters(x); now += 1000
     for (const [a, b] of [[x, Y], [y, X]]) a._startChat(b, [], ['11'.repeat(32)], 1); y.put(l, from); assert(!y.S.gone?.[X]?.off); assert(x.S.off[Y].back); ok('a pass from before we became friends says nothing any more')
     const [u, v] = await pair(); u.skip(v.me.id); now += 5 * DAY; await tell(u); const r = letters(u)[0]; const m = c.unseal(r.box, v.me); const lie = c.sign({ ...m, sig: undefined, t: now + DAY }, u.me); v._heardOff(lie); assert(sees(v, u)); ok('a letter with a date that still has to come does not count')
