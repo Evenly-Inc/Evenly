@@ -1054,9 +1054,9 @@ class Room {
     const now = this.now(); const all = Object.entries(this.S.off || {}); let n = 0; let room = 30 - all.filter(([, o]) => o.id && !o.done && o.t > now - 3 * DAY && this.ids.has(o.id)).length
     for (const [who, o] of all.sort(([, a], [, b]) => (b.back || 0) - (a.back || 0) || a.at - b.at)) {
       if (o.at > now + 5 * DAY) o.at = now + DAY // the clock was wrong
-      if (o.done || o.at > now || (o.id && this.ids.has(o.id)) || this.writing.has(o) || !this.get('p:' + who) || !this.shown(who) || !this.sure(who)) continue
+      if (o.done || (o.at > now && !o.back) || (o.id && this.ids.has(o.id)) || this.writing.has(o) || !this.get('p:' + who) || !this.shown(who) || !this.sure(who)) continue
       if (++n > 10 || (--room < 0 && !o.back)) break // each takes some work. The rest follows in half a minute
-      this.writing.add(o); o.pre = o.pre || c.hex(c.random(32)); o.t = Math.max(now, (o.t || 0) + 1); this.save()
+      this.writing.add(o); o.pre = o.pre || c.hex(c.random(32)); o.t = o.t > now + R.SKEW ? now : Math.max(now, (o.t || 0) + 1); this.save() // a time that still has to come was never taken, see _keyTime
       const letter = c.sign({ k: o.back ? 'back' : 'pass', pk: this.me.id, to: who, ck: c.hex(c.random(32)), pre: o.pre, t: o.t }, this.me)
       c.work(this.rec({ k: 'g', tag: R.tagOf(o.pre), hint: c.hint(who, nightOf(now)), box: c.seal(letter, this.keysFor(who)) }), R.BITS.g).then(r => {
         this.writing.delete(o); if (this.closed || !this.S || this.S.off[who] !== o) return // I changed my mind in the meantime
