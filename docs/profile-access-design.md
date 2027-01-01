@@ -1,6 +1,6 @@
 # Friends and dating each get a layer of their own
 
-Status: the plan, with the owner's decisions of 26 and 27 December 2026. **Nothing of it is built yet**, apart from comparing numbers. Before the core changes, someone who did not write this has to check the protocol. Issue: #161. This replaces the earlier version of this document, in which one locked profile travelled four handshakes from friend to friend.
+Status: the plan, with the owner's decisions of 26 and 27 December 2026. **Nothing of it is built yet**, apart from comparing numbers. On 31 December the owner said yes to doing the lock first: step 3 is split, and "Step 3a" at the end is the proposal for its first part. Before the core changes, someone who did not write this has to check the protocol. Issue: #161. This replaces the earlier version of this document, in which one locked profile travelled four handshakes from friend to friend.
 
 **In short.** Friends and dating look separate in the app, but underneath they share one profile, one list of friends and one way of sending. Any device can collect all of it, without an invitation. The plan:
 
@@ -122,9 +122,83 @@ Tried: an old phone calls a record in a new form bad, and hangs up after more th
 
 1. Compare numbers with a date (#227).
 2. A check of this protocol by someone who did not write it, with the three points that are not solved yet.
-3. Protocol: boxes without names, the dating key, and cards that only open with it. It keeps most of today's way of passing on.
+3. Protocol, in two parts (owner, 31 December 2026):
+   - 3a. The lock: profiles, photos and counts only open with a key. See "Step 3a" below.
+   - 3b. Boxes without names, the dating key, and first messages that do not show whom they are for. It keeps most of today's way of passing on.
 4. Protocol: the locked profile for friends, together with the carriers of #157.
 5. The warning about photos.
 6. Later: close the list of friendships.
 
 `core/room.js` is needed for all of them, so one at a time, and together with the clean-up steps of #229.
+
+## Step 3a: the lock, before the boxes
+
+Status: a proposal, written on 1 January 2027 by the Claude that works for Jeroen, after the owner's yes of 31 December to doing the lock first (#161, #302). **Nothing of it is built.** The three choices marked "Owner" below are open. Someone who knows security should read "The life of the key" before anything ships.
+
+**What it does.** A device without an invitation still receives records. It can read no name, age, photo, text, dating choice or count in them.
+
+**What it does not do.** It puts no wall between people who are in. Whoever has the key can open every profile it fits, with a changed app. It does not separate people who date from people who do not either: that comes with the dating card of 3b and the friends' profile of step 4. So this closes the first finding under "What is wrong now", not the second.
+
+### What gets locked
+
+| | Now | With 3a |
+| --- | --- | --- |
+| Profile | Everything can be read | Name, age, gender, whom someone looks for, texts, interests and reach are in a locked part. Outside stay: whose it is, the date, which key locked it, the numbers of the photos, the work and the signatures |
+| Profile photos | Can be read, and are found by their number | Locked before they leave the phone. The number is made from the locked photo, so any phone can check one and pass it on without opening it |
+| Sheet | Open chats, chats started and answers can be read | All of it in a locked part |
+| Card | Keys, name and friends | Keys and friends. The name goes: friends get it in the friend letter, everyone else reads it in the profile |
+| Request with a code | Has no name. The name came from the card | Carries the name, locked with a key made from the code. Only the phone that gave the code can read it |
+
+Records stay signed as now, on the outside. So nobody can change or forge a locked record, and a phone or keeper without the key still checks it, stores it and passes it on. The lock is `lock` in `core/crypto.js` (libsodium's secretbox) with a random key of 32 bytes. Nothing new is invented.
+
+**Still readable for anyone, until later steps:** who is in and who let them in, friendships as numbers, whom a first message is for, how many photos someone has, and the time and size of everything.
+
+### The life of the key
+
+Every circle has a circle key. More exactly a small set: the newest is used to lock, older ones are kept to read.
+
+| Moment | What happens |
+| --- | --- |
+| Someone starts a circle | Their phone makes the key |
+| Someone is let in | The key comes with the inviter's yes, in the friend letter. That letter is signed by the inviter and sealed for the new person alone. Until then the new phone can read no profile and publish none |
+| Asking for a key | Never happens. Keys are only given. So there is no question that someone could see (point 2 of "not solved yet") |
+| A phone misses a key | Friend letters are written again every week and carry the keys, so the next letter of a friend in the circle brings it |
+| A keeper | Gets no key, and no chat key, as now. It passes on what it cannot read. The same goes for the hubs of #157 |
+| A backup | Holds the keys |
+| Two circles are linked by a friendship (#292) | **Owner, choice 1**, below |
+| A key leaks, or the last link between two circles ends | **Owner, choice 2**, below |
+
+**Choice 1: linked circles.** Since #292 a friendship between two circles lets people in both see each other, as far as handshakes reach. With the lock, they have to open each other's profiles.
+
+- **A, proposed.** The two friends give each other their circle's key in the friend letter. Each phone passes the other key on inside its own circle, as a record locked with its own circle key. So everyone in both circles can open both, and on along every further link. The cards work as they do now, and nobody waits. The price: one person's friendship widens who can read everyone in their circle, and the others are not asked. The app can say so to the one who makes the friend. It cannot ask the rest.
+- **B.** Only the two friends get each other's key. Nobody else sees across. That takes #292 back for everyone but those two.
+- **C.** Keys go on from friend to friend for a number of handshakes. Closest to what the cards show. It is the idea of keys per distance again, which the owner dropped for speed, although here a key travels once per link and not once per profile.
+
+**Choice 2: taking a key back.** A key that was given cannot be taken back. Taking access away means a new key for everyone who stays.
+
+- **A, proposed: not in 3a, and said plainly.** After a leak, whoever has the key keeps reading new profiles of that circle. After the last link between two circles ends, the normal app shows nothing of the other circle, as now. A changed app still could. What 3a does prepare: every locked record says which key locked it, and a phone keeps several keys per circle. So a new key can come later without another clean start.
+- **B: a new key in 3a already.** A sketch: any member makes a new key. It travels in the friend letters inside the circle, never across a link that ended. Everyone locks with the newest key they have and keeps the older ones to read. Open: who may start it and how often, what happens when two people make one at the same moment, and how someone without a friend left in the circle gets it. This is the part a reviewer should look at hardest, and it makes 3a much larger.
+
+### Old and new versions in 3a
+
+**Owner, choice 3: what a clean start keeps.** Proposed: identities, friends, chats and invitations stay on the phone. Only what phones share starts again.
+
+- The form of records gets a generation number. It is part of every meeting point, so phones of different generations never find each other. There is no fallback.
+- A phone on the new generation throws away the records it stored before, and never stores or sends an open profile. It publishes its own card, profile and sheet again in the new form.
+- In a circle that exists already, the phone of whoever started it makes the key when it first runs the new version. The others get it in a friend's letter. Until then the app says that it waits for a friend to come online. If the starter's phone is gone, a member who still has no key after a week makes one. When that gives two keys, both are kept and the newest locks.
+
+### Done when, for 3a
+
+| Test | Result |
+| --- | --- |
+| The script of #161, as a test that stays | No name, age, photo, text, choice or count. Still: who is in, friendships as numbers, whom first messages are for |
+| A keeper | Holds no key and can open nothing it stores |
+| Someone who used a code, before the yes | Has no key. The inviter sees their name, nobody else does |
+| After the yes | Opens the profiles of the circle and publishes their own |
+| Two linked circles | As the owner chooses above |
+| A phone of the old generation | Never meets a new one |
+| `sim/phone.js`, before and after | Data, memory and computing stay about the same |
+
+### How 3a gets built
+
+Small pull requests, one at a time because of `core/room.js`, each with "protocol" in the title: the generation number with the locked profile and sheet, the name off the card, locked photos, and the key across linked circles. Real users wait until all of it is in and checked.
