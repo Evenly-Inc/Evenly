@@ -159,3 +159,26 @@ test('a card without a photo has nothing to hide', async t => {
   const { page, errors } = await open(t, 'find', state([person()], [])); await page.getByText('Sea or mountains?').waitFor(); await page.mouse.click(195, 200)
   assert.equal(await page.locator('#deck.bare').count(), 0); assert.equal(await page.locator('.tip').count(), 0); assert.deepEqual(errors, [])
 })
+
+/* a moment of rest, and "I met someone": see #289 */
+const many = (n, from = 0) => Array.from({ length: n }, (_, i) => person({ id: (from + i + 16).toString(16).padStart(2, '0').repeat(32), n: 'P' + (from + i) }))
+test('after twenty cards the app asks if it is enough, and one tap goes on', async t => {
+  const all = many(45); const { page, errors, sent } = await open(t, 'find', state(all, [])); const rest = page.getByRole('heading', { name: 'Enough for today?' }); const card = (i) => page.waitForFunction(n => document.querySelector('#card h2')?.innerText.startsWith(n + ','), 'P' + i)
+  const pass = async (from, to) => { for (let i = from; i < to; i++) { await card(i); await page.locator('#card').evaluate(c => { c.style.transition = 'none' }); await page.locator(i % 2 ? '[data-do=pass]' : '[data-do=like]').click() } }
+  await pass(0, 19); await card(19); assert.equal(await rest.count(), 0); await page.locator('[data-do=pass]').click(); await rest.waitFor(); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + 'rest.png' })
+  await page.keyboard.press('ArrowRight'); assert.equal((await sent('glance')).length, 10) // nobody is liked unseen
+  await page.locator('#undo').click(); await page.evaluate(s => window.fromCore({ ev: 'state', data: s }), state(all, [])); await card(19); await page.locator('[data-do=pass]').click(); await rest.waitFor()
+  await page.getByRole('button', { name: 'Keep looking' }).click(); await pass(20, 39); await card(39); await page.locator('[data-do=pass]').click(); await rest.waitFor(); assert.deepEqual(errors, [])
+})
+test('the moment of rest is over the next day, and someone who answered you does not wait behind it', async t => {
+  const { page } = await open(t, 'find', state(many(1), [])); const seen = async (d, people) => { await page.evaluate(d => localStorage.setItem('ui', JSON.stringify({ rest: { d, n: 20 } })), d); await page.reload(); await page.evaluate(s => window.fromCore({ ev: 'state', data: s }), state(people, [])) }; const today = await page.evaluate(() => new Date().toDateString()); const rest = page.getByRole('heading', { name: 'Enough for today?' })
+  await seen(today, many(1)); await rest.waitFor(); await seen('Mon Jan 01 2024', many(1)); await page.locator('#card').waitFor(); assert.equal(await rest.count(), 0)
+  await seen(today, [person({ ans: 'We go bowling.', aid: 'h1' }), ...many(1)]); await page.locator('#card').waitFor(); assert.equal(await rest.count(), 0)
+  await seen(today, []); await page.getByRole('heading', { name: 'Nobody new nearby' }).or(page.getByRole('heading', { name: 'No match with your settings' })).waitFor()
+})
+test('“I met someone” turns dating off and nothing else', async t => {
+  const s = state([], []); const { page, sent, errors } = await open(t, 'you', s); const dlg = page.locator('#dlg'); const button = page.getByRole('button', { name: 'I met someone' })
+  await button.click(); await dlg.getByRole('button', { name: 'Not yet' }).click(); assert.equal((await sent('edit')).length, 0); await button.click(); if (process.env.SHOT) { await page.waitForTimeout(600); await page.screenshot({ path: process.env.SHOT + 'met.png' }) }
+  await dlg.getByRole('button', { name: 'Turn dating off' }).click(); const m = (await sent('edit'))[0]; assert.deepEqual(m.args, [{ sk: 'x' }]); await page.evaluate(([id, s]) => { window.fromCore({ re: id, ok: null }); window.fromCore({ ev: 'state', data: s }) }, [m.id, { ...s, me: { ...s.me, sk: 'x' } }])
+  await page.getByText('Enjoy it, you two!').waitFor(); assert.equal(await button.count(), 0); assert.deepEqual(errors, [])
+})
