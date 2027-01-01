@@ -47,6 +47,7 @@ The core is JavaScript and runs in Bare, a small engine inside both apps, away f
 | `room.js` | **Everything else**, see below | |
 | `backup.js` | Making and opening the locked backup text | What happens after it: that is in `room.js` |
 | `chat-search.js` | Searching in chats | |
+| `gif.js` | Checking a GIF from someone's phone, and leaving out what is not needed to show it | |
 | `phone.js` | The first file in the engine on a phone: turns lines from the shell into calls to `api.js` | |
 
 `room.js` has one class with everything in it. Its own headings are the closest thing to parts:
@@ -112,7 +113,7 @@ Each line is encrypted by Hyperswarm. A message is four bytes with the length an
 | `code` | What became of your request: the code was used, is too old, or a yes that has to wait. Signed by whoever made the code |
 | `here` | I am the one you chat with, proven with a key only we two have |
 | `mail`, `got` | A chat message directly, and it arrived |
-| `photo`, `pgot` | A photo in a chat, with words if there are any, and it arrived. A phone says in `here` that it knows words with a photo |
+| `photo`, `pgot` | A photo in a chat, with words if there are any, and it arrived. A phone says in `here` that it knows words with a photo, and GIFs |
 | `seen`, `shot` | A photo that opens once was opened, and there was a screenshot |
 
 Every message costs a little of a budget per line, and too much rubbish ends the line. Old and new versions ignore a message they do not know.
