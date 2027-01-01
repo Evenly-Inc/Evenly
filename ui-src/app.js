@@ -44,7 +44,7 @@ function pics(el){el.querySelectorAll('img[data-h]:not([src])').forEach(i=>{
  if(U.pics[h]===0)return;
  U.pics[h]=0;
  ask(i.dataset.k,h).then(async d=>{
-  if(!/^data:image\/jpeg;base64,/.test(d||'')){delete U.pics[h];return}
+  if(!/^data:image\/(jpeg|gif);base64,/.test(d||'')){delete U.pics[h];return}
   const photo={src:d};
   const chatPhoto=i.dataset.k=='photoData';
   if(chatPhoto){
@@ -54,6 +54,8 @@ function pics(el){el.querySelectorAll('img[data-h]:not([src])').forEach(i=>{
    await image.decode();
    photo.width=image.naturalWidth;
    photo.height=image.naturalHeight;
+   // Who asked their phone for less movement sees the first picture, and can play it.
+   if(/^data:image\/gif/.test(d)&&calm()){photo.gif=d;photo.still=photo.src=still(image)}
   }
   const log=chatPhoto&&!$('chat').hidden&&$('log');
   const follow=log&&atChatBottom(log);
@@ -146,7 +148,7 @@ const li=(c,x)=>{const m=last(c.m)||{};x=typeof x=='string'?x:'';return`<button 
 // A sticker, or a few emoji and nothing else, has no bubble around it.
 const only=m=>m.p||m.s=='n'?'':sticker(m.m)?' only':BIG.test(m.m||'')?' only big':'';
 // The words of a message where there is no room for the message itself.
-const words=m=>m.p?'Photo':sticker(m.m)?'Sticker: '+sticker(m.m).n:m.m||'';
+const words=m=>m.p?(m.g?'GIF':'Photo'):sticker(m.m)?'Sticker: '+sticker(m.m).n:m.m||'';
 /* reply and react: hold a message */
 const quoted=(q,n)=>`<b>${q.s=='m'?'You':esc(n)}</b><span>${q.p||q.m?esc(words(q)):'An earlier message'}</span>`;
 const rx=(m,n,i)=>{if(!m.r)return'';const a=m.r.m,b=m.r.t;return`<button class="rx ${m.s}" data-do="hold" data-i="${i}" aria-label="${[a&&'You reacted '+esc(a),b&&esc(n)+' reacted '+esc(b)].filter(Boolean).join('. ')}">${a==b?esc(a)+' 2':esc((b||'')+(a||''))}</button>`};
@@ -177,7 +179,7 @@ function chat(){const c=S.chats.find(c=>c.id==U.cur);if(!c){$('chat')._id=null;r
  // The first retained message can move when the core drops older rows from its window.
  const first=`[data-message="${c.more}"]`;
  const oldTop=!follow&&c.m.length?log.querySelector(first)?.offsetTop:undefined;
- put(log,(c.more?`<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>`:'')+c.m.map((m,i)=>`<p data-message="${c.more+i}" class="${m.s}${m.wait?' wait':''}${only(m)}">${m.ask?`<span class="qt ask"><b>${m.s=='m'?esc(p.n)+' asked':'You asked'}</b><span>${esc(m.ask)}</span></span>`:''}${m.q?`<button class="qt" data-do="jump" data-i="${i}">${quoted(m.q,p.n)}</button>`:''}${m.p?onceOr(m)+(m.c&&!(m.o&&m.s=='t')?`<span class="with">${esc(m.c)}</span>`:''):sticker(m.m)&&m.s!='n'?stick(sticker(m.m)):esc(m.m)}</p>${rx(m,p.n,c.more+i)}${m.wait&&m.p&&!m.out?`<p class="n mine">Not sent yet. ${m.old?`A photo that opens once only goes to the newest Evenly, and ${esc(c.p.n)} has an older one.`:`It goes when ${esc(c.p.n)} is online.`} <button class="link" data-do="unphoto" data-i="${m.p}">Cancel this photo</button></p>`:''}`).join('')+(c.m.some(m=>m.wait&&(!m.p||m.out))?'<p class="n">Faded messages are still on their way.</p>':'')+(c.gap?'<p class="n">An earlier message from them is still on its way.</p>':''));
+ put(log,(c.more?`<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>`:'')+c.m.map((m,i)=>`<p data-message="${c.more+i}" class="${m.s}${m.wait?' wait':''}${only(m)}">${m.ask?`<span class="qt ask"><b>${m.s=='m'?esc(p.n)+' asked':'You asked'}</b><span>${esc(m.ask)}</span></span>`:''}${m.q?`<button class="qt" data-do="jump" data-i="${i}">${quoted(m.q,p.n)}</button>`:''}${m.p?onceOr(m)+(m.g&&calm()?`<button class="link" data-do="play" data-i="${m.p}">Play or stop this GIF</button>`:'')+(m.c&&!(m.o&&m.s=='t')?`<span class="with">${esc(m.c)}</span>`:''):sticker(m.m)&&m.s!='n'?stick(sticker(m.m)):esc(m.m)}</p>${rx(m,p.n,c.more+i)}${m.wait&&m.p&&!m.out?`<p class="n mine">Not sent yet. ${m.old&&m.g?`A GIF only goes to the newest Evenly, and ${esc(c.p.n)} has an older one.`:m.old?`A photo that opens once only goes to the newest Evenly, and ${esc(c.p.n)} has an older one.`:`It goes when ${esc(c.p.n)} is online.`} <button class="link" data-do="unphoto" data-i="${m.p}">Cancel this ${m.g?'GIF':'photo'}</button></p>`:''}`).join('')+(c.m.some(m=>m.wait&&(!m.p||m.out))?'<p class="n">Faded messages are still on their way.</p>':'')+(c.gap?'<p class="n">An earlier message from them is still on its way.</p>':''));
  if(follow)log.scrollTop=log.scrollHeight;
  else if(oldTop!==undefined)log.scrollTop=scroll+log.querySelector(first).offsetTop-oldTop;
 }
@@ -185,8 +187,8 @@ function chat(){const c=S.chats.find(c=>c.id==U.cur);if(!c){$('chat')._id=null;r
 /* a photo for a chat: you see it first, say how it goes, and only then it is sent.
    A match that comes in meanwhile waits until this is done, so neither gets lost */
 const HOW=[[0,'Normal'],[1,'Once'],[3,'3 sec'],[10,'10 sec']];
-function showPic(who,d){const c=S.chats.find(c=>c.id==who);if(!c||c.end||U.tab!='chat'||U.cur!=who)return;const g=$('dlg');if(g.open&&g.className=='match')U.matched=g.querySelector('[data-do=chat]').dataset.i;U.photo={who,d,n:c.p.n,how:0};
- sheet(`<form class="g" id="pf"><h2>Send this photo to ${esc(c.p.n)}?</h2><img alt="The photo you chose" src="${d}"><input type="text" id="pc" maxlength="5000" aria-label="Words with the photo" autocomplete="off" placeholder="Add a few words"><div class="opts" role="group" aria-label="How long can they see it?">${HOW.map(([k,t])=>`<button type="button" data-do="howpic" data-i="${k}">${t}</button>`).join('')}</div><p class="s" id="ph" aria-live="polite"></p><div class="row"><button type="button" class="b o" data-do="shut">Don’t send</button><button class="b" style="flex:1">Send</button></div></form>`,'pic');howPic()}
+function showPic(who,d){const c=S.chats.find(c=>c.id==who);if(!c||c.end||U.tab!='chat'||U.cur!=who)return;const gif=/^data:image\/gif/.test(d),g=$('dlg');if(g.open&&g.className=='match')U.matched=g.querySelector('[data-do=chat]').dataset.i;U.photo={who,d,n:c.p.n,how:0};
+ sheet(`<form class="g" id="pf"><h2>Send this ${gif?'GIF':'photo'} to ${esc(c.p.n)}?</h2><img alt="The ${gif?'GIF':'photo'} you chose" src="${d}"><input type="text" id="pc" maxlength="5000" aria-label="Words with the ${gif?'GIF':'photo'}" autocomplete="off" placeholder="Add a few words">${gif?'':`<div class="opts" role="group" aria-label="How long can they see it?">${HOW.map(([k,t])=>`<button type="button" data-do="howpic" data-i="${k}">${t}</button>`).join('')}</div>`}<p class="s" id="ph" aria-live="polite"></p><div class="row"><button type="button" class="b o" data-do="shut">Don’t send</button><button class="b" style="flex:1">Send</button></div></form>`,'pic');howPic()}
 function howPic(){const p=U.photo,n=esc(p.n);document.querySelectorAll('#pf [data-do=howpic]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.i==p.how));
  $('ph').innerHTML=p.how?`${n} can open it one time${p.how>1?`, for ${p.how} seconds`:''}. Then it is gone from both phones${$('pc').value.trim()?', with your words':''}. Someone can still take a picture of their screen with another phone.`:`It stays in the chat, for you and ${n}.`}
 
@@ -331,6 +333,7 @@ near(){if($('dlg').open)shut();EvenlyNative.askNear()},notices(){EvenlyNative.no
  reply(){U.re=U.on;shut();showReply();$('ci').focus()},noreply(){U.re=null;showReply()},
  copy(){const a=document.createElement('textarea');a.value=U.on.m;$('dlg').append(a);a.select();const ok=document.execCommand('copy');a.remove();shut();toast(ok?'Copied':'Could not copy here.')},
  jump(i){const c=S.chats.find(c=>c.id==U.cur),q=c.m[i].q,n=c.m.findIndex(x=>x.s==q.s&&x.t===q.t&&(q.p?x.p==q.p:q.m&&(x.m||'').startsWith(q.m)));if(n<0)return toast(q.p||q.m?'That message is further back. Tap Older messages first.':'That message is not on this phone.');const e=$('log').querySelector(`[data-message="${c.more+n}"]`);e.scrollIntoView({block:'center'});e.classList.remove('hit');void e.offsetWidth;e.classList.add('hit')},
+ play(h){const p=U.pics[h];if(!p||!p.gif)return;p.src=p.src==p.gif?p.still:p.gif;document.querySelectorAll(`img[data-h="${h}"]`).forEach(x=>x.src=p.src)},
  pick(){U.pick='chat';$('file').click()},snap(){U.pick='chat';$('cam').click()},howpic(i){U.photo.how=+i;howPic()},sendpic(){const p=U.photo;if(!p)return;const w=$('pc').value.trim();U.photo=null;shut();put($('dlg'),'');if(!S.chats.some(c=>c.id==p.who&&!c.end))return toast('This chat has ended.');tell('photo',p.who,p.d,...(w?[p.how==1||p.how||null,w]:p.how?[p.how==1||p.how]:[]))},once(i,d0){if(ONCE)return;const me=ONCE={},who=U.cur,sec=+d0.sec||0,w=(S.chats.find(c=>c.id==who).m.find(m=>m.p==i)||{}).c,free=()=>{if(ONCE==me)ONCE=null};ask('once',who,i).then(d=>{if(!/^data:image\/jpeg;base64,/.test(d||'')){free();return toast('This photo is gone.')}secure(true);U.once=who;const o=document.createElement('div');o.id='once';o.setAttribute('role','dialog');o.innerHTML=`<img alt="" src="${d}">${w?`<p class="with">${esc(w)}</p>`:''}<p id="left">${sec?closes(sec):'This photo opens once. Tap to close it. Then it is gone.'}</p>`;let t=0;o.onclick=()=>{if(ONCE!=me)return;clearInterval(t);o.remove();U.once=null;secure(false);free()};document.body.appendChild(o);const end=performance.now()+sec*1000;if(sec)t=setInterval(()=>{const n=Math.ceil((end-performance.now())/1000);if(n<1)return o.onclick();if($('left').textContent!=closes(n))$('left').textContent=closes(n)},100)}).catch(e=>{free();toast(e.message)})},usepic(){const o=CROP;if(!o||!U.ed)return shut();const c=document.createElement('canvas');c.width=Math.round(Math.min(800,o.w));c.height=Math.round(c.width*5/4);{const g=c.getContext('2d'),k=c.width/o.w;g.drawImage(o.bg,0,0,c.width,c.height);g.drawImage(o.i,-o.x*k,-o.y*k,o.i.width*k,o.i.height*k)}U.ed.photos=[...U.ed.photos,jpeg(c,165000)].slice(0,9);shut();render()},addpic(){U.pick='me';$('file').click()},unpic(i){U.ed.photos=U.ed.photos.filter((_,j)=>j!=i);render()},
  async next(){$('toast').textContent='';if(U.step<0){U.step=0;U.solo=0;return render()}const L=steps(),k=L[U.step][0],at=U.step,m=await CHECK[k](U.ed);if(U.step!=at)return;if(m)return toast(m);if(U.step<L.length-1){U.step++;render();$('join').scrollTop=0}else act.signup()},prev(){U.step--;render()},
  async signup(){const home=U.ed.sk=='x'?'friends':'find';U.busy=1;render();try{await ask('signup',clean(U.ed),U.city.id,U.solo?null:U.code);U.area=U.city.name;U.gone={};U.undo=[];keep();go(home)}catch(e){toast(e.message)}U.busy=0;render()},
@@ -371,6 +374,9 @@ near(){if($('dlg').open)shut();EvenlyNative.askNear()},notices(){EvenlyNative.no
  nocode(){U.solo=1;U.step=0;render()}, sure(){U.sure=1;render()},unsure(){U.sure=0;render()},async erase(){if(U.stay&&window.EvenlyNative&&EvenlyNative.stay)EvenlyNative.stay(false);Object.assign(U,{stay:false,sure:0,cur:null,draft:{},area:null,city:null,find:'',gone:{},undo:[],pics:{},top:null,step:-1,used:[],liked:{},re:null});keep();await tell('erase')}};
 // The page has read the photo. Android can now throw away the file that the camera wrote.
 const picked=()=>{try{if(window.EvenlyNative&&EvenlyNative.picked)EvenlyNative.picked()}catch{}};window.nocam=()=>toast('There is no camera app on this phone.');
+// A GIF from your own phone goes as it is, because a drawing of it would stand still. The core checks it, and so does the other phone.
+function ownGif(t){const f=t.files[0],who=U.cur;t.value='';picked();if(f.size>2097152)return toast('This GIF is larger than 2 MB. Choose a smaller one.');const r=new FileReader();r.onload=()=>{const d=String(r.result),i=new Image();i.onload=()=>showPic(who,d);i.onerror=()=>toast('This phone can’t open that GIF.');i.src=d};r.onerror=()=>toast('This phone can’t open that GIF.');r.readAsDataURL(f)}
+const still=i=>{const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;c.getContext('2d').drawImage(i,0,0);return c.toDataURL('image/png')};
 const jpeg=(c,cap)=>{let q=.84,d;do{d=c.toDataURL('image/jpeg',q);q-=.1}while(d.length>cap&&q>.1);return d};
 /* a profile photo is 4:5: you choose which part, by sliding it and zooming (two fingers, the wheel, the slider or the keys) */
 let CROP=null;
@@ -400,6 +406,7 @@ document.addEventListener('input',e=>{const t=e.target;if(t.id=='hi')U.draft['h'
 document.addEventListener('change',e=>{const t=e.target;if(t.id=='quiet'){U.quiet=t.checked;keep();tone()}
  else if(t.id=='stay'){U.stay=t.checked;keep();EvenlyNative.stay(t.checked);render()}
  else if(t.id=='bkfile'&&t.files[0]){const f=t.files[0],r=new FileReader();t.value='';r.onload=()=>{U.bk={name:f.name,text:String(r.result)};act.bkin()};r.readAsText(f)}
+ else if(t.id=='file'&&U.pick!='me'&&t.files[0]&&t.files[0].type=='image/gif')ownGif(t);
  else if((t.id=='file'||t.id=='cam')&&t.files[0]){const u=URL.createObjectURL(t.files[0]),i=new Image(),me=U.pick=='me',who=U.cur;t.value='';i.onload=()=>{picked();const c=document.createElement('canvas'),g=c.getContext('2d');let W=i.width,H=i.height;if(me)return crop(i,u);const k=Math.min(1,900/Math.max(W,H));c.width=W*k;c.height=H*k;g.drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);showPic(who,jpeg(c,380000))};i.onerror=()=>{picked();toast('This phone can’t open that photo.')};i.src=u}});
 // The keyboard and the panel take each other’s place.
 document.addEventListener('focusin',e=>{if(e.target.id=='ci'&&!$('pk').hidden)showPicker(false)});

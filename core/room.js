@@ -4,6 +4,7 @@ const Hyperswarm = require('hyperswarm')
 const b4a = require('b4a')
 const fs = require('fs')
 const path = require('path')
+const Gif = require('./gif')
 const c = require('./crypto')
 const Code = require('./code')
 const R = require('./records')
@@ -363,7 +364,7 @@ class Room {
       const d = this._pic(m.h); if (d) give(d)
       else if (!m.on && [...this.of('p')].some(k => this.get(k).ph.includes(m.h))) { con.budget -= 20; con.photos.add(m.h); this.img(m.h, con).then(give) } // those two may not reach each other. One step only, so a question never goes round
     } else if (m.a === 'code') { if (this.me) this._heardCode(m.m) } else if (m.a === 'pic' && c.isHex(m.h, 32)) { if (this.asked.has(m.h) && !this._keepPic(m.h, m.d)) con.bad++ } else if (m.a === 'here' && this.me && Array.isArray(m.t)) { // direct line for a chat
-      if (m.g) con.rcpt = 1; if (m.o) con.once = 1; if (m.c) con.words = 1
+      if (m.g) con.rcpt = 1; if (m.o) con.once = 1; if (m.c) con.words = 1; if (m.v) con.gif = 1
       const named = new Set(m.t.slice(0, 5000)); con.budget -= m.t.length / 50
       for (const who in this.S.chats) {
         if (!con.chats.has(who) && this.keysOf(who).some(k => named.has(this._here(k, con.pk)))) { con.chats.add(who); this._announceChats(con); this._resend(false, who); this._photosOut(who); this._onceOut(who); this.save(); this.changed() }
@@ -1250,7 +1251,7 @@ class Room {
     for (const [k, d] of this.meets) if (!want.has(k)) { this.meets.delete(k); d.destroy().catch(() => {}) }
   }
 
-  _announceChats (con) { if (!this.me) return; const mine = c.hex(this.swarm.keyPair.publicKey); const t = Object.keys(this.S.chats).filter(w => !this.S.chats[w].end).slice(-1500).flatMap(w => this.keysOf(w).map(k => this._here(k, mine))); if (t.length) this._send(con, { a: 'here', t, g: 1, o: 1, c: 1 }) } // g: this phone confirms a chat photo when it has it. o: it knows photos that open once. c: it knows words with a photo
+  _announceChats (con) { if (!this.me) return; const mine = c.hex(this.swarm.keyPair.publicKey); const t = Object.keys(this.S.chats).filter(w => !this.S.chats[w].end).slice(-1500).flatMap(w => this.keysOf(w).map(k => this._here(k, mine))); if (t.length) this._send(con, { a: 'here', t, g: 1, o: 1, c: 1, v: 1 }) } // g: this phone confirms a chat photo when it has it. o: it knows photos that open once. c: it knows words with a photo. v: it knows GIFs
   direct (who) { for (const con of this.conns) if (con.chats.has(who)) return con; return null }
 
   async _mailOut (who, body) {
@@ -1406,10 +1407,12 @@ class Room {
   photo (who, data, once, words) { // once: true, or the number of seconds it stays open. words: they belong to the photo, and go when it goes
     const con = this.direct(who); const ch = this.S.chats[who]
     if (!ch || ch.end) return
-    if (typeof data !== 'string' || !JPEG.test(data) || data.length > PHOTO) throw Error('That photo is too large.')
+    const gif = typeof data === 'string' && data.startsWith('data:image/gif') // from their own phone. It always stays in the chat
+    if (gif) { data = once ? null : Gif.read(data); if (!data) throw Error('This GIF can’t be sent. It is damaged, or larger than 2 MB.') }
+    else if (typeof data !== 'string' || !JPEG.test(data) || data.length > PHOTO) throw Error('That photo is too large.')
     words = typeof words === 'string' ? words.trim().slice(0, 5000) : ''
     // Photos only travel directly between the two phones. When the other one is away, it waits here and goes when they are back.
-    ch.m.push({ s: 'm', p: this._keepPhoto(data), t: this.now(), w: 1, ...(once ? { o: 1, ...(once > 1 && once <= 60 ? { sec: Math.round(once) } : {}) } : {}), ...(words ? { c: words } : {}) }); this._photosOut(who); this.save(); this.changed()
+    ch.m.push({ s: 'm', p: this._keepPhoto(data), t: this.now(), w: 1, ...(gif ? { g: 1 } : {}), ...(once ? { o: 1, ...(once > 1 && once <= 60 ? { sec: Math.round(once) } : {}) } : {}), ...(words ? { c: words } : {}) }); this._photosOut(who); this.save(); this.changed()
   }
   // A photo that has not left yet can be taken back.
   unphoto (who, id) {
@@ -1423,6 +1426,7 @@ class Room {
       if (!m.w || !m.p) continue
       if (con.pout?.has(m.p)) continue // sent over this connection already
       if (m.o && !(con.once && con.rcpt && (con.words || !m.c))) { if (!m.old) { m.old = 1; delete this._saved[who] } continue } // an older version would show it as a normal photo, or leave the words out, so it waits
+      if (m.g && !(con.gif && con.rcpt)) { if (!m.old) { m.old = 1; delete this._saved[who] } continue } // an older version can not show it, so it waits
       let data = null; try { data = this.photoData(m.p) } catch {} // after a backup the photo itself is not here any more
       if (data && m.c && !con.words) { const words = m.c; delete m.c; delete this._saved[who]; Promise.resolve(this.say(who, words)).catch(() => {}) } // an older version would leave the words out, so they go as a message of their own
       // A phone that confirms photos gets it again on the next connection, until it says it has it. An older phone gets it once, as before.
@@ -1438,15 +1442,16 @@ class Room {
   photoData (id) { return c.isHex(id, 12) ? fs.readFileSync(path.join(this.dir, 'photos', id), 'utf8') : null }
 
   _photo (m, con) {
-    const ch = this.S.chats[m.who]; if (!ch || ch.end || typeof m.box !== 'string' || m.box.length > PHOTO * 1.5) return
+    const ch = this.S.chats[m.who]; if (!ch || ch.end || typeof m.box !== 'string' || m.box.length > Gif.FILE * 1.8) return // a GIF is the largest
     let b = null; for (const k of this.keysOf(m.who)) b = b || c.unlock(this._lockKey(k, m.who, 'photo'), m.box)
-    if (!b || typeof b.p !== 'string' || !JPEG.test(b.p) || b.p.length > PHOTO) return
+    if (!b || typeof b.p !== 'string') return
+    const gif = b.p.startsWith('data:image/gif'); if (gif ? b.o || !(b.p = Gif.read(b.p)) : !JPEG.test(b.p) || b.p.length > PHOTO) return
     const i = c.isHex(b.i, 12) ? b.i : null // the sender's name for this photo, so a second copy is seen as the same one
     const words = typeof b.c === 'string' ? b.c.trim().slice(0, 5000) : ''
     const had = i && ch.m.find(x => x.s === 't' && x.oi === i)
     if (!had) {
       // It only counts, and is only confirmed, when the photo and its place in the chat are really on this phone. If writing fails, nothing stays and the sender tries again.
-      let row = null; try { row = { s: 't', p: this._keepPhoto(b.p), t: this.now(), ...(i ? { oi: i } : {}), ...(b.o && i ? { o: 1, ...(b.s > 1 && b.s <= 60 ? { sec: Math.round(b.s) } : {}) } : {}), ...(words ? { c: words } : {}) }; ch.m.push(row); ch.un = (ch.un || 0) + 1; this.save(true) } catch (e) { if (row) { const at = ch.m.indexOf(row); if (at >= 0) { ch.m.splice(at, 1); ch.un = Math.max(0, ch.un - 1) } delete this._saved[m.who]; try { fs.unlinkSync(path.join(this.dir, 'photos', row.p)) } catch {} } return }
+      let row = null; try { row = { s: 't', p: this._keepPhoto(b.p), t: this.now(), ...(i ? { oi: i } : {}), ...(gif ? { g: 1 } : {}), ...(b.o && i ? { o: 1, ...(b.s > 1 && b.s <= 60 ? { sec: Math.round(b.s) } : {}) } : {}), ...(words ? { c: words } : {}) }; ch.m.push(row); ch.un = (ch.un || 0) + 1; this.save(true) } catch (e) { if (row) { const at = ch.m.indexOf(row); if (at >= 0) { ch.m.splice(at, 1); ch.un = Math.max(0, ch.un - 1) } delete this._saved[m.who]; try { fs.unlinkSync(path.join(this.dir, 'photos', row.p)) } catch {} } return }
       this._newer(m.who); this.save(); this.note('photo', m.who); this.changed()
     } else if (!this._hasPhoto(had)) { // the row is here but the photo is not: put the photo back under the same row, and confirm only when that is written
       try { fs.mkdirSync(path.join(this.dir, 'photos'), { recursive: true }); this._put('photos/' + had.p, b.p); delete this._saved[m.who]; this.save(true) } catch { return }
@@ -1709,7 +1714,7 @@ class Room {
 }
 
 const start = (m, n = 120) => { const a = [...m.slice(0, n * 2)]; return a.length > n || m.length > n * 2 ? a.slice(0, n).join('') : m } // whole characters only, also of emoji
-const quote = (x) => ({ s: x.s, t: x.t, ...(x.p ? { p: x.p } : { m: start(x.m) }) })
+const quote = (x) => ({ s: x.s, t: x.t, ...(x.p ? { p: x.p, ...(x.g ? { g: 1 } : {}) } : { m: start(x.m) }) })
 const isEmoji = (e) => typeof e === 'string' && e.length <= 32 && /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator})[\p{Extended_Pictographic}\p{Emoji_Component}]*$/u.test(e)
 const slim = (p) => { if (!p) return p; const { keys, sig, w, fr, ...rest } = p; return rest }
 const wants = (sk, g) => sk === 'a' || sk === g

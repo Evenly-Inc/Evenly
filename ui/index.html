@@ -256,7 +256,7 @@ function pics(el) {
     if (U.pics[h] === 0) return;
     U.pics[h] = 0;
     ask(i.dataset.k, h).then(async (d) => {
-      if (!/^data:image\/jpeg;base64,/.test(d || "")) {
+      if (!/^data:image\/(jpeg|gif);base64,/.test(d || "")) {
         delete U.pics[h];
         return;
       }
@@ -268,6 +268,10 @@ function pics(el) {
         await image.decode();
         photo.width = image.naturalWidth;
         photo.height = image.naturalHeight;
+        if (/^data:image\/gif/.test(d) && calm()) {
+          photo.gif = d;
+          photo.still = photo.src = still(image);
+        }
       }
       const log = chatPhoto && !$("chat").hidden && $("log");
       const follow = log && atChatBottom(log);
@@ -578,7 +582,7 @@ const li = (c, x) => {
   return `<button class="it" id="c-${c.id}" data-do="chat" data-i="${c.id}">${av(c.p)}<div><h3>${nm(c.p)}${c.sure ? OKAY : ""}</h3><p class="s${c.un && !c.end ? " new" : ""}">${c.un && c.rn ? `Reacted ${esc(c.rn)} to your message` : x && !(c.un && m.s == "t") ? x : esc(words(m))}</p></div>${c.un && !c.end ? `<span class="cnt" role="img" aria-label="${c.un} new">${c.un > 99 ? "99+" : c.un}</span>` : ""}</button>`;
 };
 const only = (m) => m.p || m.s == "n" ? "" : sticker(m.m) ? " only" : BIG.test(m.m || "") ? " only big" : "";
-const words = (m) => m.p ? "Photo" : sticker(m.m) ? "Sticker: " + sticker(m.m).n : m.m || "";
+const words = (m) => m.p ? m.g ? "GIF" : "Photo" : sticker(m.m) ? "Sticker: " + sticker(m.m).n : m.m || "";
 const quoted = (q, n) => `<b>${q.s == "m" ? "You" : esc(n)}</b><span>${q.p || q.m ? esc(words(q)) : "An earlier message"}</span>`;
 const rx = (m, n, i) => {
   if (!m.r) return "";
@@ -674,7 +678,7 @@ function chat() {
   log._rx = l.r;
   const first = `[data-message="${c.more}"]`;
   const oldTop = !follow && c.m.length ? (_a = log.querySelector(first)) == null ? void 0 : _a.offsetTop : void 0;
-  put(log, (c.more ? `<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>` : "") + c.m.map((m, i) => `<p data-message="${c.more + i}" class="${m.s}${m.wait ? " wait" : ""}${only(m)}">${m.ask ? `<span class="qt ask"><b>${m.s == "m" ? esc(p.n) + " asked" : "You asked"}</b><span>${esc(m.ask)}</span></span>` : ""}${m.q ? `<button class="qt" data-do="jump" data-i="${i}">${quoted(m.q, p.n)}</button>` : ""}${m.p ? onceOr(m) + (m.c && !(m.o && m.s == "t") ? `<span class="with">${esc(m.c)}</span>` : "") : sticker(m.m) && m.s != "n" ? stick(sticker(m.m)) : esc(m.m)}</p>${rx(m, p.n, c.more + i)}${m.wait && m.p && !m.out ? `<p class="n mine">Not sent yet. ${m.old ? `A photo that opens once only goes to the newest Evenly, and ${esc(c.p.n)} has an older one.` : `It goes when ${esc(c.p.n)} is online.`} <button class="link" data-do="unphoto" data-i="${m.p}">Cancel this photo</button></p>` : ""}`).join("") + (c.m.some((m) => m.wait && (!m.p || m.out)) ? '<p class="n">Faded messages are still on their way.</p>' : "") + (c.gap ? '<p class="n">An earlier message from them is still on its way.</p>' : ""));
+  put(log, (c.more ? `<button class="link" id="older" data-do="older" style="align-self:center">Older messages</button>` : "") + c.m.map((m, i) => `<p data-message="${c.more + i}" class="${m.s}${m.wait ? " wait" : ""}${only(m)}">${m.ask ? `<span class="qt ask"><b>${m.s == "m" ? esc(p.n) + " asked" : "You asked"}</b><span>${esc(m.ask)}</span></span>` : ""}${m.q ? `<button class="qt" data-do="jump" data-i="${i}">${quoted(m.q, p.n)}</button>` : ""}${m.p ? onceOr(m) + (m.g && calm() ? `<button class="link" data-do="play" data-i="${m.p}">Play or stop this GIF</button>` : "") + (m.c && !(m.o && m.s == "t") ? `<span class="with">${esc(m.c)}</span>` : "") : sticker(m.m) && m.s != "n" ? stick(sticker(m.m)) : esc(m.m)}</p>${rx(m, p.n, c.more + i)}${m.wait && m.p && !m.out ? `<p class="n mine">Not sent yet. ${m.old && m.g ? `A GIF only goes to the newest Evenly, and ${esc(c.p.n)} has an older one.` : m.old ? `A photo that opens once only goes to the newest Evenly, and ${esc(c.p.n)} has an older one.` : `It goes when ${esc(c.p.n)} is online.`} <button class="link" data-do="unphoto" data-i="${m.p}">Cancel this ${m.g ? "GIF" : "photo"}</button></p>` : ""}`).join("") + (c.m.some((m) => m.wait && (!m.p || m.out)) ? '<p class="n">Faded messages are still on their way.</p>' : "") + (c.gap ? '<p class="n">An earlier message from them is still on its way.</p>' : ""));
   if (follow) log.scrollTop = log.scrollHeight;
   else if (oldTop !== void 0) log.scrollTop = scroll + log.querySelector(first).offsetTop - oldTop;
 }
@@ -682,10 +686,10 @@ const HOW = [[0, "Normal"], [1, "Once"], [3, "3 sec"], [10, "10 sec"]];
 function showPic(who, d) {
   const c = S.chats.find((c2) => c2.id == who);
   if (!c || c.end || U.tab != "chat" || U.cur != who) return;
-  const g = $("dlg");
+  const gif = /^data:image\/gif/.test(d), g = $("dlg");
   if (g.open && g.className == "match") U.matched = g.querySelector("[data-do=chat]").dataset.i;
   U.photo = { who, d, n: c.p.n, how: 0 };
-  sheet(`<form class="g" id="pf"><h2>Send this photo to ${esc(c.p.n)}?</h2><img alt="The photo you chose" src="${d}"><input type="text" id="pc" maxlength="5000" aria-label="Words with the photo" autocomplete="off" placeholder="Add a few words"><div class="opts" role="group" aria-label="How long can they see it?">${HOW.map(([k, t]) => `<button type="button" data-do="howpic" data-i="${k}">${t}</button>`).join("")}</div><p class="s" id="ph" aria-live="polite"></p><div class="row"><button type="button" class="b o" data-do="shut">Don’t send</button><button class="b" style="flex:1">Send</button></div></form>`, "pic");
+  sheet(`<form class="g" id="pf"><h2>Send this ${gif ? "GIF" : "photo"} to ${esc(c.p.n)}?</h2><img alt="The ${gif ? "GIF" : "photo"} you chose" src="${d}"><input type="text" id="pc" maxlength="5000" aria-label="Words with the ${gif ? "GIF" : "photo"}" autocomplete="off" placeholder="Add a few words">${gif ? "" : `<div class="opts" role="group" aria-label="How long can they see it?">${HOW.map(([k, t]) => `<button type="button" data-do="howpic" data-i="${k}">${t}</button>`).join("")}</div>`}<p class="s" id="ph" aria-live="polite"></p><div class="row"><button type="button" class="b o" data-do="shut">Don’t send</button><button class="b" style="flex:1">Send</button></div></form>`, "pic");
   howPic();
 }
 function howPic() {
@@ -1288,6 +1292,12 @@ const act = {
     void e.offsetWidth;
     e.classList.add("hit");
   },
+  play(h) {
+    const p = U.pics[h];
+    if (!p || !p.gif) return;
+    p.src = p.src == p.gif ? p.still : p.gif;
+    document.querySelectorAll(`img[data-h="${h}"]`).forEach((x) => x.src = p.src);
+  },
   pick() {
     U.pick = "chat";
     $("file").click();
@@ -1619,6 +1629,28 @@ const picked = () => {
   }
 };
 window.nocam = () => toast("There is no camera app on this phone.");
+function ownGif(t) {
+  const f = t.files[0], who = U.cur;
+  t.value = "";
+  picked();
+  if (f.size > 2097152) return toast("This GIF is larger than 2 MB. Choose a smaller one.");
+  const r = new FileReader();
+  r.onload = () => {
+    const d = String(r.result), i = new Image();
+    i.onload = () => showPic(who, d);
+    i.onerror = () => toast("This phone can’t open that GIF.");
+    i.src = d;
+  };
+  r.onerror = () => toast("This phone can’t open that GIF.");
+  r.readAsDataURL(f);
+}
+const still = (i) => {
+  const c = document.createElement("canvas");
+  c.width = i.naturalWidth;
+  c.height = i.naturalHeight;
+  c.getContext("2d").drawImage(i, 0, 0);
+  return c.toDataURL("image/png");
+};
 const jpeg = (c, cap) => {
   let q = 0.84, d;
   do {
@@ -1784,7 +1816,8 @@ document.addEventListener("change", (e) => {
       act.bkin();
     };
     r.readAsText(f);
-  } else if ((t.id == "file" || t.id == "cam") && t.files[0]) {
+  } else if (t.id == "file" && U.pick != "me" && t.files[0] && t.files[0].type == "image/gif") ownGif(t);
+  else if ((t.id == "file" || t.id == "cam") && t.files[0]) {
     const u = URL.createObjectURL(t.files[0]), i = new Image(), me = U.pick == "me", who = U.cur;
     t.value = "";
     i.onload = () => {
