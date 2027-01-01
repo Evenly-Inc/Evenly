@@ -924,7 +924,7 @@ window.goBack = () => {
   return false;
 };
 const person = (i) => S.people.find((p) => p.id == i) || (S.chats.find((c) => c.id == i) || S.sent.find((c) => c.id == i) || {}).p;
-const reps = (i, n) => `<div class="g"><h2>Block ${esc(n)}?</h2><p>You won’t see each other any more. You can undo this under You.</p><button class="b o w" data-do="report" data-i="${i}" data-w="block">Just block</button><button class="b w" data-do="report" data-i="${i}" data-w="warn">Block and warn my friends</button><p class="s">Warn when it was a bad experience, like a fake profile or harassment. Your friends’ phones then show ${esc(n)} less or not at all, and are a little more careful with people ${esc(n)} invited. It fades with every step, so nobody’s whole circle gets blocked. If you’re in danger, call your local emergency number.</p><button class="link" data-do="shut">Cancel</button></div>`;
+const reps = (i, n) => `<div class="g"><h2>Block ${esc(n)}?</h2><p>You won’t see each other any more. You can undo this under You.</p><button class="b o w" data-do="report" data-i="${i}" data-w="block">Just block</button><button class="b w" data-do="report" data-i="${i}" data-w="warn">Block and warn my friends</button><p class="s">Warn when it was a bad experience, like a fake profile, harassment, or someone who seems to be under 18. Your friends’ phones don’t hear the reason. They then show ${esc(n)} less or not at all, and are a little more careful with people ${esc(n)} invited. It fades with every step, so nobody’s whole circle gets blocked. If you’re in danger, call your local emergency number.</p><button class="link" data-do="shut">Cancel</button></div>`;
 const share = async (t) => {
   try {
     if (window.EvenlyNative && EvenlyNative.share) return EvenlyNative.share(t);
@@ -935,7 +935,7 @@ const share = async (t) => {
     toast("Could not copy here.");
   }
 };
-const invitation = (c) => `Join me on Evenly, an app for meeting people through people you know. No company, no fees. Install it, copy this whole message, and tap Paste in the app. The code works once, for 24 hours:
+const invitation = (c) => `Join me on Evenly, an app for meeting people through people you know. No company, no fees. It’s for people of 18 and over, so please don’t pass it on to anyone younger. Install it, copy this whole message, and tap Paste in the app. The code works once, for 24 hours:
 
 ${c}`;
 const noWifi = () => !!(window.EvenlyNative && EvenlyNative.near && !EvenlyNative.near());
