@@ -28,6 +28,16 @@ async function main () {
   const t = ms(() => { for (let i = 0; i < 1000; i++) a._message(k, { a: 'sum', p: line(), o: '' }) }); const e = ms(() => { for (let i = 0; i < 1000; i++) a._message(k, { a: 'r', r: [], e: 1 }) }); await rest(20)
   assert(t < 400, t + ' ms'); assert(e < 400, e + ' ms'); assert(k.budget < 12000 - 2000); a.conns.clear(); ok('a tiny message costs next to nothing (' + (t / 1000).toFixed(3) + ' ms each)')
 
+  // Keys have one size. Anything else is refused before it is kept, and a phone that goes on with it loses the line.
+  let cut = 0; k = con({ hi: false, stream: { destroy () { cut++ } } }); const good = c.identity(c.random(), '').keys
+  const data = (m) => { const body = Buffer.from(JSON.stringify(m)); const head = Buffer.alloc(4); head.writeUInt32BE(body.length); a._data(k, Buffer.concat([head, body])) }
+  k.buf = []; k.len = 0; k.bad = 0; data({ a: 'r', r: [{ k: 'f', rm: 'else', keys: good }] }); assert.strictEqual(k.keys.size, 1); assert.strictEqual(k.bad, 0)
+  for (const keys of [good + 'A', good.slice(1), '']) data({ a: 'r', r: [{ k: 'f', rm: 'else', keys }] }); assert.strictEqual(k.keys.size, 1); assert.strictEqual(k.bad, 3); assert(!cut)
+  for (let i = 0; i < 18; i++) data({ a: 'r', r: [{ k: 'f', rm: 'else', keys: good + 'A' }] }); assert.strictEqual(k.keys.size, 1); assert(cut); ok('keys of the wrong size are not kept')
+
+  // An answer came in, so waiting for it is over.
+  const waits = a.timers.size; for (let i = 0; i < 100; i++) { k = con(); k.busy = a.later(15000, () => {}); a.sync.got(k) } await rest(50); assert(a.timers.size <= waits + 5, String(a.timers.size - waits)); ok('a wait that is over leaves nothing behind')
+
   // Many first messages from people whose card has not arrived yet.
   const b = make(); await b.signup(prof('Bo', 'm'), 'x1', null); b.rm = 'x1'; b.publishCard(); let opened = 0; const unseal = c.unseal; const who = Array.from({ length: 60 }, () => c.identity(c.random(), ''))
   for (const w of who) b.put({ k: 'h', rm: 'x1', t: now, w: 0, to: b.me.id, box: c.seal(c.sign({ k: 'hello', pk: w.id, to: b.me.id, m: 'Hi', ck: c.hex(c.random(32)), t: now }, w), b.me.keys) })
