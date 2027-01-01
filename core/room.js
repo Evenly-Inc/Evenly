@@ -27,6 +27,7 @@ const PIECE = 1024 * 1024 // read and write the storage in parts of this size
 // So they are all filled up to one of a few sizes. Nearly everything fits in the first.
 const SIZES = [2048, 4096, 8192, 16384, 22000]
 const fill = (o) => { const n = b4a.byteLength(JSON.stringify({ ...o, z: '' })); const to = SIZES.find(x => x >= n); return to ? { ...o, z: ' '.repeat(to - n) } : o }
+const QUIET = 8 * DAY // a profile that was not renewed for so long comes after all others
 const KEEP = 15 * DAY // how long I remember a code that nobody used: a request lasts 14 days
 const GAP = 3 * 60e3 // messages often arrive in another order for a moment. After this I say that one is missing
 const PIC_SPACE = 80 * 1024 * 1024 // most that other people's photos may take up here
@@ -1637,7 +1638,7 @@ class Room {
       // Then the way to them counts, see T.chance. The seed is the same on both phones, so if you see them they often see you.
       let seed = this._draws.m.get(r.pk)
       if (seed === undefined) this._draws.m.set(r.pk, seed = parseInt(c.hex(c.hash('draw', String(night), ...[r.pk, this.me.id].sort()).subarray(0, 6)), 16) / 2 ** 48)
-      out.push({ id: r.pk, n: r.n, age: r.age, g: r.g, want: r.want, tags: r.tags, job: r.job, q: r.q, bio: r.bio, ph: r.ph, ...f, fit, warned: (shade.base.get(r.pk) || 0) >= 0.25, steps, branch: this.branch(r.pk), ...(ans ? { ans: ans.m, aid: ans.id, at: ans.t } : {}), draw: { seed: seed || 2 ** -48, w: (0.4 + fit) / (1 + f.w / 3 + f.o / 6), part: part.get(r.pk) || 0 } })
+      out.push({ id: r.pk, t: r.t, n: r.n, age: r.age, g: r.g, want: r.want, tags: r.tags, job: r.job, q: r.q, bio: r.bio, ph: r.ph, ...f, fit, warned: (shade.base.get(r.pk) || 0) >= 0.25, steps, branch: this.branch(r.pk), ...(ans ? { ans: ans.m, aid: ans.id, at: ans.t } : {}), draw: { seed: seed || 2 ** -48, w: (0.4 + fit) / (1 + f.w / 3 + f.o / 6), part: part.get(r.pk) || 0 } })
     }
     const chance = T.chance(out.map(p => p.draw.part)) // the logarithm of what it was: a number this small would become 0
     for (const p of out) p.draw = Math.log(p.draw.seed) / (p.draw.w * chance(p.draw.part)) + Math.log(1 - (shade.reach.get(p.id) || 0))
@@ -1645,17 +1646,20 @@ class Room {
     // People who answered come first, and take turns per branch: one from each, then the next. So a pile of fakes under one person can not push everyone else back.
     const turn = new Map(); for (const p of out.filter(p => p.ans).sort((a, b) => a.at - b.at)) { const n = turn.get(p.branch) || 0; turn.set(p.branch, n + 1); p.draw = 2 + 1 / (1 + n) + 1e-3 / (1 + p.at / 1e12) }
     // No branch gets more than a third of the day while others are waiting, so a pile of fakes under one person stays small.
-    const count = new Map(); const later = []; const first = []
-    for (const p of out.sort((a, b) => b.draw - a.draw)) { const n = (count.get(p.branch) || 0) + 1; count.set(p.branch, n); (p.ans || n <= WINDOW / 3 ? first : later).push(p) }
+    const count = new Map(); const later = []; const first = []; const quiet = []
+    // Whoever did not renew their profile for over a week is probably not using the app. They come after everyone else, and are not hidden (#297).
+    // An active phone renews every 3 days, and a copy from further away can be 5 days behind, see FRESH in sync.js.
+    for (const p of out.sort((a, b) => b.draw - a.draw)) { if (!p.ans && p.t < this.now() - QUIET) { quiet.push(p); continue }
+      const n = (count.get(p.branch) || 0) + 1; count.set(p.branch, n); (p.ans || n <= WINDOW / 3 ? first : later).push(p) }
     // Before someone appears, everything about them gets the full check. What does not fit now follows in a moment.
     const tonight = []; const end = Date.now() + PROOF
-    for (const p of first.concat(later)) {
+    for (const p of first.concat(later, quiet)) {
       if (tonight.length >= WINDOW) break
       const ok = this.sure(p.id, Math.max(0, end - Date.now())); if (ok) tonight.push(p)
       if (ok === null) { if (!this._proving) this._proving = this.later(20, () => { this._proving = null; this.changed() }); break }
     }
     this._today = new Set(tonight.map(p => p.id))
-    return { eligible, within, tonight: tonight.map(p => ({ ...p, branch: undefined, kb: this.knownBy(p.id), odds: Math.max(0.03, Math.min(0.92, p.yes * (0.7 + 0.9 * p.fit) / (1 + 0.12 * p.w))), sent: !!this.S.sent[p.id], liked: !!this.S.glances[p.id], chat: !!this.S.chats[p.id] })) }
+    return { eligible, within, tonight: tonight.map(p => ({ ...p, t: undefined, branch: undefined, kb: this.knownBy(p.id), odds: Math.max(0.03, Math.min(0.92, p.yes * (0.7 + 0.9 * p.fit) / (1 + 0.12 * p.w))), sent: !!this.S.sent[p.id], liked: !!this.S.glances[p.id], chat: !!this.S.chats[p.id] })) }
   }
 
   circleState () {
