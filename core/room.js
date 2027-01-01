@@ -1103,7 +1103,7 @@ class Room {
       const cl = this.cl.get(r.pk); const s = this.S.sent[r.pk]; const how = s && [s.id, ...(s.was || [])].map(x => x && cl.get(x)).find(x => x && x !== 'v')
       if (how) { // void is no answer: a copy of my letter may have arrived first
         delete this.S.sent[r.pk]
-        if (how === 'a') { this._startChat(r.pk, [...(s.had ? [{ s: 'n', m: this.S.profile.q }, { s: 't', ...s.had }] : []), ...(s.text ? [{ s: 'n', m: s.p.q }, { s: 'm', m: s.text, t: s.t }] : [])], [s.ck]); this._later(); this.note('answered', r.pk) } else { this.S.passed[r.pk] = this.now(); this.note('passed', r.pk) }
+        if (how === 'a') { this._startChat(r.pk, [...(s.had ? [{ s: 't', ...s.had, ask: this.S.profile.q }] : []), ...(s.text ? [{ s: 'm', m: s.text, t: s.t, ask: s.p.q }] : [])], [s.ck]); this._later(); this.note('answered', r.pk) } else { this.S.passed[r.pk] = this.now(); this.note('passed', r.pk) }
         this.save()
       }
     } else if (r.k === 'm') this._mail(r, null)
@@ -1124,7 +1124,7 @@ class Room {
       if (!keys || !this.linked(a) || !this.get('p:' + a)) { if (r.t < this.now() - 3 * DAY) bad(); else { this.waiting++; this._opened.set(id, m) } continue } // their profile or their chain has not reached us yet
       if (!c.verify(m, keys) || !this.sure(a)) { bad(); continue }
       if (this.S.chats[a] && !this.S.chats[a].end) {
-        if (this._forgot(m)) { if (m.m) { const ch = this.S.chats[a]; ch.m.push({ s: 'n', m: this.S.profile.q }, { s: 't', m: m.m.slice(0, 1000), t: r.t }); ch.un = (ch.un || 0) + 1; this.note('message', a) } } else this._addKey(a, m.ck)
+        if (this._forgot(m)) { if (m.m) { const ch = this.S.chats[a]; ch.m.push({ s: 't', m: m.m.slice(0, 1000), t: r.t, ask: this.S.profile.q }); ch.un = (ch.un || 0) + 1; this.note('message', a) } } else this._addKey(a, m.ck)
         this._closeHello(id, 'a'); continue
       }
       const had = Object.values(this.S.inbox).find(h => h.a === a)
@@ -1138,7 +1138,7 @@ class Room {
       if (this.S.sent[a] && this._older(m.t)) { this._opened.set(id, m); continue } // my own letter goes first, see answer
       if (this.S.sent[a]) { // you both said hello
         const mine = this.S.sent[a]; delete this.S.sent[a]
-        this._closeHello(id, 'a'); this._startChat(a, [{ s: 'n', m: 'You both wrote first.' }, ...(m.m ? [{ s: 't', m: m.m.slice(0, 1000), t: r.t }] : []), ...(mine.text ? [{ s: 'm', m: mine.text, t: mine.t }] : [])], [mine.ck, m.ck]); this.note('answered', a); continue
+        this._closeHello(id, 'a'); this._startChat(a, [{ s: 'n', m: 'You both wrote first.' }, ...(m.m ? [{ s: 't', m: m.m.slice(0, 1000), t: r.t, ask: this.S.profile.q }] : []), ...(mine.text ? [{ s: 'm', m: mine.text, t: mine.t, ask: mine.p?.q }] : [])], [mine.ck, m.ck]); this.note('answered', a); continue
       }
       this.S.inbox[id] = { id, a: a, m: m.m.slice(0, 1000), t: r.t, ck: m.ck, s: m.t }
       this.save(); if (this._likes(a)) { if (this.answer(id) !== 'wait') this.note('glance', a); continue } // you liked them already
@@ -1162,8 +1162,8 @@ class Room {
     // in that chat, with that key. So the answer is a first message of my own, and works for them either way.
     const p = this.get('p:' + h.a); if (this._older(h.s) && p) { delete this.S.inbox[id]; this._writeTo(h.a, String(text || '').trim().slice(0, 1000), p, { m: h.m, t: h.t }); return 'wait' }
     this._closeInbox(h, 'a')
-    this._startChat(h.a, [{ s: 'n', m: this.S.profile.q }, { s: 't', m: h.m, t: h.t }], [h.ck])
-    if (text) { const q = this.get('p:' + h.a)?.q; if (q) this.S.chats[h.a].m.push({ s: 'n', m: q }); this.say(h.a, text) } // both questions, each with its answer
+    this._startChat(h.a, [{ s: 't', m: h.m, t: h.t, ask: this.S.profile.q }], [h.ck]) // ask: the question this answers. It stands above the words, in the same message
+    if (text) this.say(h.a, text, null, p?.q)
   }
 
   // They hear it half a minute later. Until then Undo brings the card back with the answer on it.
@@ -1307,7 +1307,8 @@ class Room {
       if (ch.end) return
       // The words above a reply come from my own copy of that message. So nobody can put words there that were never written.
       const x = b.re && typeof b.re === 'object' ? this._meant(ch, b.re) : null
-      ch.m.push({ s: 't', m: b.m.slice(0, 5000), t, ...(b.re && typeof b.re === 'object' ? { q: x ? quote(x) : { s: b.re.by ? 't' : 'm' } } : {}) }); ch.un = (ch.un || 0) + 1; this._newer(who); this.note('message', who)
+      const ask = b.ans === 1 && !ch.m.some(x => x.s === 't' && x.ask) && this.S.profile.q // they answer my question. Its words are my own too, and it is answered once
+      ch.m.push({ s: 't', m: b.m.slice(0, 5000), t, ...(ask ? { ask } : {}), ...(b.re && typeof b.re === 'object' ? { q: x ? quote(x) : { s: b.re.by ? 't' : 'm' } } : {}) }); ch.un = (ch.un || 0) + 1; this._newer(who); this.note('message', who)
     }
     this.changed()
   }
@@ -1318,9 +1319,9 @@ class Room {
     for (const ch of Object.values(this.S.chats)) if (ch.again?.pre === pre) { ch.again = { done: 1 }; this.save() }
     for (const who in this.S.chats) { const box = this.S.chats[who].box; for (const i in box) if (box[i].pre === pre) { delete box[i]; this.save(); this.changed(); return } } }
 
-  say (who, text, to) { // to: the message this is a reply to
+  say (who, text, to, ask) { // to: the message this is a reply to. ask: the question on their card, when this answers it
     const ch = this.S.chats[who]; text = String(text).trim().slice(0, 5000); if (!ch || ch.end || !text) return
-    const x = to && this._own(ch, to); ch.m.push({ s: 'm', m: text, t: this.now(), i: ch.out, ...(x ? { q: quote(x) } : {}) }); this.changed(); return this._mailOut(who, { m: text, ...(x ? { re: this._ref(x) } : {}) })
+    const x = to && this._own(ch, to); ch.m.push({ s: 'm', m: text, t: this.now(), i: ch.out, ...(ask ? { ask } : {}), ...(x ? { q: quote(x) } : {}) }); this.changed(); return this._mailOut(who, { m: text, ...(ask ? { ans: 1 } : {}), ...(x ? { re: this._ref(x) } : {}) })
   }
   read (who) { const ch = this.S.chats[who]; if (ch && ch.un) { ch.un = 0; delete ch.rn; for (const x of ch.m) if (x.nr) { delete x.nr; delete this._saved[who] } this.save(); this.changed() } }
 
