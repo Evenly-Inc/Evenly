@@ -42,6 +42,14 @@ test('hold a message, choose Reply, and its start stands above the answer', asyn
   await page.locator('[data-message="2"] .qt').click(); await page.getByText('That message is not on this phone.').waitFor(); assert.deepEqual(errors, [])
 })
 
+test('the question stands in the same bubble as the answer, for both', async t => {
+  const long = 'What is the best thing that happened to you this year, and who was there with you when it did? Tell me all of it, please!'
+  const { page, errors } = await chat(t, [{ s: 'm', m: 'Beach!!', t: 1, ask: 'Forest or <b>beach</b>?' }, { s: 't', m: 'I won’t tell', t: 2, ask: long }, { s: 't', m: 'Hi', t: 3 }])
+  assert.equal(await page.locator('[data-message="0"]').innerText(), 'Bowen asked\nForest or <b>beach</b>?\nBeach!!'); assert.equal(await page.locator('[data-message="1"]').innerText(), `You asked\n${long}\nI won’t tell`)
+  assert.equal(await page.locator('[data-message="1"] .ask span').evaluate(e => e.scrollHeight <= e.clientHeight), true, 'the whole question can be read'); assert.equal(await page.locator('[data-message="2"] .ask').count(), 0)
+  if (process.env.ASKSHOT) await page.screenshot({ path: process.env.ASKSHOT }); assert.deepEqual(errors, [])
+})
+
 test('the emoji someone uses most come first, and the others are below them', async t => {
   const m = [{ s: 't', m: 'Hello', t: 1 }]; const { page, errors, sent, hold, show } = await chat(t, m)
   const top = () => page.locator('.em.top button').allInnerTexts()

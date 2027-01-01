@@ -21,6 +21,9 @@ async function main () {
   await pass(Max, Anna, () => Max.say(A, 'Just so')); assert(!a().at(-1).q && !m().at(-1).q)
   ok('a reply points at the same message on both phones, also at an older one and one that was written twice')
 
+  await pass(Max, Anna, () => Max.say(A, 'Green', null, 'Tea?')); assert.deepStrictEqual([a().at(-1).ask, m().at(-1).ask], ['Tea?', 'Tea?']); await pass(Max, Anna, () => Max.say(A, 'And black', null, 'Tea?')); assert(!a().at(-1).ask)
+  ok('an answer stands with the question, in the words of my own phone, and only the first time')
+
   const long = '👩‍❤️‍👩'.repeat(300) + 'end'; await pass(Max, Anna, () => Max.say(A, long)); await pass(Anna, Max, () => Anna.say(M, 'Long!', row(a().at(-1)))); const q = m().at(-1).q; assert(q.m && long.startsWith(q.m) && q.m.length < 260 && q.m.isWellFormed())
   ok('of a long message only the start is kept, and no emoji is cut in half')
 
