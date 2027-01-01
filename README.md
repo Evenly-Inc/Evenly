@@ -13,7 +13,7 @@ A dating app for Android and iPhone, to meet people through people you know. The
 - Photo profiles you swipe through. Likes stay secret until they are returned, and then it is a match.
 - Someone you pass stops getting your card after a few days. Evenly doesn't tell them why. "Show again" takes it back.
 - On every profile: how many people are waiting for an answer, open chats, chats started this week, and how often the person answers.
-- On your own page, privately: who looked, who wrote, and where you rank for popularity, starting chats and answering.
+- On your own page, privately: who looked, who wrote, and a tip. Where you rank for popularity, starting chats and answering is off until you ask for it.
 - No limits on writing, chatting or liking. Attention is spread by showing how busy someone is and how likely an answer is, and by putting people who are already busy later in the order.
 
 ## How it works without a server
