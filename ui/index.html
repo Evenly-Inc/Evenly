@@ -145,6 +145,7 @@ window.fromCore = (m) => {
       route();
     } else render();
     askNear();
+    if (!hereAt) here();
   } else if (m.ev == "note") note(m.data);
   else if (m.ev == "error") {
     console.error(m.data);
@@ -1825,5 +1826,19 @@ document.addEventListener("keydown", (e) => {
   }
 });
 send({ id: ++seq, cmd: "state" });
+let hereAt = 0;
+const here = () => {
+  if (document.hidden || !S || !S.me || Math.abs(Date.now() - hereAt) < 36e5) return;
+  hereAt = Date.now();
+  ask("here").catch(() => {
+  });
+};
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    hereAt = 0;
+    here();
+  }
+});
+document.addEventListener("pointerdown", here);
 }
 </script></body></html>

@@ -8,7 +8,7 @@ const native=window.EvenlyNative?m=>window.EvenlyNative.post(m):window.webkit&&w
 const send=m=>{const s=JSON.stringify(m);native?native(s):fetch('/cmd',{method:'POST',body:s})};
 const ask=(cmd,...args)=>new Promise((y,n)=>{const id=++seq;wait[id]=[y,n];send({id,cmd,args})});
 const tell=(cmd,...args)=>ask(cmd,...args).catch(e=>toast(e.message));
-window.fromCore=m=>{if(typeof m=='string')m=JSON.parse(m);if(!S&&m.err)return broken();if(m.re){const w=wait[m.re];delete wait[m.re];if(w)m.err?w[1](Error(m.err)):w[0](m.ok)}else if(m.ev=='state'){const first=!S,was=S&&S.me;S=m.data;for(const i in U.gone)if(!(S.people||[]).some(p=>p.id==i))delete U.gone[i];if(first||!was!=!S.me){U.ed=null;route()}else render();askNear()}else if(m.ev=='note')note(m.data);else if(m.ev=='error'){console.error(m.data);if(/ENOSPC|EDQUOT|no space left/i.test(m.data)&&!(Date.now()-U.full<6e4)){U.full=Date.now();toast('Your phone is full. Make some room, or what happens now can get lost.')}}};
+window.fromCore=m=>{if(typeof m=='string')m=JSON.parse(m);if(!S&&m.err)return broken();if(m.re){const w=wait[m.re];delete wait[m.re];if(w)m.err?w[1](Error(m.err)):w[0](m.ok)}else if(m.ev=='state'){const first=!S,was=S&&S.me;S=m.data;for(const i in U.gone)if(!(S.people||[]).some(p=>p.id==i))delete U.gone[i];if(first||!was!=!S.me){U.ed=null;route()}else render();askNear();if(!hereAt)here()}else if(m.ev=='note')note(m.data);else if(m.ev=='error'){console.error(m.data);if(/ENOSPC|EDQUOT|no space left/i.test(m.data)&&!(Date.now()-U.full<6e4)){U.full=Date.now();toast('Your phone is full. Make some room, or what happens now can get lost.')}}};
 // The first thing a page asks is the state. When the core can not give it, it did not start.
 function broken(){document.body.classList.add('new');$('join').hidden=false;put($('join'),'<div class="step"><h1>Evenly could not start</h1><p>Close Evenly completely and open it again. If that does not help, make some room on your phone and restart it.</p><p>Do not remove the app: your account is only on this phone.</p></div>')}
 if(!native){const e=new EventSource('/events');e.onmessage=x=>window.fromCore(x.data);e.onopen=()=>send({id:++seq,cmd:'state'})}
@@ -406,3 +406,6 @@ document.addEventListener('focusin',e=>{if(e.target.id=='ci'&&!$('pk').hidden)sh
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id=='pf')return act.sendpic();const t=$('ci').value.trim();if(!t)return;delete U.draft['c'+U.cur];keep();$('ci').value='';say(t)});
 document.addEventListener('keydown',e=>{if(S&&S.me&&U.tab=='find'&&!$('dlg').open&&U.top){if(e.key=='ArrowRight')act.like();if(e.key=='ArrowLeft')act.pass()}});
 send({id:++seq,cmd:'state'});
+// Tell the core that a person has the app open: only then the profile is renewed (#297). A touch counts too, for a screen that stays open for days.
+let hereAt=0;const here=()=>{if(document.hidden||!S||!S.me||Math.abs(Date.now()-hereAt)<36e5)return;hereAt=Date.now();ask('here').catch(()=>{})};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){hereAt=0;here()}});document.addEventListener('pointerdown',here);
