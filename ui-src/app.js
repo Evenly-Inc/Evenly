@@ -25,7 +25,7 @@ function note(d){const n=d.name,c=()=>toChat(d.who);if((d.kind=='message'||d.kin
 function put(el,html){if(el._h===html)return;el._h=html;const f=document.activeElement,id=f&&el.contains(f)&&f.id,v=id&&f.value,a=id&&f.selectionStart,b=id&&f.selectionEnd;el.innerHTML=html;pics(el);if(id&&$(id)){const e=$(id);if(v&&e.tagName!='BUTTON'&&e.value!==v)e.value=v;e.focus({preventScroll:true});try{if(a!=null)e.setSelectionRange(a,b)}catch{}}}
 
 /* photos come from this phone or from other phones, so they fill in when they arrive */
-const passed=()=>`${S.passed.map(p=>`<div class="it">${av(p)}<div style="flex:1"><h3>${esc(p.n)}, ${p.age}</h3></div><button class="link" data-do="again" data-i="${p.id}" style="color:var(--main)">Show again</button></div>`).join('')}<p class="s">They stay off your cards until you choose Show again. Nobody else sees this list.</p>`;
+const passed=()=>`${S.passed.map(p=>`<div class="it">${av(p)}<div style="flex:1"><h3>${esc(p.n)}, ${p.age}</h3></div><button class="link" data-do="again" data-i="${p.id}" style="color:var(--main)">Show again</button></div>`).join('')}<p class="s">They stay off your cards until you choose Show again. After a few days you go off theirs too. Evenly doesn’t tell them why.</p>`;
 // A photo that opens once is never loaded into the chat itself.
 const ans=()=>S.inbox.filter(h=>h.card).length; // answers whose card really comes
 // How long it stays open is only said when it is open. Whoever knows it before can get a second phone ready.

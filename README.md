@@ -11,6 +11,7 @@ A dating app for Android and iPhone, to meet people through people you know. The
 - Dating is the default, and a choice: "Not dating now" is always there. Only people who date see each other on the cards. Friends only get each other's card when both include their friends. Someone with a modified app could find out that a friend dates, so we do not promise that they can't.
 - You choose how close and how far to look, counted in handshakes from you: from your friends, or only from friends of friends or further, up to your whole circle. It decides whom you see. People closer to you can still get your card. Every new friendship changes the distances by itself.
 - Photo profiles you swipe through. Likes stay secret until they are returned, and then it is a match.
+- Someone you pass stops getting your card after a few days. Evenly doesn't tell them why. "Show again" takes it back.
 - On every profile: how many people are waiting for an answer, open chats, chats started this week, and how often the person answers.
 - On your own page, privately: who looked, who wrote, and where you rank for popularity, starting chats and answering.
 - No limits on writing, chatting or liking. Attention is spread by showing how busy someone is and how likely an answer is, and by putting people who are already busy later in the order.
@@ -141,6 +142,7 @@ Records only exist while some phone holds them. Anyone can leave a spare compute
 - **Internet addresses are visible** to the phones you connect to.
 - **Chats have no forward secrecy.** Someone who copies the identity off a phone could read old captured messages.
 - **Fake identities** need a real person who invites them. Someone can also start a circle of their own full of fakes. It stays invisible to yours until someone in your circle becomes friends with one of them. Then all of them together share the small part of the attention that comes through that one friendship, and they are gone again when it ends.
+- **A pass can be read by a modified app.** To take your card away, your phone has to tell theirs. That letter is sealed, comes 1 to 4 days later and shows nothing in Evenly. Someone who changes the app on their own phone could still list who passed them. People with an older version go on getting your card.
 - **Friendships can be looked up.** The app shows only the number of handshakes, but phones near someone store the links, so a modified app could list them.
 - **Circles are linked by friendships.** Two people from different circles who become friends bring the people around them within reach of each other. When the last friendship between the circles ends, they are apart again. Chats and friendships that people already have stay.
 - **Messages to someone offline** are carried by other phones. In a very busy area the space for that can run out, and then both phones have to be online at the same moment.

@@ -402,7 +402,7 @@ class Room {
   _redo () {
     if (this.offTime() !== 0) return
     const S = this.S; const at = (id) => { const k = id && this.sync.id.get(id.slice(0, 12)); return k && this._early(this.get(k)) ? k : null }
-    for (const x of [...Object.values(S.sent), ...Object.values(S.glances)]) { const k = at(x.id); if (k) { this._drop(k); x.id = null } }
+    for (const x of [...Object.values(S.sent), ...Object.values(S.glances), ...Object.values(S.off || {})]) { const k = at(x.id); if (k) { this._drop(k); x.id = null } }
     for (const f of Object.values(S.friends)) if (this._early(f.g)) { this._drop(R.keyOf(f.g)); delete f.g }
     for (const ch of Object.values(S.chats)) { if (this._early({ t: ch.re })) { ch.re = this.now(); if (ch.again && !ch.again.done) delete ch.again.g } for (const o of Object.values(ch.box || {})) if (this._early(o.r)) { this._drop(R.keyOf(o.r)); delete o.r } }
     for (const a of [...S.adds, S.claim]) if (this._early(a?.q)) { this._drop(R.keyOf(a.q)); delete a.q }
@@ -425,7 +425,7 @@ class Room {
       const p = this._last('p:')
       if (!p || p.t < now - 3 * DAY) this.publishProfile()
       // One that goes wrong does not keep the others from their turn.
-      for (const job of ['newDay', 'publishSheet', 'publishCard', '_ask', '_knocks', '_doors', '_letters', '_friendLetters', '_tellFriends', '_unsent', '_meets', '_grown', 'publishWarnings', '_readInbox', '_resend', '_expireSent']) this._try(() => this[job]())
+      for (const job of ['newDay', 'publishSheet', 'publishCard', '_ask', '_knocks', '_doors', '_letters', '_friendLetters', '_tellFriends', '_unsent', '_tellOff', '_meets', '_grown', 'publishWarnings', '_readInbox', '_resend', '_expireSent']) this._try(() => this[job]())
     }
     if (now - (this._savedAt || 0) > 3e5 / this.fast) { this._savedAt = now; this.saveRoom() }
     this.changed(true); this._carryPhotos(); this._search()
@@ -912,13 +912,14 @@ class Room {
       if (!fits) return
       this.S.looks.push([r.t, id]); this.S.looks = this.S.looks.filter(x => x[0] > this.now() - 7 * DAY); this.save(); this._delivered(m.pre); return
     }
-    if (m.to !== this.me.id || !c.isHex(m.pk, 32) || !['like', 'friend', 'again'].includes(m.k)) return
+    if (m.to !== this.me.id || !c.isHex(m.pk, 32) || !['like', 'friend', 'again', 'pass', 'back'].includes(m.k)) return
     // A friend letter only counts after I said yes. Until then it waits: my chain, or the introduction, may still be on its
     // way. This comes before the slow check, so letters nobody asked for cost next to nothing.
     if (m.k === 'friend' && !this.S.friends[m.pk] && (this.S.intros?.[m.pk] || !this.S.adds.some(a => a.to === m.pk))) { this._aside(id, r); return }
     const keys = this.keysFor(m.pk)
     if (!keys) { this._aside(id, r); return }
     if (!c.verify(m, keys) || !c.isHex(m.ck, 32) || !fits || this.S.blocked.includes(m.pk)) return
+    if (m.k === 'pass' || m.k === 'back') return this._heardOff(m)
     if (m.k === 'like') { this.S.liked[m.pk] = { t: r.t, ck: m.ck }; this.save(); this._delivered(m.pre); if (this._forgot(m)) this._likeBack(m.pk); else this._checkGlance(m.pk); return }
     if (m.k === 'again') { if (this._early(m)) return; this._delivered(m.pre); return this._restarted(m) } // from a phone whose time was wrong. It sends another one
     this.S.adds = this.S.adds.filter(a => a.to !== m.pk); this._befriend(m.pk); const f = this.S.friends[m.pk]; this._delivered(m.pre)
@@ -1043,6 +1044,34 @@ class Room {
     delete g.todo; g.pre = pre; g.id = c.idOf(r); this.put(r); this.saveRoom(); this.save(); this._checkGlance(who)
   }
 
+  /* Someone I passed does not get my card any more. Their phone hears it in a sealed letter that looks like a like from the
+     outside, after 1 to 4 days, so it does not say when I looked. Nobody sees a word about it, the card just stops coming.
+     Show again takes it back. A changed app could read it: see README, Limits. */
+  _off (who) { const o = (this.S.off = this.S.off || {}); if (!o[who] || o[who].back) o[who] = { ...(o[who]?.t ? { t: o[who].t } : {}), at: this.now() + DAY * (1 + 3 * Math.random()) } }
+  _onAgain (who) { const o = this.S.off?.[who]; if (!o || o.back) return; if (!o.t) delete this.S.off[who]; else this.S.off[who] = { t: o.t, at: this.now(), back: 1 } }
+  _tellOff () {
+    // Other phones have room for some hundreds of letters, and likes need it too. So at most 30 of these are on their way at once.
+    const now = this.now(); const all = Object.entries(this.S.off || {}); let n = 0; let room = 30 - all.filter(([, o]) => o.id && !o.done && o.t > now - 3 * DAY && this.ids.has(o.id)).length
+    for (const [who, o] of all.sort(([, a], [, b]) => (b.back || 0) - (a.back || 0) || a.at - b.at)) {
+      if (o.at > now + 5 * DAY) o.at = now + DAY // the clock was wrong
+      if (o.done || o.at > now || (o.id && this.ids.has(o.id)) || this.writing.has(o) || !this.get('p:' + who) || !this.shown(who) || !this.sure(who)) continue
+      if (++n > 10 || (--room < 0 && !o.back)) break // each takes some work. The rest follows in half a minute
+      this.writing.add(o); o.pre = o.pre || c.hex(c.random(32)); o.t = Math.max(now, (o.t || 0) + 1); this.save()
+      const letter = c.sign({ k: o.back ? 'back' : 'pass', pk: this.me.id, to: who, ck: c.hex(c.random(32)), pre: o.pre, t: o.t }, this.me)
+      c.work(this.rec({ k: 'g', tag: R.tagOf(o.pre), hint: c.hint(who, nightOf(now)), box: c.seal(letter, this.keysFor(who)) }), R.BITS.g).then(r => {
+        this.writing.delete(o); if (this.closed || !this.S || this.S.off[who] !== o) return // I changed my mind in the meantime
+        o.id = c.idOf(r); this.put(r); this.saveRoom(); this.save()
+      })
+    }
+  }
+  // The newest counts, whichever comes first. One from before the chat or friendship we have now says nothing any more.
+  _heardOff (m) {
+    if (!(m.t <= this.now() + R.SKEW)) return // from a phone whose time was wrong. It sends another one
+    const g = (this.S.gone = this.S.gone || {}); this._delivered(m.pre)
+    if (!(m.t > (g[m.pk]?.t || 0)) || m.t < this.S.chats[m.pk]?.t) return
+    g[m.pk] = { t: m.t, ...(m.k === 'pass' ? { off: 1 } : {}) }; this.save(); this.changed()
+  }
+
   // They liked me before, and again after a backup. My like is what opens the chat on their phone.
   _likeBack (who) {
     const ck = c.hex(c.random(32)); this.S.chats[who].ks.push(ck); delete this.S.liked[who]; this.S.glances[who] = { t: this.now(), ck, todo: 1 }
@@ -1154,7 +1183,7 @@ class Room {
     const was = this.S.chats[who]; if (was) m = [...this._keptOf(was), ...m]
     this.S.chats[who] = { fr: fr ? 1 : 0, ks: this.S.restored ? ks : [...ks].sort(), m, out: 0, in: 0, un: 1, t: this.now(), re: this.now(), end: 0, box: {}, p: slim(this.get('p:' + who) || this.S.sent[who]?.p || this.get('f:' + who)) }
     if (was) { this._newCount(who); this.S.chats[who].old = [...(was.old || []), ...was.ks].filter(k => !ks.includes(k)) }
-    delete this.S.sent[who]; delete this.S.glances[who]; delete this.S.liked[who]; delete this.S.skipped?.[who]
+    delete this.S.sent[who]; delete this.S.glances[who]; delete this.S.liked[who]; delete this.S.skipped?.[who]; this._onAgain(who); if (this.S.gone?.[who]) delete this.S.gone[who].off
     for (const id in this.S.inbox) if (this.S.inbox[id].a === who) this._closeInbox(this.S.inbox[id], 'a')
     this.save(); this._expect(who); this._meet(who); this.publishSheet(); this.changed()
     this._mails()
@@ -1284,6 +1313,7 @@ class Room {
   }
 
   _acked (pre) { for (const g of Object.values(this.S.glances)) if (g.pre === pre && !g.done) { g.done = 1; this.save() }
+    for (const o of Object.values(this.S.off || {})) if (o.pre === pre && !o.done) { o.done = 1; this.save() }
     for (const f of Object.values(this.S.friends)) if (f.pre === pre) f.done = 1
     for (const ch of Object.values(this.S.chats)) if (ch.again?.pre === pre) { ch.again = { done: 1 }; this.save() }
     for (const who in this.S.chats) { const box = this.S.chats[who].box; for (const i in box) if (box[i].pre === pre) { delete box[i]; this.save(); this.changed(); return } } }
@@ -1472,12 +1502,12 @@ class Room {
     delete this._saved[m.who]; this.save(); this.changed()
   }
 
-  // My own no stays until I take it back, so the same people do not return to be passed again. It never leaves this phone.
-  _skipped (who) { (this.S.skipped = this.S.skipped || {})[who] = this.now() }
+  // My own no stays until I take it back, so the same people do not return to be passed again. And I go off their cards.
+  _skipped (who) { (this.S.skipped = this.S.skipped || {})[who] = this.now(); this._off(who) }
   skip (who) { const waiting = Object.values(this.S.inbox).find(h => h.a === who); if (waiting) return this.pass(waiting.id)
     this._skipped(who); this.save(); this.changed() }
   unskip (who) { for (const h of Object.values(this.S.inbox)) if (h.a === who) delete h.no
-     delete this.S.skipped?.[who]; delete this.S.passed[who]; delete this.S.no[who]; this.save(); this.changed() }
+     delete this.S.skipped?.[who]; delete this.S.passed[who]; delete this.S.no[who]; this._onAgain(who); this.save(); this._tellOff(); this.changed() }
   // Only the already-retained history of the requested chat is searched.
   searchMessages (who, query, before, limit) { return search(this.S, who, query, before, limit) }
   more (who) { this._pages = this._pages || {}; this._pages[who] = (this._pages[who] || PAGE) + PAGE; this.changed() } // older messages
@@ -1498,6 +1528,7 @@ class Room {
   // Takes back a block, and the warning if there was one: friends get a new list without it. A chat that ended stays ended.
   unblock (who) {
     this.S.blocked = this.S.blocked.filter(x => x !== who); for (const x of [this.S.names, this.S.warn, this.S.no, this.S.passed, this.S.skipped]) if (x) delete x[who]
+    this._onAgain(who)
     this._shade = null; this.save(); this._knocks(); this.publishWarnings(); this.changed()
   }
 
@@ -1591,7 +1622,7 @@ class Room {
     for (const k of this.of('p')) {
       const r = this.get(k); if (r.pk === this.me.id) continue
       if (!this.shown(r.pk) || this._away(r.pk, wrote.get(r.pk)) || this.S.sent[r.pk] || this.S.glances[r.pk] || ((this.S.chats[r.pk] || this.S.friends[r.pk]) && !this._friendCard(r.pk))) continue
-      const ans = wrote.get(r.pk); if (!ans && (this.S.skipped?.[r.pk] || (this.S.passed[r.pk] || 0) > this.now() - 14 * DAY)) continue // an answer is something new, so it brings a card you passed back once
+      const ans = wrote.get(r.pk); if (!ans && (this.S.skipped?.[r.pk] || this.S.gone?.[r.pk]?.off || (this.S.passed[r.pk] || 0) > this.now() - 14 * DAY)) continue // an answer is something new, so it brings a card you passed back once
       // someone who answered you is shown, also outside the ages and the distance you chose: you decide on the card
       if (!wants(me.sk, r.g) || !wants(r.sk, me.g) || (!ans && (r.age < this.S.prefs.min || r.age > this.S.prefs.max))) continue
       const steps = this._friendCard(r.pk) ? 1 : this.steps(r.pk) // a friend is a friend, also while their card with friends is still on its way

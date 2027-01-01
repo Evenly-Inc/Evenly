@@ -39,7 +39,7 @@ const RULES = {
   q: r => c.isHex(r.to, 32) && c.isHex(r.kh, 32) && by(r.by) && c.isHex(r.tag, 32) && (r.u === undefined || (Number.isInteger(r.u) && r.u > 0 && r.u <= r.t)) && c.checkWork(r, BITS.q), // u: when the code was used, if this was asked again later
   // first message: everyone sees whom it is for (that is the crowd), nobody else sees whom it is from
   h: r => c.isHex(r.to, 32) && str(r.box, 14000, 1500) && c.checkWork(r, BITS.h),
-  g: r => c.isHex(r.tag, 32) && sealed(r, 8000) && c.checkWork(r, BITS.g), // like, or a friend's first letter
+  g: r => c.isHex(r.tag, 32) && sealed(r, 8000) && c.checkWork(r, BITS.g), // like, pass, or a friend's first letter
   l: r => c.isHex(r.tag, 32) && sealed(r, 2200) && c.checkWork(r, BITS.l), // look
   m: r => c.isHex(r.tag, 32) && str(r.box, 30000, 40) && c.checkWork(r, BITS.m), // chat message
   d: r => c.isHex(r.pre, 32) // delivered: every phone may delete it
