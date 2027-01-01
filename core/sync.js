@@ -259,13 +259,14 @@ class Sync {
   unpack (con, r) {
     con.keys = con.keys || new Map(); if (!r || typeof r.keys !== 'string') return r
     if (r.keys.length === 64) return { ...r, keys: con.keys.get(r.keys) }
+    if (r.keys.length !== c.KEYLEN) throw Error('bad keys') // look before keeping anything
     if (con.keys.size > 20000) throw Error('too much')
     const mine = this.room.keyring.get(r.keys.slice(0, 40)); if (mine === r.keys) r.keys = mine // one copy in memory, however many phones send it
     con.keys.set(c.keyHash(r.keys), r.keys); return r
   }
 
   got (con) {
-    clearTimeout(con.busy); con.busy = null
+    clearTimeout(con.busy); this.room.timers.delete(con.busy); con.busy = null
     this.room.later(0, () => {
       this.pump(con); if (con.busy || con.again || !con.theirs) return
       if (this.old && Date.now() - this.last > 3000 / this.room.fast) this.scope()
