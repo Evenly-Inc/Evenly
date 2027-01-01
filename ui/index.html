@@ -38,7 +38,8 @@ section{display:grid;gap:12px;padding-top:28px}
 .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.chips span,.tags span{padding:5px 12px;border-radius:16px;font-size:14.5px;font-weight:600}.chips span{background:rgba(255,255,255,.22)}.chips .hot{background:var(--tang);color:var(--night)}.chips .ok{background:#fff;color:var(--night)}
 .info{padding:22px 18px;display:grid;gap:12px;background:var(--bg)}.info.end{padding-bottom:114px}.quote{font-size:26px;line-height:1.2;font-weight:700;overflow-wrap:anywhere}
 .tags{display:flex;flex-wrap:wrap;gap:8px}.tags span{background:var(--tint)}.tags .y{background:var(--main);color:var(--on)}
-.sig{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;text-align:center;font-size:13.5px;line-height:1.25;color:var(--soft)}.sig b{display:block;font-size:24px;font-weight:800;color:var(--ink)}.odds{background:var(--tint);border-radius:18px;padding:14px 16px}
+#never ul{margin:0;padding-left:20px;display:grid;gap:8px}
+.sig{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;text-align:center;font-size:13.5px;line-height:1.25;color:var(--soft)}.sig b{display:block;font-size:24px;font-weight:800;color:var(--ink)}.odds{background:var(--tint);border-radius:18px;padding:14px 16px}
 #acts{position:absolute;left:0;right:0;bottom:28px;display:flex;justify-content:center;align-items:center;gap:14px;pointer-events:none;z-index:5;--go:0}#acts button{pointer-events:auto;box-shadow:0 6px 20px rgba(42,13,31,.34);border:0;transition:transform .12s}#acts .c{width:62px;height:62px;border-radius:50%;background:#fff;color:var(--night);display:grid;place-content:center}#acts .c svg{width:30px;height:30px}#acts .like{width:76px;height:76px;background:var(--cherry);color:#fff}#acts .like svg{width:40px;height:40px;fill:currentColor}#acts .like:not(:active){transform:scale(calc(1 + max(0,var(--go))*.22))}#acts [data-do=pass]:not(:active){transform:scale(calc(1 - min(0,var(--go))*.22))}
 /* smaller than the other two on purpose: a choice for later should not be the easy one */
 #acts .nt{height:44px;padding:0 18px;border-radius:22px;background:rgba(255,255,255,.92);color:var(--night);font:700 16px var(--head)}
@@ -168,7 +169,7 @@ window.insets = (t, b) => {
   s.setProperty("--sat", t + "px");
   s.setProperty("--sab", b + "px");
 };
-const U = { tab: "find", cur: null, draft: {}, ed: null, step: 0, city: null, find: "", ranks: true, stay: false, icon: {}, gone: {}, undo: [], pics: {} };
+const U = { tab: "find", cur: null, draft: {}, ed: null, step: 0, city: null, find: "", rank: false, stay: false, icon: {}, gone: {}, undo: [], pics: {} };
 try {
   Object.assign(U, JSON.parse(localStorage.getItem("ui") || "{}"));
 } catch {
@@ -180,7 +181,7 @@ const tone = () => {
 tone();
 const keep = () => {
   try {
-    localStorage.setItem("ui", JSON.stringify({ ranks: U.ranks, draft: U.draft, stay: U.stay, quiet: U.quiet, icon: U.icon, area: U.area, near: U.near, used: U.used, liked: U.liked, tip: U.tip }));
+    localStorage.setItem("ui", JSON.stringify({ rank: U.rank, draft: U.draft, stay: U.stay, quiet: U.quiet, icon: U.icon, area: U.area, near: U.near, used: U.used, liked: U.liked, tip: U.tip }));
   } catch {
   }
 };
@@ -297,19 +298,20 @@ const deck = () => {
   }
   return l;
 };
-const busy = (p) => p.w ? `${p.w} ${p.w > 1 ? "people" : "person"} waiting` : "Nobody waiting";
+const busy = (p) => p.w ? `${p.w} ${p.w > 1 ? "people" : "person"} waiting` : odds(p)[0] == "A long shot today" ? "" : "Good moment to write";
 function odds(p) {
-  const why = [p.w ? `${p.w} ${p.w > 1 ? "people wrote" : "person wrote"} before you` : "nobody else is waiting for an answer"], c = common(p);
+  const why = [p.w ? `${p.w} ${p.w > 1 ? "people wrote" : "person wrote"} before you` : "your message doesn’t have to wait behind others"], c = common(p);
   why.push(p.done >= 3 ? `${p.n} answers ${p.a} in 100 messages` : "it’s too early to say how often they answer");
   if (c.length) why.push(`you both like ${c.join(" and ")}`);
   if (p.want == S.me.want) why.push("you want the same thing");
   const s = why.join(", ");
   return [p.done < 3 ? p.w < 2 ? "Good moment to write" : "Could go either way" : p.odds >= 0.45 ? "Likely to answer" : p.odds >= 0.22 ? "Could go either way" : "A long shot today", s[0].toUpperCase() + s.slice(1) + "."];
 }
-const facts = (p) => `<div class="sig"><div><b>${p.w}</b>waiting for an answer</div><div><b>${p.o}</b>open chats</div><div><b>${p.st}</b>chats started this week</div><div><b>${p.done >= 3 ? p.a + "%" : "New"}</b>${p.done >= 3 ? "of messages answered" : "here"}</div></div>`;
+const facts = (p) => `<div class="sig">${p.w ? `<div><b>${p.w}</b>waiting for an answer</div>` : ""}<div><b>${p.o}</b>open chats</div><div><b>${p.st}</b>chats started this week</div><div><b>${p.done >= 3 ? p.a + "%" : "New"}</b>${p.done >= 3 ? "of messages answered" : "here"}</div></div>`;
 const chips = (p) => {
   const c = common(p);
-  return `<span class="${p.w >= 4 ? "hot" : ""}">${busy(p)}</span>${c.length ? `<span class="ok">${c.length} in common</span>` : ""}<span>${far(p.steps, p.kb)}</span>`;
+  const b = busy(p);
+  return `${b ? `<span class="${p.w >= 4 ? "hot" : ""}">${b}</span>` : ""}${c.length ? `<span class="ok">${c.length} in common</span>` : ""}<span>${far(p.steps, p.kb)}</span>`;
 };
 const live = (p) => {
   const o = odds(p);
@@ -812,17 +814,18 @@ function you() {
   const f = S.facts, R = S.ranks, m = S.me;
   if (U.ed) return put($("you"), `<h1>Edit profile</h1>${["photos", "basics", "who", ...U.ed.sk == "x" ? [] : ["want", "tags", "words"]].map((k) => `<section>${k == "photos" ? "<h2>Photos</h2>" : k == "want" ? "<h2>Hoping for</h2>" : k == "tags" ? "<h2>What you like</h2>" : ""}${F[k](U.ed)}</section>`).join("")}<section><button class="b w" data-do="saveme" ${U.savingProfile ? "disabled" : ""}>${U.savingProfile ? "Saving…" : "Save"}</button><button class="link" data-do="unedit">Cancel</button></section>`);
   const RK = [["Popularity", R.ap, `${R.ap.v} ${R.ap.v == 1 ? "person wrote" : "people wrote"} to you`], ["Starting chats", R.st, `${R.st.v} started`], ["Answering people", R.a, f.done ? `${f.a}% answered` : "Nothing to answer yet"]], few = R.of < 8, weak = RK.slice().sort((a, b) => b[1].pos - a[1].pos)[0][0];
-  const tip = { Popularity: S.looks >= 10 && f.ap < S.looks / 8 ? "People look but don’t write. A new first photo or an easier question often helps." : "Fuller profiles give people something to write about.", "Starting chats": "You wait more than most.", "Answering people": "A quick “No, thanks” also counts as an answer." }[weak];
+  const tip = { Popularity: S.looks >= 10 && f.ap < S.looks / 8 ? "People look but don’t write. A new first photo or an easier question often helps." : "Fuller profiles give people something to write about.", "Starting chats": "Someone has to write first. A short question is enough.", "Answering people": "A quick “No, thanks” also counts as an answer." }[weak];
   if (U.page == "stats") return put($("you"), `<button class="rnd" data-do="unpage" aria-label="Back" style="margin-left:-12px"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Your numbers</h1>
  <section><h2>Your week</h2><div class="big3"><div><b>${S.looks}</b><span class="s">looked at you</span></div><div><b>${f.ap}</b><span class="s">wrote to you</span></div><div><b>${S.chats.length}</b><span class="s">${S.chats.length == 1 ? "chat" : "chats"} so far</span></div></div></section>
- <section><h2>Where you stand</h2>${few ? `<p>${R.of == 1 ? "You’re the only person" : `There are ${R.of} people`} of your circle in this area so far. Your ranking appears once there are 8, because with fewer it says very little.</p>` : U.ranks ? `<p class="s">Only you see this. It’s worked out on your phone.</p>${RK.map(([t, r, x]) => `<div class="rk"><h3>${t}: ${ord(r.pos)} of ${R.of}</h3><div class="ln" role="img" aria-label="${ord(r.pos)} of ${R.of}"><i style="left:${100 * (1 - (r.pos - 1) / (R.of - 1))}%"></i></div><div class="ends s"><span>${x}</span><span>1st</span></div></div>`).join("")}<div class="odds"><h3>What could help</h3><p>${tip}</p></div>` : "<p>Hidden.</p>"}${few ? "" : `<button class="link" data-do="ranks" style="justify-self:start">${U.ranks ? "Hide my ranking" : "Show my ranking"}</button>`}</section>
- <section><h2>What others see about you</h2>${facts(f)}<p class="s">You see the same four facts about them. Nobody sees a score or a ranking of someone else.</p></section>`);
+ <section>${few ? `<h2>What could help</h2><p>${R.of == 1 ? "You’re the only person" : `There are ${R.of} people`} of your circle in this area so far. A tip appears once there are 8, because with fewer your numbers say very little.</p>` : `<div class="odds"><h3>What could help</h3><p>${tip}</p></div>${U.rank ? `<h2>Your ranking</h2><p class="s">Only you see this. It’s worked out on your phone.</p>${RK.map(([t, r, x]) => `<div class="rk"><h3>${t}: ${ord(r.pos)} of ${R.of}</h3><div class="ln" role="img" aria-label="${ord(r.pos)} of ${R.of}"><i style="left:${100 * (1 - (r.pos - 1) / (R.of - 1))}%"></i></div><div class="ends s"><span>${x}</span><span>1st</span></div></div>`).join("")}` : ""}<button class="link" data-do="ranks" style="justify-self:start">${U.rank ? "Hide my ranking" : "Show my ranking"}</button>`}</section>
+ <section><h2>What others see about you</h2>${facts(f)}<p class="s">You see the same facts about them. Nobody sees a score or a ranking of someone else.</p></section>`);
   if (U.page == "about") return put($("you"), `<button class="rnd" data-do="unpage" aria-label="Back" style="margin-left:-12px"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>How Evenly works</h1>
  <section><h2>The network</h2><p>Connected to ${S.net.peers} ${S.net.peers == 1 ? "phone" : "phones"}${U.area ? ` in the ${esc(U.area)} area` : ""}. Your phone keeps the people nearest to you, and the photos of those you see today.</p></section>
+ <section id="never"><h2>What we never do</h2><ul><li>Let anyone pay for a better place on the cards.</li><li>Show ads, or sell your data.</li><li>Tease you with “someone likes you”. You hear about a like when you like each other.</li><li>Show others where you rank.</li></ul><p class="s">You don’t have to take our word for it. The code of Evenly is open, so anyone can check this.</p></section>
  <section><h2>Good to know</h2><dl><dt>Who runs this?</dt><dd>Nobody. There is no company, no account and nothing to pay.</dd><dt>What can other phones learn?</dt><dd>Everything on your profile, and your internet address while you’re connected to them.</dd><dt>Can they see who my friends are?</dt><dd>The app only shows how many handshakes away someone is. But phones near you store the links between people, so someone with a modified app could look them up.</dd><dt>Can my friends see that I date?</dt><dd>Only if you include your friends in who you see. Then a friend who does the same can get your card, and you theirs. Whatever you choose, someone with a modified app could find out, so we can’t promise that they never will.</dd><dt>How is it encrypted?</dt><dd>Messages and signatures use two methods at once, a proven one and a newer one made to withstand quantum computers. Someone has to break both. The connections between phones still use only the older method, so in future it might be possible to find out who connected to whom, but not what they wrote.</dd><dt>Is anyone checked?</dt><dd>You decide who gets in with your code. You can compare numbers with anyone you chat with, to be sure nobody is in between. Nobody checks whether people are who they say they are. Meet in public, tell a friend, and never send money.</dd></dl><p class="s">Town names: GeoNames, CC BY 4.0. Networking: Hyperswarm and Bare by Holepunch.</p></section>`);
   put($("you"), `<div class="hero"><span class="ring">${av(m)}</span><h1>${esc(m.n)}, ${m.age}</h1>${U.area ? `<p class="s">${esc(U.area)} area</p>` : ""}<div class="row"><button class="b" data-do="edit">Edit profile</button><button class="b o" id="mv" data-do="move">Change town</button></div></div>
  <section>${clock()}${noWifi() ? '<p>Phones on the same Wi-Fi can’t be reached yet. If Android doesn’t ask, allow “Nearby devices” for Evenly in your phone’s settings.</p><button class="link" data-do="near" style="justify-self:start">Allow phones on the same Wi-Fi</button>' : ""}${window.EvenlyNative && EvenlyNative.stay ? `<label class="sw" for="stay"><span><b>Stay connected</b><span class="s">Get notified while the app is closed. Uses more battery.</span></span><input type="checkbox" id="stay" ${U.stay ? "checked" : ""}></label>${U.stay && EvenlyNative.icon ? icons() : ""}` : `<p class="s">${window.webkit && webkit.messageHandlers ? "iPhone pauses apps in the background, and there is no server to wake this one. " : ""}Open Evenly now and then. Messages keep trying until they arrive.</p>`}<label class="sw" for="quiet"><span><b>Neutral look</b><span class="s">Grey and blue instead of pink. From a distance it looks like any other app.${window.EvenlyNative && EvenlyNative.plain ? " Notifications don’t say who or what. The app’s icon changes too, once you leave the app. If it is gone from your home screen, look in the list of all your apps." : ""}</span></span><input type="checkbox" id="quiet" ${U.quiet ? "checked" : ""}></label><div class="odds"><h3>Stay safe</h3><p>Nobody has checked who people are. Meet in a public place, tell a friend, and never send money.</p></div></section>
- <section style="gap:0"><button class="it" id="pg-stats" data-do="page" data-i="stats"><div><h3>Your numbers</h3><p class="s" style="white-space:normal">Who looked at you, who wrote, and where you stand</p></div><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--soft)"><path d="M9 5l7 7-7 7"/></svg></button><button class="it" id="pg-about" data-do="page" data-i="about"><div><h3>How Evenly works</h3><p class="s" style="white-space:normal">Who runs it, what others can see, and how it is protected</p></div><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--soft)"><path d="M9 5l7 7-7 7"/></svg></button></section>
+ <section style="gap:0"><button class="it" id="pg-stats" data-do="page" data-i="stats"><div><h3>Your numbers</h3><p class="s" style="white-space:normal">Who looked at you, who wrote, and what could help</p></div><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--soft)"><path d="M9 5l7 7-7 7"/></svg></button><button class="it" id="pg-about" data-do="page" data-i="about"><div><h3>How Evenly works</h3><p class="s" style="white-space:normal">Who runs it, what others can see, and how it is protected</p></div><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--soft)"><path d="M9 5l7 7-7 7"/></svg></button></section>
  ${S.passed.length ? `<section id="passed"><h2>People you passed</h2>${passed()}</section>` : ""}
  ${S.blocked.length ? `<section><h2>Blocked</h2>${S.blocked.map((b) => `<div class="it"><div style="flex:1"><h3>${esc(b.n)}</h3>${b.warned ? '<p class="s" style="white-space:normal">Your friends were warned. Unblocking takes that back.</p>' : ""}</div><button class="link" data-do="unblock" data-i="${b.id}" style="color:var(--main)">Unblock</button></div>`).join("")}<p class="s">Chats that ended stay ended. To be friends again, unblock them and use a code.</p></section>` : ""}
  ${canBk() ? '<section><h2>Backup</h2><p class="s">A file with your profile, friends and chats, locked with a password. With it you come back as yourself on a new phone. The photos in your chats are not in it.</p><button class="b o" data-do="bk">Make a backup</button></section>' : ""}
@@ -1073,7 +1076,7 @@ const act = {
   },
   write() {
     const p = person(U.top);
-    sheet(`<div class="g"><div class="it" style="padding:0">${av(p)}<div><h3>Answer ${esc(p.n)}</h3><p class="s" style="white-space:normal">${busy(p)}. ${odds(p)[0]}.</p></div></div><label for="hi"><span class="quote">${esc(p.q)}</span><textarea id="hi" rows="3" maxlength="1000" placeholder="Your answer">${esc(U.draft["h" + p.id] || "")}</textarea></label><p class="s" style="white-space:normal">${p.ans ? `${esc(p.n)} answered your question. Answer theirs and you can chat.` : `${esc(p.n)} sees your answer on your card. You can chat when ${esc(p.n)} likes you or answers back.`}</p><button class="b w" data-do="say" data-i="${p.id}">Send</button></div>`);
+    sheet(`<div class="g"><div class="it" style="padding:0">${av(p)}<div><h3>Answer ${esc(p.n)}</h3><p class="s" style="white-space:normal">${[.../* @__PURE__ */ new Set([busy(p), odds(p)[0]])].filter(Boolean).join(". ")}.</p></div></div><label for="hi"><span class="quote">${esc(p.q)}</span><textarea id="hi" rows="3" maxlength="1000" placeholder="Your answer">${esc(U.draft["h" + p.id] || "")}</textarea></label><p class="s" style="white-space:normal">${p.ans ? `${esc(p.n)} answered your question. Answer theirs and you can chat.` : `${esc(p.n)} sees your answer on your card. You can chat when ${esc(p.n)} likes you or answers back.`}</p><button class="b w" data-do="say" data-i="${p.id}">Send</button></div>`);
     $("hi").focus();
   },
   async say(i) {
@@ -1401,7 +1404,7 @@ const act = {
     render();
   },
   ranks() {
-    U.ranks = !U.ranks;
+    U.rank = !U.rank;
     keep();
     render();
   },
