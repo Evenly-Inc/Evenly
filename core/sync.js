@@ -109,7 +109,7 @@ class Sync {
     const S = this.room.S; const l = new Set(); if (!S) return l
     for (const ch of Object.values(S.chats || {})) { for (const o of Object.values(ch.box || {})) if (o.r) l.add(c.idOf(o.r)); if (ch.again?.g) l.add(c.idOf(ch.again.g)) }
     for (const f of Object.values(S.friends || {})) if (f.g && !f.done) l.add(c.idOf(f.g))
-    for (const g of Object.values(S.glances || {})) if (g.id && !g.done) l.add(g.id)
+    for (const g of [...Object.values(S.glances || {}), ...Object.values(S.off || {})]) if (g.id && !g.done) l.add(g.id)
     for (const h of Object.values(S.sent || {})) if (h.id) l.add(h.id)
     return l
   }

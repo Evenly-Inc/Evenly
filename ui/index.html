@@ -222,7 +222,7 @@ function put(el, html) {
     }
   }
 }
-const passed = () => `${S.passed.map((p) => `<div class="it">${av(p)}<div style="flex:1"><h3>${esc(p.n)}, ${p.age}</h3></div><button class="link" data-do="again" data-i="${p.id}" style="color:var(--main)">Show again</button></div>`).join("")}<p class="s">They stay off your cards until you choose Show again. Nobody else sees this list.</p>`;
+const passed = () => `${S.passed.map((p) => `<div class="it">${av(p)}<div style="flex:1"><h3>${esc(p.n)}, ${p.age}</h3></div><button class="link" data-do="again" data-i="${p.id}" style="color:var(--main)">Show again</button></div>`).join("")}<p class="s">They stay off your cards until you choose Show again. After a few days you go off theirs too. Evenly doesn’t tell them why.</p>`;
 const ans = () => S.inbox.filter((h) => h.card).length;
 function onceOr(m) {
   if (!m.o || m.wait) return im(m.p, "photoData");

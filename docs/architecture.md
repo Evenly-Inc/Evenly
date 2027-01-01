@@ -62,7 +62,7 @@ The core is JavaScript and runs in Bare, a small engine inside both apps, away f
 | friends | Friendships, the card with your friends, letters between friends, and whether friends may get each other's card (told in the chat, `see` and `said` in `friends`), and dates who become friends (`stay` and `stayed` in `chats`: my choice and theirs; `date` in `friends`, and `stay` there until the numbers are compared: until then the friendship is not on the card, and their warnings do not count). Ending a chat with a date waits for a minute (`ends` in `chats`), so it can be undone |
 | after a backup | Finding out what happened since the backup was made |
 | bad experiences | Warnings, and passing them on to friends |
-| sealed letters for me | Opening likes, looks and letters of friends |
+| sealed letters for me | Opening likes, passes, looks and letters of friends |
 | what I publish | Profile, sheet, first messages, looks and likes |
 | reacting to what arrives | What a new record means to me, the inbox |
 | chats | Keys per message, sending, waiting, receiving, photos, skip and block |
@@ -127,7 +127,7 @@ Every message costs a little of a budget per line, and too much rubbish ends the
 | `v` | Invitation: who let whom in. If one number was used for two people, the earliest counts on every phone | everyone | 10 years |
 | `q` | Somebody uses a code | everyone sees who asks, only the maker of the code knows it is theirs | 14 days |
 | `h` | First message. For whom is visible, from whom is not | the receiver | 14 days |
-| `g` | A like, or a letter to become friends | the receiver | 14 days |
+| `g` | A like, a pass (or taking it back), or a letter to become friends | the receiver | 14 days |
 | `l` | "Looked at you" | the receiver | 2 days |
 | `m` | Chat message that could not go directly | the receiver | 14 days |
 | `d` | It arrived, everyone may delete it | – | 14 days |
@@ -155,7 +155,7 @@ What is in `S`:
 | Chats | `chats` |
 | First messages | `sent`, `inbox`, `closes` (how they ended), `started`, `passed`, `no` |
 | Likes and looks | `glances` (mine), `liked` (theirs), `looked` (mine), `looks` (theirs) |
-| Put aside | `skipped`, `hidden` (not today), `day`, `blocked`, `names` (of the blocked) |
+| Put aside | `skipped`, `off` (whom my phone tells that I passed, and when), `gone` (who passed me, never on a screen), `hidden` (not today), `day`, `blocked`, `names` (of the blocked) |
 | Warnings | `warn` (mine), `heard`, `told` |
 | Letters between friends | `nk`, `nt` |
 | After a backup | `restored`, `read`, `answered`, `answeredAt`, `mine`, `mineT`, `lost`, `lostNo`, `found` |
