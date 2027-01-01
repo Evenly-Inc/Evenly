@@ -48,6 +48,14 @@ async function main () {
   // Who swipes everyone else away gets to see all of them, also the ones behind a crowd.
   const left = new Set([...real, ...fakes].filter(p => p !== me && !me.fr.has(p)).map(p => p.id)); r.now = () => now; for (let n = 0; left.size && n < 200; n++) for (const p of r.people().tonight) { left.delete(p.id); r.S.skipped = r.S.skipped || {}; r.S.skipped[p.id] = now }
   assert.strictEqual(left.size, 0); ok('nobody is hidden: who keeps swiping sees them all')
+
+  // Profiles nobody renews any more. They come last, and someone who answered my question never does.
+  const few = grow(12); const q = await phone(few[0], few); q.now = () => now; const ids = q.people().tonight.map(p => p.id); assert(ids.length > 4, 'too few cards: ' + ids.length); const order = () => q.people().tonight.map(p => p.id)
+  const age = (id, days) => { const key = 'p:' + id; const e = q.store.get(key); q.store.set(key, { ...e, r: { ...e.r, t: now - days * R.DAY } }) }
+  age(ids[0], 8.1); age(ids[1], 13.9); age(ids[2], 7.9); const then = order(); assert.deepStrictEqual(then.slice(-2).sort(), [ids[0], ids[1]].sort()); assert.strictEqual(then[0], ids[2]); assert.strictEqual(then.length, ids.length); ok('a profile that was not renewed for over 8 days comes after all others, and is not hidden')
+  q._waits = () => [{ a: ids[1], id: 'x', m: 'Tea', t: now }]; assert.strictEqual(order()[0], ids[1]); q._waits = () => []; ok('unless they answered your question: then they come first, as before')
+  for (const id of ids) age(id, 9); assert.deepStrictEqual(order(), ids); ok('and when everyone is quiet, or my clock is ahead, the order is what it was'); q.stop()
+
   r.stop(); c.verify = verify; T.Circle.prototype.allowed = allowed; Object.assign(R.BITS, bits); console.log('cards: all passed'); process.exit(0)
 }
 main().catch(e => { console.error(e); process.exit(1) })
