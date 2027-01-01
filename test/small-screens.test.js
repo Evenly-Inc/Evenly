@@ -40,3 +40,14 @@ test('someone you wrote to can be blocked', async t => {
   const { page, say, sent } = await open(t); await say({ me: { sk: 'a' }, sent: [{ id: 'ab', p: { n: 'D\'Arcy', age: 31, ph: [] } }] }); await page.locator('#n-chats').click()
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT }); await page.getByRole('button', { name: 'Block D\'Arcy' }).click(); await page.getByRole('button', { name: 'Just block' }).click(); assert.deepEqual(await sent('block'), [['ab']])
 })
+test('the invitation says it is for 18 and over, and its code can still be read', async t => {
+  const { page, say } = await open(t); const Code = require('../core/code'); const code = Code.write('ab'.repeat(32), 'cd'.repeat(16), 'Max'); await say()
+  await page.evaluate(code => { EvenlyNative.share = x => { window.out = x }; EvenlyNative.post = v => { const m = JSON.parse(v); setTimeout(() => window.fromCore({ re: m.id, ok: m.cmd === 'invite' ? code : null })) } }, code)
+  await page.locator('#n-friends').click(); await page.getByRole('button', { name: 'Add a friend' }).click(); await page.waitForFunction(() => window.out); const out = await page.evaluate(() => window.out)
+  assert.match(out, /18 and over/); assert.equal(Code.read(out).name, 'Max')
+})
+test('warning friends names someone who seems under 18, and says that the reason stays here', async t => {
+  const { page, say, sent, text } = await open(t); await say({ me: { sk: 'a' }, sent: [{ id: 'ab', p: { n: 'Bo', age: 18, ph: [] } }] }); await page.locator('#n-chats').click(); await page.getByRole('button', { name: 'Block Bo' }).click()
+  assert.match(await text('dlg'), /seems to be under 18\. Your friends’ phones don’t hear the reason/); if (process.env.SHOT) { await page.waitForTimeout(600); await page.screenshot({ path: process.env.SHOT }) }
+  await page.getByRole('button', { name: 'Block and warn my friends' }).click(); assert.deepEqual(await sent('warn'), [['ab']])
+})
