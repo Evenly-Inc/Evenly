@@ -170,7 +170,7 @@ async function main () {
   const K = make('keeper', { keeper: true }); assert.strictEqual(K._pic(was), null); await K.open('sleepy'); assert(!fs.existsSync(old)); await until('keeper', () => K.store.has('p:' + Yan.me.id)); assert(!K.me); ok('a keeper can carry an area without an identity')
   assert.strictEqual(await K.img(was), Yan._pic(was)); K._tick(); await rest(300); assert(!fs.existsSync(old)); ok('a keeper hands on a photo without storing it, and erases those an earlier version stored')
   clock += 15 * R.DAY; Finn._tick(); assert(!Finn.store.has('p:' + A)); ok('profiles that are not refreshed vanish after 14 days')
-  clock += 50 * R.DAY; for (const r of all) if (!r.closed) r._tick(); await until('still', () => Lea.steps(Tom.me.id) === 2 && see(Lea, Tom.me.id)); assert(!Lea.store.has('p:' + Mid.me.id)); assert(Lea.store.has('f:' + Mid.me.id)); ok('also after fifty days, when their own profile has long disappeared')
+  clock += 50 * R.DAY; for (const r of all) if (!r.closed) { r._tick(); r.here() } await until('still', () => Lea.steps(Tom.me.id) === 2 && see(Lea, Tom.me.id)); assert(!Lea.store.has('p:' + Mid.me.id)); assert(Lea.store.has('f:' + Mid.me.id)); ok('also after fifty days, when their own profile has long disappeared')
   // also: a phone that finds us while we leave is let go
   await Anna2.erase(); assert(!fs.existsSync(path.join(Anna2.dir, 'me.json'))); let shut = 0; Anna2._connection({ on () {}, destroy () { shut++ } }); assert.strictEqual(shut, 1); ok('erasing removes the identity from the phone')
   for (const r of all) await r.close(); await net.destroy(); console.log('network: all passed'); process.exit(0)

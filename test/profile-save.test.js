@@ -105,3 +105,14 @@ test('dating still requires a question, and bridge errors keep the draft open', 
   await toast.getByText('Saved', { exact: true }).waitFor()
   assert.equal(await save.isVisible(), false)
 })
+
+// The core renews a profile only while a person opens the app now and then (#297).
+test('the page tells the core that someone has the app open, and not while it is out of sight', async t => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH }); t.after(() => browser.close()); const page = await browser.newPage(); page.setDefaultTimeout(5000)
+  await page.route('http://evenly.test/', route => route.fulfill({ path: path.join(__dirname, '../ui/index.html') }))
+  await page.addInitScript(() => { window.away = true; Object.defineProperty(document, 'hidden', { get: () => window.away }); window.here = 0; window.EvenlyNative = { post: v => { if (JSON.parse(v).cmd === 'here') window.here++ } } }); await page.goto('http://evenly.test/#friends')
+  const state = () => page.evaluate(s => window.fromCore({ ev: 'state', data: s }), { net: { peers: 1 }, me: { id: 'me', n: 'Test', age: 30, sk: 'x', ph: [], prefs: { steps: 4 } }, within: [], inbox: [], people: [], passed: [], blocked: [], sent: [], chats: [], circle: { inside: true, knocks: [], intros: [], codes: [], adds: [], waiting: [] } })
+  const here = () => page.evaluate(() => window.here); const show = (on) => page.evaluate(on => { window.away = !on; document.dispatchEvent(new Event('visibilitychange')) }, on)
+  await state(); await state(); assert.equal(await here(), 0); await show(true); assert.equal(await here(), 1); await state(); await page.locator('h1').first().click(); assert.equal(await here(), 1)
+  await show(false); await state(); assert.equal(await here(), 1); await show(true); assert.equal(await here(), 2)
+})

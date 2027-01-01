@@ -149,7 +149,7 @@ What is in `S`:
 
 | Group | Fields |
 | --- | --- |
-| Me | `v` (version, 2), `seed`, `city`, `profile`, `prefs`, `since`, `last` (when this was written) |
+| Me | `v` (version, 2), `seed`, `city`, `profile`, `prefs`, `since`, `last` (when this was written), `here` (when someone last had the app open: two weeks later my profile is no longer renewed) |
 | How I came in | `by`, `byName`, `claim`, `chain`, `late` (my number went to someone else first, so I need a new invitation) |
 | People | `friends`, `invites`, `adds` (requests I made), `intros`, `grow` |
 | Chats | `chats` |

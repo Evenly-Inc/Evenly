@@ -27,6 +27,7 @@ const PIECE = 1024 * 1024 // read and write the storage in parts of this size
 // So they are all filled up to one of a few sizes. Nearly everything fits in the first.
 const SIZES = [2048, 4096, 8192, 16384, 22000]
 const fill = (o) => { const n = b4a.byteLength(JSON.stringify({ ...o, z: '' })); const to = SIZES.find(x => x >= n); return to ? { ...o, z: ' '.repeat(to - n) } : o }
+const AWAY = 14 * DAY // so long a profile is renewed without anyone opening the app
 const QUIET = 8 * DAY // a profile that was not renewed for so long comes after all others
 const KEEP = 15 * DAY // how long I remember a code that nobody used: a request lasts 14 days
 const GAP = 3 * 60e3 // messages often arrive in another order for a moment. After this I say that one is missing
@@ -241,7 +242,7 @@ class Room {
     if (this.beat.unref) this.beat.unref()
     if (this.me) {
       this._meets()
-      this.publishCard(); await this.publishProfile()
+      this.publishCard(); if (this._used()) await this.publishProfile()
       this.newDay(); this.publishSheet(); this._doors(); await this._ask()
       this._readInbox()
       this._friendLetters(); this._unsent()
@@ -424,7 +425,7 @@ class Room {
     if (this.me && this.sync.edge < Infinity && this.sync.ring.size && now - (this._more || 0) > 18e4 / this.fast) { this._more = now; this.sync.again() }
     if (this.me && !this.closed) {
       const p = this._last('p:')
-      if (!p || p.t < now - 3 * DAY) this.publishProfile()
+      if (this._used() && (!p || p.t < now - 3 * DAY)) this.publishProfile()
       // One that goes wrong does not keep the others from their turn.
       for (const job of ['newDay', 'publishSheet', 'publishCard', '_ask', '_knocks', '_doors', '_letters', '_friendLetters', '_tellFriends', '_unsent', '_tellOff', '_meets', '_grown', 'publishWarnings', '_readInbox', '_resend', '_expireSent']) this._try(() => this[job]())
     }
@@ -945,6 +946,15 @@ class Room {
   rec (o) { return { rm: this.rm, t: this.now(), ...o } }
 
   /* ---------- what I publish ---------- */
+  // Only a person keeps a profile alive. A phone that stays connected with the app closed stops renewing it after 14 days, and
+  // then it expires as any other (#297). Friends, chats and messages go on. The screen calls here() when someone has it open.
+  _used () { if (!(this.S.here <= this.now())) this.S.here = this.now(); return this.now() - this.S.here < AWAY } // the first time, and after a clock that was ahead: from now
+  here () {
+    if (!this.me) return
+    const now = this.now(); if (!(now - this.S.here < 36e5 && now >= this.S.here)) { this.S.here = now; this.save() }
+    const p = this._last('p:'); if (!p || p.t < now - 3 * DAY) this.publishProfile().catch(e => this.emit('error', String(e?.stack || e)))
+  }
+
   async publishProfile () {
     const p = this.S.profile
     const cur = this._last('p:'); const base = this.rec({ k: 'p', t: Math.max(this.now(), (cur?.t || 0) + 1), pk: this.me.id, n: p.n, age: p.age, g: p.g, sk: p.sk, want: p.want, tags: p.tags, job: p.job || '', q: p.q, bio: p.bio || '', ph: p.ph || [], rd: this.S.prefs.steps || 6 })
