@@ -1,7 +1,7 @@
 // Real Hyperswarm nodes over a real (local) DHT. Nothing is mocked.
 const createTestnet = require('hyperdht/testnet')
 const assert = require('assert'); const os = require('os'); const fs = require('fs'); const path = require('path')
-const Room = require('../core/room'); const c = require('../core/crypto'); const R = require('../core/records'); const start = require('../core/api')
+const G = require('./gif-made'); const Room = require('../core/room'); const c = require('../core/crypto'); const R = require('../core/records'); const start = require('../core/api')
 Object.assign(require('../core/trust').RULE, { first: 3, monthly: 1, wait: 3 * R.DAY }) // tighter than in the app, so the test meets the edges quickly
 const rest = (ms) => new Promise(resolve => setTimeout(resolve, ms))
 const until = async (what, f, ms = 30000) => { const t = Date.now(); for (;;) { const v = f(); if (v) return v; if (Date.now() - t > ms) throw Error('timed out: ' + what); await rest(50) } }
@@ -70,6 +70,7 @@ async function main () {
   await until('direct', () => Ben.direct(A)); await Ben.say(A, 'Friday at seven?'); await until('msg', () => last(Anna, B) === 'Friday at seven?'); await until('acked', () => !chatOf(Ben, A).m.at(-1).wait)
   await until('no trace', () => ![...Carl.store.keys()].some(k => k[0] === 'm')); ok('chat goes phone to phone and leaves no trace on others')
   Ben.photo(A, 'data:image/jpeg;base64,' + 'A'.repeat(60000)); await until('photo', () => Anna.S.chats[B].m.at(-1).p); ok('a photo goes directly to one phone')
+  const gif = G.url(G.big()); Ben.photo(A, gif); await until('gif', () => Anna.S.chats[B].m.at(-1).g); assert.strictEqual(Anna.photoData(Anna.S.chats[B].m.at(-1).p), gif); await until('arrived', () => !Ben.S.chats[A].m.at(-1).w); ok(`and so does a GIF of ${(gif.length * 3 / 4 / 2 ** 20).toFixed(1)} MB`)
   await until('confirmed', () => !Ben.S.chats[A].m.at(-1).w); ok('and the sender hears that it is there')
 
   /* both write at the same moment */

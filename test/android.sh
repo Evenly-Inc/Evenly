@@ -143,3 +143,8 @@ rm -f backup.txt
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 12; tap You
 F=; for _ in $(seq 1 12); do F=$(look "Version 0*"); Y=$(echo "$F" | cut -d' ' -f2); [ -n "$F" ] && [ "$Y" -gt 0 ] && break; F=; adb shell input swipe 500 $((H * 70 / 100)) 500 $((H * 40 / 100)) 400; sleep 2; done
 [ -n "$F" ] && echo "ok  the app says which version it is" || fail "no version under You"; shot 6-version
+
+# A GIF close to the largest there may be, through the real page and the real core: larger than any photo.
+adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 5; PID=$(adb shell pidof $P | tr -d '\r'); adb forward tcp:9333 "localabstract:webview_devtools_remote_$PID" > /dev/null
+node test/gif-app.js 9333 || fail "a large GIF"
+[ "$(adb shell pidof $P | tr -d '\r')" = "$PID" ] || fail "a large GIF stopped the app"; shot 6-gif
