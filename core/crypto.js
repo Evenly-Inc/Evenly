@@ -103,13 +103,14 @@ function lock (key, msg) {
   return b4a.toString(b4a.concat([n, c]), 'base64')
 }
 
-function unlock (key, box) {
+// raw: what was locked was bytes, such as a photo, and comes back as bytes.
+function unlock (key, box, raw) {
   try {
     const b = b4a.from(box, 'base64')
     const N = sodium.crypto_secretbox_NONCEBYTES
     const m = b4a.alloc(b.byteLength - N - sodium.crypto_secretbox_MACBYTES)
     if (!sodium.crypto_secretbox_open_easy(m, b.subarray(N), b.subarray(0, N), key)) return null
-    return JSON.parse(b4a.toString(m))
+    return raw ? m : JSON.parse(b4a.toString(m))
   } catch { return null }
 }
 
