@@ -55,3 +55,13 @@ test('your reach is with the settings of the cards, and follows the slider', asy
   const o = await open(t, state([])); assert.doesNotMatch(await o.at('friends'), /Your reach/); await o.page.locator('#n-find').click(); await o.page.getByRole('button', { name: 'Filters' }).click(); const lit = () => o.page.locator('#rg .y').count(); assert.equal(await lit(), 3)
   await o.page.locator('#rg').scrollIntoViewIfNeeded(); await o.shot('filters'); await o.page.locator('#st').focus(); await o.page.keyboard.press('ArrowRight'); assert.equal(await lit(), 4); assert.deepEqual(o.errors, [])
 })
+
+test('the app opens on Dates when there is a match or a chat with a date, and otherwise on Friends', async t => {
+  const match = { m: [{ s: 'n', m: 'You like each other.' }] }; const friend = chat('a', 'Anna', { fr: 1, un: 1 })
+  for (const [tab, ...chats] of [['friends'], ['friends', friend], ['friends', friend, chat('b', 'Ben', { end: 1 })], ['chats', friend, chat('b', 'Ben')], ['chats', chat('b', 'Ben', match)]]) {
+    const o = await open(t, state(chats), ''); await o.page.locator('#' + tab).waitFor(); assert.deepEqual(await o.lit(), [tab === 'chats' ? 'Dates' : 'Friends'])
+    // Something new does not pull someone to another tab, and Back from Discover leads here before it leaves the app.
+    await o.at('find'); await o.show(state([...chats, chat('z', 'Zoe')])); assert.deepEqual(await o.lit(), ['Discover']); await o.show(state(chats))
+    assert.equal(await o.page.evaluate(() => window.goBack()), true); await o.page.locator('#' + tab).waitFor(); assert.equal(await o.page.evaluate(() => window.goBack()), false); assert.deepEqual(o.errors, [])
+  }
+})

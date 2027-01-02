@@ -872,9 +872,10 @@ function render() {
 function mark() {
   for (const x of TABS) x == U.tab || U.tab == "chat" && x == home() ? $("n-" + x).setAttribute("aria-current", "page") : $("n-" + x).removeAttribute("aria-current");
 }
+const start = () => S && S.me && S.chats.some((c) => !c.fr && !c.end) ? "chats" : "friends";
 function route() {
   const h = location.hash.slice(1);
-  U.tab = V[h] && h != "join" ? h : S && S.me && S.me.sk != "x" ? "find" : "friends";
+  U.tab = V[h] && h != "join" ? h : start();
   if (U.tab == "chat" && !U.cur) U.tab = "chats";
   if (U.tab != "you") U.page = null;
   if (!S) return;
@@ -934,12 +935,9 @@ window.goBack = () => {
     go(home());
     return true;
   }
-  {
-    const h = S && S.me && S.me.sk != "x" ? "find" : "friends";
-    if (U.tab != h) {
-      go(h);
-      return true;
-    }
+  if (U.tab != start()) {
+    go(start());
+    return true;
   }
   return false;
 };
