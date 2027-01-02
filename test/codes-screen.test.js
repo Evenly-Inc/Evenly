@@ -9,7 +9,7 @@ test('a code that does not work says why, whom to ask, and where to put the new 
   const say = (circle, sk = 'a') => page.evaluate(state => window.fromCore({ ev: 'state', data: state }), { net: { peers: 1 }, me: { id: 'me', n: 'Test', age: 30, sk, ph: [], prefs: { steps: 4 } }, within: [], inbox: [], people: [], passed: [], blocked: [], sent: [], chats: [], circle: { inside: false, by: 'Max', alone: false, late: '', yes: null, left: 0, wait: 0, adds: [], waiting: [], knocks: [], intros: [], codes: [], ...circle } })
   const deck = () => page.locator('#deck').innerText(); const go = async (h) => { await page.evaluate(h => { location.hash = h }, h) }
 
-  await say({}); assert.match(await deck(), /Ask Max to open Evenly and say yes/)
+  await say({}); assert.match(await deck(), /Ask Max to open Evenly and tap “Yes, I know them”. Keep Evenly open on your phone too/)
   await say({ yes: { from: Date.now() + 864e5 } }); assert.match(await deck(), /Max said yes\. You get in from \w+day/); assert.doesNotMatch(await deck(), /Ask Max to open/)
   await say({ yes: { from: 0 } }); assert.match(await deck(), /as soon as their phone can let someone in/)
   await say({ late: 'used' }); assert.match(await deck(), /already used\. Ask Max for a new one\. Your profile stays the same/); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT })
