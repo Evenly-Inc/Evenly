@@ -47,7 +47,7 @@ test('nothing about Wi-Fi when it is allowed', async t => {
 test('on a small phone everything on that screen can be reached', async t => {
   const { page } = await open(t, false); await page.setViewportSize({ width: 320, height: 568 })
   const d = state(false, 0); d.me.sk = 'w'
-  await page.evaluate(d => window.fromCore({ ev: 'state', data: d }), d); await page.getByRole('button', { name: 'Not now' }).click()
+  await page.evaluate(d => window.fromCore({ ev: 'state', data: d }), d); await page.getByRole('button', { name: 'Not now' }).click(); await page.locator('#n-find').click(); await page.locator('#deck .none').waitFor()
   const [top, bottom] = await page.evaluate(() => { const n = document.querySelector('#deck .none'); const box = n.getBoundingClientRect(); n.scrollTop = 0; const first = n.firstElementChild.getBoundingClientRect().top - box.top; n.scrollTop = 1e6; return [first, box.bottom - n.lastElementChild.getBoundingClientRect().bottom] })
   assert(top >= 0, 'the top is cut off'); assert(bottom >= 0, 'the end is cut off')
 })
