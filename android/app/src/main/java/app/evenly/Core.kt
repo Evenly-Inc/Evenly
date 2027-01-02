@@ -41,7 +41,11 @@ class Core private constructor(private val app: Context) {
   // Freeze only once the core says it has left the network properly, or after 15 seconds.
   private var frozen = false
   private val freeze = Runnable { if (asleep && !frozen) { frozen = true; worklet.suspend() } }
+  // Staying connected while nobody looks: a few connections are enough, and that saves battery.
+  private var calm = false
   private fun power() {
+    val quiet = !visible && staying
+    if (quiet != calm) { calm = quiet; send("{\"cmd\":\"calm\",\"on\":$quiet}") }
     val sleep = !visible && !staying
     if (sleep == asleep) return
     asleep = sleep

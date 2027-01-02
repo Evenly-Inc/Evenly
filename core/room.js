@@ -33,6 +33,8 @@ const QUIET = 8 * DAY // a profile that was not renewed for so long comes after 
 const KEEP = 15 * DAY // how long I remember a code that nobody used: a request lasts 14 days
 const GAP = 3 * 60e3 // messages often arrive in another order for a moment. After this I say that one is missing
 const PIC_SPACE = 80 * 1024 * 1024 // most that other people's photos may take up here
+const LINES = 24 // phones to be connected with at once, and how many while the app is in the background (#39)
+const CALM = 6
 const KEPT = new Set(['p', 's', 'v', 'f']) // about people. The rest are letters
 const JPEG = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/
 
@@ -235,7 +237,7 @@ class Room {
     if (this.me && this.now() - (this.S.last ?? this.now()) > DAY) this._doubt = true // see _due. A backup from long ago does this too
     if (this.me) this._fromBackup()
     if (this.me) for (const who in this.S.chats) this._expect(who)
-    this.swarm = new Hyperswarm({ maxPeers: this.keeper ? 64 : 24, ...this.swarmOpts })
+    this.swarm = new Hyperswarm({ maxPeers: this._wires(), ...this.swarmOpts })
     this.swarm.on('error', () => {})
     this.swarm.on('connection', (s) => this._connection(s))
     this.topic = this.swarm.join(c.hash('room', this.rm), { client: true, server: true })
@@ -292,6 +294,28 @@ class Room {
     return this._switching
   }
 
+  /* In the background every line costs battery: each has its own signs of life, and they keep the radio awake. So while nobody
+     looks at the app, a few lines are enough, first those with friends and matches. What others have for me still comes, some of
+     it later. Opening the app brings the rest back. A keeper is no phone, and is never calm. */
+  _quiet () { return !!this.calmed && !this.keeper }
+  _wires () { return this.keeper ? 64 : this._quiet() ? CALM : LINES }
+  calm (on) {
+    if (!!on === !!this.calmed || this.closed) return
+    this.calmed = !!on; if (this.keeper || !this.swarm) return
+    this.swarm.maxPeers = this._wires()
+    if (on) for (const con of [...this.conns].sort((a, b) => this._pal(b) - this._pal(a)).slice(CALM)) con.stream.destroy()
+    for (const con of this.conns) con.stream.setKeepAlive?.(on ? 25000 : 15000)
+    if (!on && !this.asleep) this.topic?.refresh({ client: true, server: true }).catch(() => {})
+  }
+  // Someone I have a chat with. Before they say so on a new line, I know them by the key of their last one.
+  _pal (con) { return con.chats.size || this.pals?.has(con.pk) ? 1 : 0 }
+  // Is there a place for this new line? A friend or a match may take the place of someone else.
+  _place (con) {
+    const live = [...this.conns].filter(x => !x.stream.destroying); if (live.length < CALM || live.some(x => x.pk === con.pk)) return true
+    const other = this._pal(con) && live.find(x => !this._pal(x)); if (other) other.stream.destroy()
+    return !!other
+  }
+
   // Nobody connected: look again now instead of waiting for the next routine search.
   _search () {
     if (!this.swarm || this.asleep || this._switching || this._searching || [...this.conns].some(x => x.hi)) return
@@ -303,8 +327,9 @@ class Room {
   _connection (stream) {
     if (this.closed) { stream.on('error', () => {}); return stream.destroy() } // someone found us while we were leaving
     const con = { stream, host: stream.rawStream?.remoteHost, buf: [], len: 0, bad: 0, budget: 12000, pics: 0, photos: new Set(), chats: new Set(), pk: c.hex(stream.remotePublicKey), known: new Set() }
+    if (this._quiet() && !this._place(con)) { stream.on('error', () => {}); return stream.destroy() }
     this.conns.add(con)
-    stream.setKeepAlive?.(15000)
+    stream.setKeepAlive?.(this._quiet() ? 25000 : 15000)
     stream.on('error', () => {})
     stream.on('close', () => { this.conns.delete(con); if (!this.closed) this.changed() })
     stream.on('data', (d) => { if (!this.closed) this._data(con, d) })
@@ -367,7 +392,7 @@ class Room {
       if (m.g) con.rcpt = 1; if (m.o) con.once = 1; if (m.c) con.words = 1; if (m.v) con.gif = 1
       const named = new Set(m.t.slice(0, 5000)); con.budget -= m.t.length / 50
       for (const who in this.S.chats) {
-        if (!con.chats.has(who) && this.keysOf(who).some(k => named.has(this._here(k, con.pk)))) { con.chats.add(who); this._announceChats(con); this._resend(false, who); this._photosOut(who); this._onceOut(who); this.save(); this.changed() }
+        if (!con.chats.has(who) && this.keysOf(who).some(k => named.has(this._here(k, con.pk)))) { con.chats.add(who); this.pals = this.pals || new Set(); if (this.pals.size > 1000) this.pals.clear(); this.pals.add(con.pk); this._announceChats(con); this._resend(false, who); this._photosOut(who); this._onceOut(who); this.save(); this.changed() }
       }
     } else if (m.a === 'mail' && m.r && this.me) { if (c.isHex(m.r.tag, 32) && R.valid(m.r, String(m.r.rm).slice(0, 20), this.now())) this._mail(m.r, con) } else if (m.a === 'got' && c.isHex(m.pre, 32)) this._acked(m.pre)
     else if (m.a === 'photo' && con.chats.has(m.who) && this.me) this._photo(m, con)
