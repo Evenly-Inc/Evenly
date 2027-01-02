@@ -23,6 +23,7 @@ const PROOF = 15 // milliseconds of checking at a time
 const FRAME = 4 * 1024 * 1024
 const PHOTO = 400 * 1024 // in a chat
 const PIC = 170 * 1024 // on a profile
+const BACK = 1000 // so many messages back in a chat I still answer one that comes again
 const PIECE = 1024 * 1024 // read and write the storage in parts of this size
 // Whoever passes a message on can not read it, but could tell a warning or an introduction from an ordinary message by its size.
 // So they are all filled up to one of a few sizes. Nearly everything fits in the first.
@@ -125,7 +126,7 @@ class Room {
   save (now) {
     this.sync._names = null // whom I know may have changed
     if (!now) { if (!this._saving && this.S) this._saving = this.later(400, () => { this._saving = null; this._try(() => this.save(true)) }); return }
-    if (this._saving) { clearTimeout(this._saving); this._saving = null }
+    if (this._saving) { this._stop(this._saving); this._saving = null }
     if (!this.S) return
     if (this.now() - (this.S.last ?? this.now()) > DAY) this._doubt = true // see _due
     if (!this._doubt) this.S.last = this.now()
@@ -189,10 +190,11 @@ class Room {
 
   _try (fn) { try { return fn() } catch (e) { this.emit('error', String(e?.stack || e)) } }
   later (ms, fn) { const t = setTimeout(() => { this.timers.delete(t); if (!this.closed) fn() }, ms / this.fast); this.timers.add(t); return t }
+  _stop (t) { clearTimeout(t); this.timers.delete(t) }
   // soft: something arrived in the background, the screen can wait a little.
   changed (soft) {
     if (this._soon && (soft || this._soonHard)) return
-    if (this._soon) clearTimeout(this._soon)
+    if (this._soon) this._stop(this._soon)
     this._soonHard = !soft
     this._soon = this.later(soft ? 1500 : 150, () => { this._soon = null; this._soonHard = false; const s = this.state(); const j = JSON.stringify(s); if (j === this._shownState) return; this._shownState = j; this.emit('state', s) })
   }
@@ -1211,7 +1213,7 @@ class Room {
   // The messages count from the start again: nothing late from before may take the place of a new one, and the file of the chat
   // has to be written, also when it happens to be as long as it was.
   _newCount (who) {
-    for (const [t, w] of this.tagWanted) if (w.who === who) this.tagWanted.delete(t)
+    for (const [t, w] of this.tagWanted) if (w.who === who) this._unwant(t)
     this._upto = null // make them again, see _expect
     delete this._saved[who]; delete this.S.told?.[who] // a phone with a backup from before my warning does not know it
     const f = this.S.friends[who]; if (f) { f.said = -1; delete f.see } // and may have an old answer about the cards. So we both tell it again
@@ -1227,14 +1229,17 @@ class Room {
   // messages on can not put the locked text of one in the place of another, or send my own text back to me: it does not open.
   _lockKey (key, from, i) { return c.hash('mail key', key, from, String(i)) }
   // The next 64 messages, and the last 64: when the receipt of one got lost it comes again, and then needs a new receipt.
+  // While the app is open more of them stay, up to BACK, so that a receipt lost in a long row still comes.
   _expect (who) {
-    const ch = this.S.chats[who]; this._upto = this._upto || new Map() // per key: how far the tags are made, so that each is made once
+    const ch = this.S.chats[who]; this._upto = this._upto || new Map() // per key: from where to where there are tags, so that each is made once
     for (const key of this.keysOf(who)) {
       const k = c.hex(key); const to = ch.in + 64
-      for (let i = this._upto.get(k) ?? Math.max(0, ch.in - 64); i < to; i++) { const tag = R.tagOf(c.hex(this._pre(key, who, i))); this.tagWanted.set(tag, { who, i, key }); this.tagShort.add(tag.slice(0, 12)) }
-      this._upto.set(k, Math.max(to, this._upto.get(k) || 0))
+      const made = this._upto.get(k) || { from: Math.max(0, ch.in - 64), to: Math.max(0, ch.in - 64) }; this._upto.set(k, made)
+      for (; made.to < to; made.to++) { const i = made.to; const tag = R.tagOf(c.hex(this._pre(key, who, i))); this.tagWanted.set(tag, { who, i, key }); this.tagShort.add(tag.slice(0, 12)) }
+      for (; made.from < ch.in - BACK; made.from++) this._unwant(R.tagOf(c.hex(this._pre(key, who, made.from))))
     }
   }
+  _unwant (tag) { this.tagWanted.delete(tag); this.tagShort.delete(tag.slice(0, 12)) }
   _here (key, myNoise) { return c.hex(c.hash('here', key, myNoise)).slice(0, 24) }
   _meet (who) { if (!this.swarm || this.S.chats[who].end) return; this._hot = who; this._meets(); for (const con of this.conns) this._announceChats(con) }
 
