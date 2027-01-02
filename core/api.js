@@ -3,13 +3,14 @@ const Room = require('./room'); const Backup = require('./backup')
 const CMDS = ['here', 'signup', 'edit', 'hello', 'look', 'glance', 'answer', 'pass', 'say', 'react', 'read', 'wrap', 'endSoon', 'goOn', 'stay', 'photo', 'unphoto', 'once', 'shot', 'photoData', 'img', 'skip', 'unskip', 'more', 'hide', 'unhide', 'block', 'unblock', 'warn', 'setPrefs', 'invite', 'inviteCode', 'whose', 'uninvite', 'addFriend', 'unfriend', 'refriend', 'notfriend', 'accept', 'refuse', 'digits', 'checked', 'introduce', 'meet', 'nomeet']
 
 module.exports = function start (opts, out) {
-  let room = null
-  const make = () => { room = new Room({ ...opts, onevent: (ev, data) => out({ ev, data }) }); return room }
+  let room = null; let calm = false
+  const make = () => { room = new Room({ ...opts, onevent: (ev, data) => out({ ev, data }) }); room.calm(calm); return room }
   make()
   const ready = room.S ? room.open() : Promise.resolve()
   ready.catch(e => out({ ev: 'error', data: e.message }))
   return {
     get room () { return room },
+    calm (on) { calm = on; room.calm(on) }, // nobody looks at the app, but it stays connected
     async handle (m) {
       const reply = (x) => out({ re: m.id, ...x })
       try {
