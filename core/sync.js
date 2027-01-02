@@ -266,7 +266,7 @@ class Sync {
   }
 
   got (con) {
-    clearTimeout(con.busy); this.room.timers.delete(con.busy); con.busy = null
+    this.room._stop(con.busy); con.busy = null
     this.room.later(0, () => {
       this.pump(con); if (con.busy || con.again || !con.theirs) return
       if (this.old && Date.now() - this.last > 3000 / this.room.fast) this.scope()

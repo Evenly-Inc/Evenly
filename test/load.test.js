@@ -38,6 +38,16 @@ async function main () {
   // An answer came in, so waiting for it is over.
   const waits = a.timers.size; for (let i = 0; i < 100; i++) { k = con(); k.busy = a.later(15000, () => {}); a.sync.got(k) } await rest(50); assert(a.timers.size <= waits + 5, String(a.timers.size - waits)); ok('a wait that is over leaves nothing behind')
 
+  // A long chat: what is far behind is let go. What is not so far behind still gets a receipt when it comes again.
+  const L = make(); await L.signup(prof('Lou'), 'x1', null); const who2 = c.hex(c.random(32)); const gots = []; L._send = (x, m) => { if (m.a === 'got') gots.push(m.pre) }
+  const ch = L.S.chats[who2] = { fr: 1, ks: [c.hex(c.random(32))], m: [], out: 0, in: 0, un: 0, t: now, end: 0, box: {}, p: {} }; const key2 = L.keysOf(who2)[0]; L._expect(who2)
+  const mail = (i) => { const pre = L._pre(key2, who2, i); L._mail({ k: 'm', tag: R.tagOf(c.hex(pre)), box: c.lock(L._lockKey(key2, who2, i), { b: { m: 'Hi ' + i }, t: now }) }, k); return gots.at(-1) === c.hex(pre) }
+  const write = L._write; L._write = () => {}; for (let i = 0; i < 3000; i++) assert(mail(i)); L._write = write
+  assert.strictEqual(ch.in, 3000); assert.strictEqual(ch.m.length, 3000); assert.strictEqual(L.tagWanted.size, 1064); assert.strictEqual(L.tagShort.size, 1064); ok('a long chat does not take more and more memory')
+  assert(mail(2000)); assert(mail(2999)); assert(mail(3001)); assert.strictEqual(ch.m.length, 3000); assert(mail(3000)); assert.strictEqual(ch.m.length, 3002); ok('a message that comes again still gets a receipt, and one out of turn waits for the one before it')
+  L._newCount(who2); assert.strictEqual(L.tagWanted.size + L.tagShort.size, 0); ok('and a chat that counts anew starts empty')
+  const had = L.timers.size; for (let i = 0; i < 100; i++) { L.changed(true); L.changed(); L._soonHard = false; L.save(); L.save(true) } assert(L.timers.size <= had + 2, String(L.timers.size - had)); ok('nor do the screen and saving leave waits behind'); await L.close()
+
   // Many first messages from people whose card has not arrived yet.
   const b = make(); await b.signup(prof('Bo', 'm'), 'x1', null); b.rm = 'x1'; b.publishCard(); let opened = 0; const unseal = c.unseal; const who = Array.from({ length: 60 }, () => c.identity(c.random(), ''))
   for (const w of who) b.put({ k: 'h', rm: 'x1', t: now, w: 0, to: b.me.id, box: c.seal(c.sign({ k: 'hello', pk: w.id, to: b.me.id, m: 'Hi', ck: c.hex(c.random(32)), t: now }, w), b.me.keys) })
