@@ -48,6 +48,7 @@ The core is JavaScript and runs in Bare, a small engine inside both apps, away f
 | `backup.js` | Making and opening the locked backup text | What happens after it: that is in `room.js` |
 | `chat-search.js` | Searching in chats | |
 | `gif.js` | Checking a GIF from someone's phone, and leaving out what is not needed to show it | |
+| `lock.js` | The lock on profiles (step 3a of [the plan](profile-access-design.md)): the keys of a circle and their numbers, which key locks, and locking and opening a profile, a sheet or a photo. **Not used by `room.js` yet** | Who gets a key, and when |
 | `phone.js` | The first file in the engine on a phone: turns lines from the shell into calls to `api.js` | |
 
 `room.js` has one class with everything in it. Its own headings are the closest thing to parts:
