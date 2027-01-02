@@ -155,7 +155,7 @@ Records stay signed as now, on the outside. So nobody can change or forge a lock
 
 ### The life of the key
 
-Every circle has a circle key. More exactly a small set: the newest is used to lock, older ones are kept to read.
+Every circle has a circle key. More exactly a small set, because two phones can each make one (see "Old and new versions in 3a"). Every key has a number, made from the key itself. A phone locks with the key that has the lowest number of those it holds for its circle, and keeps all of them to read. So every phone ends at the same key, and no date that someone wrote decides which one.
 
 | Moment | What happens |
 | --- | --- |
@@ -171,13 +171,19 @@ Every circle has a circle key. More exactly a small set: the newest is used to l
 **Choice 1: linked circles.** Since #292 a friendship between two circles lets people in both see each other, as far as handshakes reach. With the lock, they have to open each other's profiles.
 
 - **A, proposed.** The two friends give each other their circle's key in the friend letter. Each phone passes the other key on inside its own circle, as a record locked with its own circle key. So everyone in both circles can open both, and on along every further link. The cards work as they do now, and nobody waits. The price: one person's friendship widens who can read everyone in their circle, and the others are not asked. The app can say so to the one who makes the friend. It cannot ask the rest.
+  A key that is passed on inside a circle is a new kind of record, so it gets rules:
+  - It is signed by the member who passes it on, and locked with that member's circle key.
+  - A phone takes it only from someone in its own circle, and only for a circle that a friendship links to its own. Friendships are on the cards, so every phone can check that.
+  - A phone checks that the key fits its number, and keeps one record per key, whoever passed it on.
+  - At most four keys per circle. A key that opens a profile of that circle goes last, so made-up keys cannot push a real one out.
+  - When the last link to a circle ends, the normal app throws that circle's key away.
 - **B.** Only the two friends get each other's key. Nobody else sees across. That takes #292 back for everyone but those two.
 - **C.** Keys go on from friend to friend for a number of handshakes. Closest to what the cards show. It is the idea of keys per distance again, which the owner dropped for speed, although here a key travels once per link and not once per profile.
 
 **Choice 2: taking a key back.** A key that was given cannot be taken back. Taking access away means a new key for everyone who stays.
 
 - **A, proposed: not in 3a, and said plainly.** After a leak, whoever has the key keeps reading new profiles of that circle. After the last link between two circles ends, the normal app shows nothing of the other circle, as now. A changed app still could. What 3a does prepare: every locked record says which key locked it, and a phone keeps several keys per circle. So a new key can come later without another clean start.
-- **B: a new key in 3a already.** A sketch: any member makes a new key. It travels in the friend letters inside the circle, never across a link that ended. Everyone locks with the newest key they have and keeps the older ones to read. Open: who may start it and how often, what happens when two people make one at the same moment, and how someone without a friend left in the circle gets it. This is the part a reviewer should look at hardest, and it makes 3a much larger.
+- **B: a new key in 3a already.** A sketch: any member makes a new key. It travels in the friend letters inside the circle, never across a link that ended. A new key has to take the place of the old one, so the lowest number can no longer decide. Open: how phones agree which key is the new one without trusting a date that its maker wrote, who may start it and how often, and how someone without a friend left in the circle gets it. This is the part a reviewer should look at hardest, and it makes 3a much larger.
 
 ### Old and new versions in 3a
 
@@ -185,7 +191,9 @@ Every circle has a circle key. More exactly a small set: the newest is used to l
 
 - The form of records gets a generation number. It is part of every meeting point, so phones of different generations never find each other. There is no fallback.
 - A phone on the new generation throws away the records it stored before, and never stores or sends an open profile. It publishes its own card, profile and sheet again in the new form.
-- In a circle that exists already, the phone of whoever started it makes the key when it first runs the new version. The others get it in a friend's letter. Until then the app says that it waits for a friend to come online. If the starter's phone is gone, a member who still has no key after a week makes one. When that gives two keys, both are kept and the newest locks.
+- In a circle that exists already, the phone of whoever started it makes the key when it first runs the new version. The others get it in a friend's letter. Until then the app says that it waits for a friend to come online. If the starter's phone is gone, a member who still has no key after a week makes one. When that gives two keys, both are kept and the one with the lowest number locks.
+
+**Everyone has to update at the same moment.** After the change, a phone on the old version meets nobody on the new one. That goes for cards, and for chats between friends too, until both have the new version. So the day is agreed with the people who have the app now, and the old version is told that a newer one is there (#193).
 
 ### Done when, for 3a
 
@@ -195,6 +203,7 @@ Every circle has a circle key. More exactly a small set: the newest is used to l
 | A keeper | Holds no key and can open nothing it stores |
 | Someone who used a code, before the yes | Has no key. The inviter sees their name, nobody else does |
 | After the yes | Opens the profiles of the circle and publishes their own |
+| Two keys in one circle | Every phone locks with the same one, and reads what was locked with the other |
 | Two linked circles | As the owner chooses above |
 | A phone of the old generation | Never meets a new one |
 | `sim/phone.js`, before and after | Data, memory and computing stay about the same |
